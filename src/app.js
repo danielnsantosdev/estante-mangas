@@ -1312,6 +1312,7 @@ function openMenu() {
       <div class="secth">Conta</div>
       ${it("mSenha", "🔑", "Trocar senha")}${it("mOut", "🚪", "Sair / trocar de conta", "verm")}${it("mDel", "✖", "Excluir minha conta", "verm")}
       <p class="hint">Seus mangás ficam salvos na sua conta e sincronizam entre todos os aparelhos em que você entrar. Sem internet, o app continua funcionando e envia as mudanças depois.</p>
+      ${window.APP_VERSION ? `<p class="hint versao">Versão 1.${esc(String(window.APP_VERSION))}</p>` : ""}
     </div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     const ab = root.querySelector("#mAdmin"); if (ab) ab.onclick = () => abrirFilho(openAdmin);
