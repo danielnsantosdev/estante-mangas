@@ -134,8 +134,14 @@ const CSS = `
 #abertura.go .ab-capa{animation:ab-folheia .38s cubic-bezier(.6,0,.4,1) .75s both}
 #abertura .ab-folha svg{position:absolute;inset:0;width:100%;height:100%}
 @keyframes ab-livroentra{100%{opacity:1;transform:none}}
+@keyframes ab-centra{0%{translate:0 0}100%{translate:50% 0}}
 @keyframes ab-folheia{0%{transform:rotateY(0)}100%{transform:rotateY(-178deg);filter:brightness(.8)}}
 @keyframes ab-escreve{100%{clip-path:inset(0 0 0 0)}}
+/* PC (tela larga): livro maior e, ao abrir, desliza meio livro para a direita para a página dupla ficar no centro */
+@media (min-aspect-ratio:1/1){
+  #abertura .ab-livro{height:min(86vh,52vw)}
+  #abertura.go .ab-livro{animation:ab-livroentra .45s cubic-bezier(.2,.8,.2,1) .25s forwards,ab-centra .5s cubic-bezier(.4,0,.2,1) .75s forwards,ab-livrosai .45s cubic-bezier(.7,0,.3,1) 2.3s forwards}
+}
 @keyframes ab-livrosai{0%{opacity:1;transform:none}100%{transform:translateY(120%) rotate(12deg);opacity:0}}
 `;
 function lerApar() { try { return JSON.parse(localStorage.getItem(APAR_KEY) || "{}") || {}; } catch (e) { return {}; } }
