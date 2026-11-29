@@ -124,6 +124,8 @@ jobs:
           printf '{"versao": %s, "apkMin": %s}\n' "${{ github.run_number }}" "$(tr -cd 0-9 < nativo.txt)" > www/versao.json
       - uses: actions/upload-pages-artifact@v3
         with: { path: www }
+      - name: Espera o GitHub registrar o pacote do site (evita a falha "No artifacts named github-pages")
+        run: sleep 20
       - id: deploy
         uses: actions/deploy-pages@v4
 
