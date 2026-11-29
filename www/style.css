@@ -1143,3 +1143,5 @@ html.dens-alta .capnovo{font-size:7px;padding:1px 4px}
 .mit.adm .ch{color:#fff}
 .mit.verm{color:var(--red)}
 @media (hover:hover){ .mit:hover{background:var(--soft)} .mit.adm:hover{background:var(--red);filter:brightness(1.06)} }
+.sairconf{border:1.5px solid var(--red);border-radius:12px;background:var(--paper);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.sairconf b{font-size:14.5px}

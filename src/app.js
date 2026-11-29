@@ -1270,7 +1270,7 @@ function openMenu() {
       <div class="secth">Seus dados</div>
       ${it("mExport", "💾", isNativeApp ? "Copiar backup" : "Baixar backup (arquivo .json)")}${it("mImport", "📂", "Restaurar backup")}
       <div class="secth">Conta</div>
-      ${it("mSenha", "🔑", "Trocar senha")}${it("mOut", "🚪", "Sair da conta <small>apaga a cópia deste aparelho</small>", "verm")}${it("mDel", "✖", "Excluir minha conta", "verm")}
+      ${it("mSenha", "🔑", "Trocar senha")}${it("mOut", "🚪", "Sair / trocar de conta", "verm")}${it("mDel", "✖", "Excluir minha conta", "verm")}
       <p class="hint">Seus mangás ficam salvos na sua conta e sincronizam entre todos os aparelhos em que você entrar. Sem internet, o app continua funcionando e envia as mudanças depois.</p>
     </div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
@@ -1313,7 +1313,13 @@ function openMenu() {
       };
       f.click();
     };
-    root.querySelector("#mOut").onclick = () => { closeModal(); fullSignOut(); };
+    root.querySelector("#mOut").onclick = (e) => {   // confirmação ali mesmo, no lugar do botão
+      const b = e.currentTarget, box = document.createElement("div"); box.className = "sairconf";
+      box.innerHTML = `<b>Tem certeza que deseja sair?</b><div class="two"><button type="button" class="btn" data-n>Cancelar</button><button type="button" class="btn primary" data-s>Sair</button></div>`;
+      b.replaceWith(box);
+      box.querySelector("[data-n]").onclick = () => box.replaceWith(b);
+      box.querySelector("[data-s]").onclick = () => { closeModal(); fullSignOut(); };
+    };
   }, { reabrir: openMenu, alto: true, chave: "menu" });
 }
 
