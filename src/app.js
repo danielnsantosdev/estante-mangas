@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
+import { registerPlugin } from "@capacitor/core";
 
 const STATUS = {
   lendo:      { label: "Lendo" },
@@ -197,7 +198,8 @@ async function checkInvite(user) {
 // Android: baixa só a parte nova do app (sem APK) e reabre sozinho; quando a versão mexe na parte do Android, baixa o APK.
 // PC: baixa o instalador novo por dentro do app, fecha e reabre já atualizado.
 const SITE_URL = "https://danielnsantosdev.github.io/estante-mangas/";
-const capPlugin = (nome) => { const C = window.Capacitor; return C && ((C.Plugins && C.Plugins[nome]) || (C.registerPlugin && C.registerPlugin(nome))); };
+const capCache = {};
+const capPlugin = (nome) => capCache[nome] || (capCache[nome] = registerPlugin(nome));
 const Updater = isNativeApp ? capPlugin("CapacitorUpdater") : null;
 if (Updater && Updater.notifyAppReady) Updater.notifyAppReady().catch(() => {});   // confirma que a versão aberta funciona
 let updateChecked = false;
@@ -233,7 +235,7 @@ function mostrarAtualizacao(latest, info) {
   const tx = b.querySelector(".updtx"), bt = b.querySelector("#updBtn");
   const falhou = () => { tx.textContent = "Não consegui atualizar agora. Verifique a internet e tente de novo."; bt.disabled = false; bt.textContent = "Tentar de novo"; };
   const prog = (p) => { tx.textContent = `Baixando a v1.${latest}… ${Math.max(0, Math.min(100, Math.round(p || 0)))}%`; };
-  const apk = () => { tx.textContent = "Esta versão precisa do instalador: baixando o APK. Ao terminar, toque nele e em Instalar."; bt.disabled = false; bt.textContent = "Baixar de novo"; window.open(String(downloadUrl).replace(/\/?$/, "/download/EstanteMangas.apk"), "_blank"); };
+  const apk = () => { tx.textContent = "Esta versão precisa do instalador: na página que abriu, baixe o EstanteMangas.apk e toque em Abrir."; bt.disabled = false; bt.textContent = "Abrir de novo"; window.open(downloadUrl, "_blank"); };
   bt.onclick = async () => {
     bt.disabled = true; bt.textContent = "Atualizando…"; prog(0);
     try {
@@ -961,7 +963,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#mar
 (() => {   // Android: botão/gesto de voltar
   const C = window.Capacitor;
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
-  const A = (C.Plugins && C.Plugins.App) || (C.registerPlugin && C.registerPlugin("App"));
+  const A = capPlugin("App");
   if (A && A.addListener) try { A.addListener("backButton", () => { if (!voltarEtapa()) A.exitApp(); }); } catch (e) {}
 })();
 
