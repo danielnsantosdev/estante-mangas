@@ -19,7 +19,7 @@
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^6.1.2",
     "@capacitor/core": "^6.1.2",
-    "@capgo/capacitor-updater": "6.0.0",
+    "@capgo/capacitor-updater": "^6.0.0",
     "@fontsource/bangers": "^5.0.20",
     "@fontsource/inter": "^5.0.20",
     "@tensorflow/tfjs": "^4.22.0",
