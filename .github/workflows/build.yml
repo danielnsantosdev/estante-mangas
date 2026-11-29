@@ -44,6 +44,7 @@ jobs:
       - name: Compatibilidade do plugin de atualização com o Android 14 (API 34)
         run: |
           printf '\nallprojects {\n  configurations.all {\n    resolutionStrategy { force "androidx.work:work-runtime:2.9.1" }\n  }\n}\n' >> android/build.gradle
+          sed -i 's/minSdkVersion = 22/minSdkVersion = 23/' android/variables.gradle
       - name: Compilar APK (tenta até 3 vezes se o servidor de peças estiver ocupado)
         working-directory: android
         run: |
