@@ -874,17 +874,56 @@ function render() {
 
 // ---------- modais ----------
 let modalCleanup = null;
+// Navegação entre janelas: quem abre uma janela a partir de outra ganha "‹ Voltar" (e o gesto de voltar do Android volta uma etapa).
+let navPilha = [], navAtual = null, navManter = false, navAlto = false, navProx = null, navChave = null;
 function openModal(html, onMount, opts = {}) {
-  $("#modal").classList.toggle("wide", !!opts.wide);
-  $("#modal").innerHTML = html; $("#bd").classList.add("open");
-  modalCleanup = onMount ? onMount($("#modal")) : null;
+  // a mesma janela se redesenhando (troca de aba, salvar) mantém o caminho de volta
+  if (!navManter && !(opts.chave && opts.chave === navChave)) { navPilha = []; navAlto = !!opts.alto; }
+  navManter = false; navChave = opts.chave || null;
+  navAtual = opts.reabrir || navProx || null; navProx = null;
+  const m = $("#modal");
+  m.classList.toggle("wide", !!opts.wide);
+  m.classList.toggle("alto", navAlto);
+  m.innerHTML = html; $("#bd").classList.add("open");
+  if (navPilha.length) {
+    const h = m.querySelector(".mhead");
+    if (h) { h.insertAdjacentHTML("afterbegin", `<button type="button" class="voltar" data-voltar><b>‹</b> Voltar</button>`); h.querySelector("[data-voltar]").onclick = voltarModal; }
+  }
+  m.scrollTop = 0; const mb = m.querySelector(".mbody"); if (mb) mb.scrollTop = 0;
+  modalCleanup = onMount ? onMount(m) : null;
+}
+// abre uma janela "filha": guarda a atual para o Voltar
+function abrirFilho(fn, ...args) {
+  if (navAtual) navPilha.push(navAtual);
+  navManter = true; navProx = () => fn(...args);
+  return fn(...args);
+}
+function voltarModal() {
+  const f = navPilha.pop();
+  if (!f) { closeModal(); return; }
+  navManter = true; f();
 }
 function closeModal() {
-  $("#bd").classList.remove("open"); $("#modal").innerHTML = ""; $("#modal").classList.remove("wide");
+  navPilha = []; navAtual = null; navManter = false; navProx = null; navAlto = false; navChave = null;
+  $("#bd").classList.remove("open"); $("#modal").innerHTML = ""; $("#modal").classList.remove("wide", "alto");
   if (typeof modalCleanup === "function") modalCleanup(); modalCleanup = null;
 }
 $("#bd").addEventListener("click", (e) => { if (e.target.id === "bd") closeModal(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#bd").classList.contains("open")) closeModal(); });
+// uma etapa para trás: animação de marco › folha › janela › estante visitada
+function voltarEtapa() {
+  if ($("#marcoBd")) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return true; }
+  if (document.querySelector(".rkfolha")) { fecharFolha(); return true; }
+  if ($("#bd").classList.contains("open")) { voltarModal(); return true; }
+  if (ui.visit) { closeVisit(); return true; }
+  return false;
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#marcoBd") && $("#bd").classList.contains("open")) voltarModal(); });
+(() => {   // Android: botão/gesto de voltar
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+  const A = (C.Plugins && C.Plugins.App) || (C.registerPlugin && C.registerPlugin("App"));
+  if (A && A.addListener) try { A.addListener("backButton", () => { if (!voltarEtapa()) A.exitApp(); }); } catch (e) {}
+})();
 
 async function imageToCover(blob) {
   // Capa em alta qualidade: 600×800, redução em etapas (mais nítida), WebP ou JPEG.
@@ -1216,34 +1255,34 @@ async function copyText(t) {
 }
 function openMenu() {
   const u = currentUser || {};
+  const it = (id, ic, t, cls = "") => `<button type="button" class="mit ${cls}" id="${id}"><span class="ic">${ic}</span><span class="tx">${t}</span><span class="ch">›</span></button>`;
   openModal(`
     <div class="mhead"><h2>Menu</h2><button type="button" class="icon-btn" data-x>✕</button></div>
-    <div class="mbody">
-      <div class="acct"><div><b>${esc(u.email || "Sua conta")}</b><small>${isAdmin(u) ? "👑 Administrador" : "Conta conectada"}</small></div></div>
-      <div class="menu-list">
-        <button class="btn" id="mGuia">📖 Guia do app</button>
-        ${isAdmin(u) ? `<button class="btn primary" id="mAdmin">👑 Administrador — quem pode usar</button><button class="btn" id="mReports">🛠️ Relatos de problemas</button><button class="btn" id="mDen">🚩 Denúncias</button>` : ""}
-        <button class="btn" id="mMarcos">🏅 Seus marcos</button>
-        <button class="btn" id="mLix">🗑️ Lixeira</button>
-        <button class="btn" id="mSupport">🛠️ Reportar problema</button>
-        <button class="btn" id="mSenha">🔑 Trocar senha</button>
-        <button class="btn" id="mExport">💾 ${isNativeApp ? "Copiar backup" : "Baixar backup (arquivo .json)"}</button>
-        <button class="btn" id="mImport">📂 Restaurar backup</button>
-        <button class="btn danger" id="mOut">Sair da conta (apaga a cópia deste aparelho)</button>
-        <button class="btn ghost" id="mDel" style="color:var(--red)">Excluir minha conta</button>
-      </div>
+    <div class="mbody menu2">
+      <div class="acct"><div><b>${esc(u.email || "Sua conta")}</b><small class="${isAdmin(u) ? "adm" : ""}">${isAdmin(u) ? "👑 Administrador" : "Conta conectada"}</small></div></div>
+      ${isAdmin(u) ? `${it("mAdmin", "👑", "Administrador — quem pode usar", "adm")}
+      <div class="secth">Administração</div>
+      ${it("mReports", "🛠️", "Relatos de problemas")}${it("mDen", "🚩", "Denúncias")}` : ""}
+      <div class="secth">Seu app</div>
+      ${it("mMarcos", "🏅", "Seus marcos")}${it("mGuia", "📖", "Guia do app")}${it("mLix", "🗑️", "Lixeira")}
+      <div class="secth">Ajuda</div>
+      ${it("mSupport", "🛠️", "Reportar problema")}
+      <div class="secth">Seus dados</div>
+      ${it("mExport", "💾", isNativeApp ? "Copiar backup" : "Baixar backup (arquivo .json)")}${it("mImport", "📂", "Restaurar backup")}
+      <div class="secth">Conta</div>
+      ${it("mSenha", "🔑", "Trocar senha")}${it("mOut", "🚪", "Sair da conta <small>apaga a cópia deste aparelho</small>", "verm")}${it("mDel", "✖", "Excluir minha conta", "verm")}
       <p class="hint">Seus mangás ficam salvos na sua conta e sincronizam entre todos os aparelhos em que você entrar. Sem internet, o app continua funcionando e envia as mudanças depois.</p>
     </div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
-    const ab = root.querySelector("#mAdmin"); if (ab) ab.onclick = openAdmin;
-    const rb = root.querySelector("#mReports"); if (rb) rb.onclick = openReports;
-    const db2 = root.querySelector("#mDen"); if (db2) db2.onclick = openDenuncias;
-    root.querySelector("#mGuia").onclick = openGuia;
-    root.querySelector("#mSupport").onclick = openSupport;
-    root.querySelector("#mLix").onclick = openLixeira;
-    root.querySelector("#mMarcos").onclick = openMarcos;
-    root.querySelector("#mSenha").onclick = openSenha;
-    root.querySelector("#mDel").onclick = openExcluirConta;
+    const ab = root.querySelector("#mAdmin"); if (ab) ab.onclick = () => abrirFilho(openAdmin);
+    const rb = root.querySelector("#mReports"); if (rb) rb.onclick = () => abrirFilho(openReports);
+    const db2 = root.querySelector("#mDen"); if (db2) db2.onclick = () => abrirFilho(openDenuncias);
+    root.querySelector("#mGuia").onclick = () => abrirFilho(openGuia);
+    root.querySelector("#mSupport").onclick = () => abrirFilho(openSupport);
+    root.querySelector("#mLix").onclick = () => abrirFilho(openLixeira);
+    root.querySelector("#mMarcos").onclick = () => abrirFilho(openMarcos);
+    root.querySelector("#mSenha").onclick = () => abrirFilho(openSenha);
+    root.querySelector("#mDel").onclick = () => abrirFilho(openExcluirConta);
     root.querySelector("#mExport").onclick = async () => {
       const data = JSON.stringify({ app: "estante-mangas", exportedAt: new Date().toISOString(), mangas: [...items.values()].map(clean) }, null, 2);
       if (isNativeApp) { toast(await copyText(data) ? "Backup copiado! Cole num bloco de notas ou mande para você mesmo." : "Não consegui copiar.", 5000); return; }
@@ -1275,7 +1314,7 @@ function openMenu() {
       f.click();
     };
     root.querySelector("#mOut").onclick = () => { closeModal(); fullSignOut(); };
-  });
+  }, { reabrir: openMenu, alto: true, chave: "menu" });
 }
 
 // ---------- administrador ----------
@@ -1439,8 +1478,8 @@ function openBell() {
       const x = L.itens.find(y => y.key === el.dataset.k); if (!x) return;
       marcar(x.key);
       if (e.target.closest("[data-ler]")) { markSeen(x.mid); draw(); return; }
-      if (x.tipo === "forum" || x.tipo === "fsala") { forumEstado.sala = x.sala; openPeople("forum"); return; }
-      if (x.mid && items.get(x.mid)) { openInfo(x.mid); return; }
+      if (x.tipo === "forum" || x.tipo === "fsala") { forumEstado.sala = x.sala; abrirFilho(openPeople, "forum"); return; }
+      if (x.mid && items.get(x.mid)) { abrirFilho(openInfo, x.mid); return; }
       draw();
     });
     bLimpar.onclick = () => {
@@ -1454,7 +1493,7 @@ function openBell() {
       }, 220);
     };
     return () => { if (bellDesfazer) { clearTimeout(tmr); const f = bellDesfazer; bellDesfazer = null; f(); } updateBell(); };
-  });
+  }, { reabrir: openBell, chave: "bell" });
 }
 
 // ---------- lixeira (30 dias) ----------
@@ -1674,8 +1713,8 @@ function openInfo(mid) {
         <div class="sinopse"><b>Sinopse</b>${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
       preencherAnime(ci.querySelector("#infoAnime"), it.catId);
     });
-    const ed = root.querySelector("#editIt"); if (ed) ed.onclick = () => openEditor(mid);
-    const dn = root.querySelector("#denIt"); if (dn) dn.onclick = () => openDenuncia(visit, mid, it);
+    const ed = root.querySelector("#editIt"); if (ed) ed.onclick = () => abrirFilho(openEditor, mid);
+    const dn = root.querySelector("#denIt"); if (dn) dn.onclick = () => abrirFilho(openDenuncia, visit, mid, it);
     root.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
       if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Remover?"; return; }
       try { await updateDoc(doc(db, "users", me, "avaliacoes", mid), { [`notas.${b.dataset.rm}`]: deleteField() }); toast("Nota removida."); setTimeout(() => openInfo(mid), 300); }
@@ -1701,7 +1740,7 @@ function openInfo(mid) {
       create({ title: it.title, titulo2: it.titulo2 || "", alias: it.alias || "", catId: it.catId || "", cover: safeCover(it.cover), link: fixLink(it.link), status: "fila", chapter: 0, nota: null, comentario: "" });
       toast("Adicionado à sua estante em Na fila!"); openInfo(mid);
     };
-  });
+  }, { reabrir: () => openInfo(mid), chave: "info:" + mid });
 }
 
 // ---------- 👤 pessoas: seu perfil + busca ----------
@@ -1806,7 +1845,9 @@ const MSG_BLOQ = {
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const nomeMes = (m) => { const [a, b] = String(m || "").split("-").map(Number); return a && b ? `${MESES[b - 1]} de ${a}` : ""; };
 // 👤 "Social": Meu perfil · Comunidade · Ranking
-function openPeople(tab = "perfil") {
+let socialQ = "";
+function openPeople(tab = "perfil", o = {}) {
+  socialQ = o.q || "";
   const p = myProfile || {};
   const offline = !navigator.onLine;
   const tabs = `<div class="ctabs">${[["perfil", "Meu perfil"], ["pessoas", "Comunidade"], ["ranking", "Ranking"], ["forum", "Fórum"]].map(([k, l]) => `<button type="button" class="chip ${tab === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>`;
@@ -1841,16 +1882,16 @@ function openPeople(tab = "perfil") {
     <div class="mbody ${tab === "forum" ? "mbforum" : ""}">${tabs}${corpo}</div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => openPeople(b.dataset.tab));
-    if (tab === "pessoas" && !offline) montarPessoas(root);
+    if (tab === "pessoas" && !offline) montarPessoas(root, socialQ);
     if (tab === "ranking" && !offline) montarRanking(root);
     if (tab === "forum") return offline ? undefined : montarForum(root);
     if (tab !== "perfil") return;
     montarAmigos(root);
     const vtm = root.querySelector(".vitrine.mine");
     if (vtm) ligarVitrine(vtm, soVisiveis(), true);
-    const ve = root.querySelector("#vtEdit"); if (ve) ve.onclick = openVitrineEdit;
+    const ve = root.querySelector("#vtEdit"); if (ve) ve.onclick = () => abrirFilho(openVitrineEdit);
     const fb = root.querySelector("#fotoBtn");
-    if (fb) fb.onclick = openFotoEdit;
+    if (fb) fb.onclick = () => abrirFilho(openFotoEdit);
     const fr = root.querySelector("#fotoRm");
     if (fr) fr.onclick = async () => { try { await setDoc(doc(db, "perfis", currentUser.uid), perfilData({ foto: "" })); myProfile = { ...myProfile, foto: "" }; updateMeBtn(); openPeople("perfil"); } catch (x) { toast("Não foi possível remover."); } };
     root.querySelector("#apForm").addEventListener("submit", async (e) => {
@@ -1884,11 +1925,12 @@ function openPeople(tab = "perfil") {
         toast(pt.checked ? "Perfil público: agora te encontram na Comunidade." : "Perfil privado: ninguém encontra você."); openPeople("perfil");
       } catch (x) { pt.checked = !pt.checked; toast("Não foi possível alterar agora."); }
     });
-  }, { wide: true });
+  }, { wide: true, reabrir: () => openPeople(tab, { q: socialQ }), chave: "social" });
 }
-function montarPessoas(root) {
+function montarPessoas(root, q0 = "") {
   let perfis = null;
   const plist = root.querySelector("#plist"), pq = root.querySelector("#pq");
+  pq.value = q0;
   const draw = () => {
     if (!perfis) return;
     const q = norm(pq.value).replace(/^@/, "");
@@ -1903,7 +1945,7 @@ function montarPessoas(root) {
       draw();
     })
     .catch(() => { plist.innerHTML = `<div class="err">Não consegui buscar agora. Verifique a internet.</div>`; });
-  pq.addEventListener("input", draw);
+  pq.addEventListener("input", () => { socialQ = pq.value; draw(); });
   plist.addEventListener("click", (e) => { const b = e.target.closest("[data-uid]"); if (b) { const x = perfis.find(y => y.uid === b.dataset.uid); openVisit(b.dataset.uid, b.dataset.ap, x && x.foto); } });
 }
 // ---------- Ranking: Todos os tempos · Em alta · Esta semana · Este mês · Por gênero · Para você ----------
@@ -2963,7 +3005,7 @@ function iniciarTutorial(rever) {
     { alvo: () => $("#peopleBtn"), t: "Social", ul: ["<b>Meu perfil</b>: sua vitrine, foto e favoritos", "<b>Comunidade</b>: visite estantes de outros leitores", "<b>Ranking</b> e <b>Fórum</b>"] },
     { alvo: () => $("#peopleBtn"), t: "Sua estante pública", p: "Sua estante é pública: outros leitores podem visitá-la e se inspirar. Prefere só para você? Em Social › Meu perfil, feche o perfil quando quiser." },
     { alvo: () => $("#menuBtn"), t: "Menu", p: "Toque no ☰ para abrir o menu.",
-      depois: { alvo: () => uniao([...document.querySelectorAll("#modal .acct, #modal .menu-list .btn")].filter(b => b.classList.contains("acct") || /Guia|Lixeira|Reportar|senha|backup/i.test(b.textContent))), t: "Menu", p: "Aqui ficam sua conta, a lixeira, os backups e o Guia do app, com tudo explicado para quando precisar.", fim: true },
+      depois: { alvo: () => uniao([...document.querySelectorAll("#modal .acct, #modal .mit")].filter(b => b.classList.contains("acct") || /Guia|Lixeira|Reportar|senha|backup/i.test(b.textContent))), t: "Menu", p: "Aqui ficam sua conta, a lixeira, os backups e o Guia do app, com tudo explicado para quando precisar.", fim: true },
       abrir: () => openMenu() },
   ];
   const raiz = document.createElement("div"); raiz.id = "tut";
@@ -3143,7 +3185,7 @@ function vitrineHTML(p, its, visita) {
 }
 // liga os cliques (abre o ⓘ do mangá) e calcula os gêneros favoritos pelo catálogo
 function ligarVitrine(box, its, fechar) {
-  box.querySelectorAll("[data-mid]").forEach(b => b.onclick = () => { const id = b.dataset.mid; if (fechar) closeModal(); openInfo(id); });
+  box.querySelectorAll("[data-mid]").forEach(b => b.onclick = () => { const id = b.dataset.mid; if (fechar) abrirFilho(openInfo, id); else openInfo(id); });
   // na vitrine de outra pessoa, capas de obras 18+ ficam borradas
   if (!fechar) box.querySelectorAll("[data-mid]").forEach(b => { const it = its.get(b.dataset.mid); if (it && it.catId) lerCatalogo(it.catId).then(c => { if (c && idadeDe(c) === "18+") b.classList.add("borrado18"); }); });
 }
@@ -3541,8 +3583,10 @@ async function refreshVisitAval(mid) {
   ui.visit.avals[mid] = d.exists() ? ((d.data() || {}).notas || {}) : {};
 }
 async function openVisit(uid, apelido, foto) {
+  const volta = navAtual ? { f: navAtual, pilha: [...navPilha], alto: navAlto } : (ui.visit && ui.visit.volta) || null;
   closeModal();
-  ui.visit = { uid, apelido, foto: foto || "", items: new Map(), avals: {}, loading: true };
+  ui.visit = { uid, apelido, foto: foto || "", items: new Map(), avals: {}, loading: true, volta };
+  $("#visitBack").textContent = volta ? "‹ Voltar" : "← Minha estante";
   ui.filter = "todos"; window.scrollTo(0, 0); render();
   try {
     const [ms, av, pf] = await Promise.all([getDocs(collection(db, "users", uid, "mangas")), getDocs(collection(db, "users", uid, "avaliacoes")), getDoc(doc(db, "perfis", uid))]);
@@ -3555,7 +3599,11 @@ async function openVisit(uid, apelido, foto) {
     toast("Essa estante não está disponível (o perfil pode ter ficado privado).", 4000); closeVisit();
   }
 }
-function closeVisit() { ui.visit = null; ui.filter = "todos"; window.scrollTo(0, 0); render(); }
+function closeVisit() {
+  const v = ui.visit && ui.visit.volta;
+  ui.visit = null; ui.filter = "todos"; window.scrollTo(0, 0); render();
+  if (v) { navPilha = v.pilha; navAlto = v.alto; navManter = true; v.f(); }
+}
 
 // ---------- suporte ----------
 function openSupport() {

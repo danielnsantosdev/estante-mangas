@@ -1123,3 +1123,23 @@ html.dens-alta .capnovo{font-size:7px;padding:1px 4px}
 #edOk.salvou span{transform:translateY(-130%);opacity:0}
 #edOk.salvou svg{transform:translate(-50%,-50%) scale(1)}
 #edOk.salvou svg path{stroke-dashoffset:0}
+
+/* ---------- navegação: botão Voltar e menu ☰ no estilo do Guia ---------- */
+.mhead .voltar{flex:none;height:34px;margin-right:10px;border:1.5px solid var(--ink);background:var(--paper);border-radius:999px;padding:0 12px 0 9px;font-weight:800;font-size:13.5px;display:inline-flex;align-items:center;gap:4px;color:inherit}
+.mhead .voltar b{font-size:19px;line-height:0;margin-top:-2px}
+.mhead .voltar:active{transform:translate(2px,2px)}
+@media (max-width:520px){ .modal.alto{height:92vh} }
+.mbody.menu2{gap:10px}
+.menu2 .acct{border:1.5px solid var(--ink);border-radius:12px;padding:12px 14px}
+.menu2 .acct small.adm{color:var(--red);font-weight:800}
+.menu2 .secth{margin-top:6px}
+.mit{width:100%;display:flex;align-items:center;gap:10px;border:1.5px solid var(--ink);border-radius:12px;background:var(--paper);padding:12px 14px;text-align:left;font-weight:700;font-size:14.5px;color:inherit}
+.mit .ic{width:22px;flex:none;text-align:center;font-size:16px}
+.mit .tx{min-width:0}
+.mit .tx small{display:block;font-weight:600;font-size:11.5px;color:var(--muted)}
+.mit .ch{margin-left:auto;font-size:19px;line-height:0;color:var(--muted)}
+.mit:active{transform:translate(2px,2px)}
+.mit.adm{background:var(--red);color:#fff;box-shadow:3px 3px 0 var(--ink);font-weight:800}
+.mit.adm .ch{color:#fff}
+.mit.verm{color:var(--red)}
+@media (hover:hover){ .mit:hover{background:var(--soft)} .mit.adm:hover{background:var(--red);filter:brightness(1.06)} }
