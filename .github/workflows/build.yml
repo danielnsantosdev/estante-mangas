@@ -41,13 +41,8 @@ jobs:
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
           sed -i "s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
       - run: npx cap sync android
-      - name: Compatibilidade do plugin de atualização
-        run: |
-          # o plugin de atualização baixa em segundo plano com uma peça (androidx.work) que pede compilar com a API 35
-          sed -i 's/compileSdkVersion = 34/compileSdkVersion = 35/' android/variables.gradle
-          echo "android.suppressUnsupportedCompileSdk=35" >> android/gradle.properties
-          grep -n "compileSdkVersion\|minSdkVersion" android/variables.gradle
-          sed -i 's/minSdkVersion = 22/minSdkVersion = 23/' android/variables.gradle
+      - name: Versão mínima do Android 6.0
+        run: sed -i 's/minSdkVersion = 22/minSdkVersion = 23/' android/variables.gradle
       - name: Compilar APK (tenta até 3 vezes se o servidor de peças estiver ocupado)
         working-directory: android
         run: |
@@ -120,10 +115,14 @@ jobs:
           echo "window.APP_VERSION = ${{ github.run_number }};" > www/version.js
           G=$(printf '%s' "$GIPHY_KEY" | tr -cd 'A-Za-z0-9_-'); K=$(printf '%s' "$KLIPY_KEY" | tr -cd 'A-Za-z0-9_-')
           printf 'window.GIF_KEYS = { giphy: "%s", klipy: "%s" };\n' "$G" "$K" >> www/version.js
-      - name: Pacote da atualização por dentro do app (Android)
+      - name: Lista de arquivos para a atualização por dentro do app (Android)
         run: |
-          cd www && zip -qr ../www.zip . && cd ..
-          mv www.zip www/www.zip
+          node -e '
+            const fs=require("fs"),path=require("path");const out=[];
+            (function andar(d){for(const n of fs.readdirSync(d)){const p=path.join(d,n);const st=fs.statSync(p);
+              if(st.isDirectory())andar(p);else out.push({p:path.relative("www",p).split(path.sep).join("/"),t:st.size});}})("www");
+            fs.writeFileSync("www/arquivos.json",JSON.stringify({versao:Number(process.argv[1]),arquivos:out}));
+            console.log(out.length+" arquivos");' "${{ github.run_number }}"
           printf '{"versao": %s, "apkMin": %s}\n' "${{ github.run_number }}" "$(tr -cd 0-9 < nativo.txt)" > www/versao.json
       - uses: actions/upload-pages-artifact@v3
         with: { path: www }

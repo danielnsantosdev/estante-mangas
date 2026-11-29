@@ -16,6 +16,7 @@ import {
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
 import { registerPlugin } from "@capacitor/core";
+import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
 
 const STATUS = {
   lendo:      { label: "Lendo" },
@@ -202,8 +203,9 @@ const capCache = {};
 const capPlugin = (nome) => capCache[nome] || (capCache[nome] = registerPlugin(nome));
 // (calcula aqui mesmo: o isNativeApp lá de baixo ainda não existe neste ponto do código)
 const noAndroid = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-const Updater = noAndroid ? capPlugin("CapacitorUpdater") : null;
-if (Updater && Updater.notifyAppReady) Updater.notifyAppReady().catch(() => {});   // confirma que a versão aberta funciona
+if (noAndroid) confirmarSeNova().catch(() => {});   // a versão que acabou de ser baixada abriu direito: fica oficial
+// para o teste automático do atualizador (roda num Android de testes no GitHub)
+if (noAndroid) window.__estanteTesteAtualizar = async (v) => { const c = await baixarVersao(v, null); await abrirVersao(v, c); return c; };
 let updateChecked = false;
 async function checkUpdate() {
   if (updateChecked) return; updateChecked = true;
@@ -248,19 +250,21 @@ function mostrarAtualizacao(latest, info) {
       if (isNativeApp) {
         let build = 0;
         try { build = Number((await capPlugin("App").getInfo()).build || 0); } catch (e) {}
-        if (!build && Updater) try { build = Number(String((await Updater.current()).native || "").split(".").pop()) || 0; } catch (e) {}
-        if (!Updater) { apk("Motivo: peça de atualização não encontrada."); return; }
         if (build && build < Number(info.apkMin || 0)) { apk(`Motivo: o app instalado é o 1.${build} e esta versão exige o 1.${info.apkMin} ou mais novo.`); return; }
-        let ouv = null; try { ouv = await Updater.addListener("download", (e) => prog(e && e.percent)); } catch (e) {}
-        const pacote = await Updater.download({ url: SITE_URL + "www.zip?v=" + latest, version: "1." + latest });
-        try { if (ouv && ouv.remove) ouv.remove(); } catch (e) {}
+        const caminho = await baixarVersao(latest, prog);
         tx.textContent = "Pronto! Reabrindo…";
-        await Updater.set(pacote);   // o app reabre sozinho já atualizado
+        await abrirVersao(latest, caminho);   // o app recarrega sozinho já na versão nova
       } else if (window.estanteNative && window.estanteNative.atualizar) {
         const ok = await window.estanteNative.atualizar(prog);   // baixa, fecha e reabre sozinho
         if (!ok) falhou();
       } else window.open(downloadUrl, "_blank");
-    } catch (e) { falhou(); const m = document.createElement("small"); m.className = "updmot"; m.textContent = "Motivo: " + String((e && e.message) || e).slice(0, 120); tx.appendChild(m); }
+    } catch (e) {
+      falhou();
+      const m = document.createElement("small"); m.className = "updmot"; m.textContent = "Motivo: " + String((e && e.message) || e).slice(0, 140); tx.appendChild(m);
+      if (isNativeApp) {   // plano B sempre à mão: o instalador
+        const l = document.createElement("a"); l.href = downloadUrl; l.target = "_blank"; l.className = "updmot"; l.textContent = "Ou baixe o instalador (APK) →"; tx.appendChild(l);
+      }
+    }
   };
 }
 async function fullSignOut() {
