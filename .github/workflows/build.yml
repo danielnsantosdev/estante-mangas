@@ -77,9 +77,17 @@ jobs:
           echo "window.APP_VERSION = ${{ github.run_number }};" > www/version.js
           G=$(printf '%s' "$GIPHY_KEY" | tr -cd 'A-Za-z0-9_-'); K=$(printf '%s' "$KLIPY_KEY" | tr -cd 'A-Za-z0-9_-')
           printf 'window.GIF_KEYS = { giphy: "%s", klipy: "%s" };\n' "$G" "$K" >> www/version.js
+      - name: Versão do instalador (usada pela atualização por dentro do app)
+        shell: bash
+        run: npm version 1.${{ github.run_number }}.0 --no-git-tag-version --allow-same-version
       - run: npm run dist:win
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: dist/EstanteMangas-Setup.exe }
+        with:
+          name: windows
+          path: |
+            dist/EstanteMangas-Setup.exe
+            dist/EstanteMangas-Setup.exe.blockmap
+            dist/latest.yml
 
   site:
     # Versão para iPhone (e qualquer navegador): danielnsantosdev.github.io/estante-mangas
@@ -105,6 +113,11 @@ jobs:
           echo "window.APP_VERSION = ${{ github.run_number }};" > www/version.js
           G=$(printf '%s' "$GIPHY_KEY" | tr -cd 'A-Za-z0-9_-'); K=$(printf '%s' "$KLIPY_KEY" | tr -cd 'A-Za-z0-9_-')
           printf 'window.GIF_KEYS = { giphy: "%s", klipy: "%s" };\n' "$G" "$K" >> www/version.js
+      - name: Pacote da atualização por dentro do app (Android)
+        run: |
+          cd www && zip -qr ../www.zip . && cd ..
+          mv www.zip www/www.zip
+          printf '{"versao": %s, "apkMin": %s}\n' "${{ github.run_number }}" "$(tr -cd 0-9 < nativo.txt)" > www/versao.json
       - uses: actions/upload-pages-artifact@v3
         with: { path: www }
       - id: deploy
@@ -127,3 +140,5 @@ jobs:
           files: |
             arquivos/EstanteMangas.apk
             arquivos/EstanteMangas-Setup.exe
+            arquivos/EstanteMangas-Setup.exe.blockmap
+            arquivos/latest.yml

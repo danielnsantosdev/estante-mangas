@@ -193,25 +193,65 @@ async function checkInvite(user) {
   checkUpdate();
 }
 
-// ---------- aviso de versão nova ----------
+// ---------- versão nova: aviso com botão Atualizar (opcional) ----------
+// Android: baixa só a parte nova do app (sem APK) e reabre sozinho; quando a versão mexe na parte do Android, baixa o APK.
+// PC: baixa o instalador novo por dentro do app, fecha e reabre já atualizado.
+const SITE_URL = "https://danielnsantosdev.github.io/estante-mangas/";
+const capPlugin = (nome) => { const C = window.Capacitor; return C && ((C.Plugins && C.Plugins[nome]) || (C.registerPlugin && C.registerPlugin(nome))); };
+const Updater = isNativeApp ? capPlugin("CapacitorUpdater") : null;
+if (Updater && Updater.notifyAppReady) Updater.notifyAppReady().catch(() => {});   // confirma que a versão aberta funciona
 let updateChecked = false;
 async function checkUpdate() {
   if (updateChecked) return; updateChecked = true;
   if (!window.estanteNative && !isNativeApp) return;   // no navegador (iPhone) o site já se atualiza sozinho
   const mine = Number(window.APP_VERSION || 0);
-  const m = String(downloadUrl || "").match(/github\.com\/([^/]+)\/([^/]+)/);
-  if (!mine || !m) return;
-  try {
-    const r = await fetch(`https://api.github.com/repos/${m[1]}/${m[2]}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
-    if (!r.ok) return;
-    const j = await r.json();
-    const latest = parseInt(String(j.tag_name || "").split(".").pop(), 10);
-    if (latest > mine) {
-      const b = $("#banner");
-      b.innerHTML = `📦 Tem versão nova do app (v1.${latest}). <a href="${esc(downloadUrl)}" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:800">Baixar agora ↗</a>`;
-      b.classList.add("show");
-    }
+  if (!mine) return;
+  try {   // acabou de atualizar: avisa uma vez
+    const antes = Number(localStorage.getItem("estante_versao_vista") || 0);
+    if (antes && mine > antes) toast(`Atualizado para a v1.${mine} ✓`, 4000);
+    localStorage.setItem("estante_versao_vista", String(mine));
   } catch (e) {}
+  try {
+    let latest = 0, info = {};
+    if (isNativeApp) {
+      const r = await fetch(SITE_URL + "versao.json?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      info = await r.json(); latest = Number(info.versao || 0);
+    } else {
+      const m = String(downloadUrl || "").match(/github\.com\/([^/]+)\/([^/]+)/); if (!m) return;
+      const r = await fetch(`https://api.github.com/repos/${m[1]}/${m[2]}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
+      if (!r.ok) return;
+      latest = parseInt(String((await r.json()).tag_name || "").split(".").pop(), 10);
+    }
+    if (latest > mine) mostrarAtualizacao(latest, info);
+  } catch (e) {}
+}
+function mostrarAtualizacao(latest, info) {
+  const b = $("#banner");
+  b.innerHTML = `<span class="updtx">📦 Tem versão nova do app (v1.${latest}).</span> <button type="button" class="btn primary updbtn" id="updBtn">Atualizar</button>`;
+  b.classList.add("show", "upd");
+  const tx = b.querySelector(".updtx"), bt = b.querySelector("#updBtn");
+  const falhou = () => { tx.textContent = "Não consegui atualizar agora. Verifique a internet e tente de novo."; bt.disabled = false; bt.textContent = "Tentar de novo"; };
+  const prog = (p) => { tx.textContent = `Baixando a v1.${latest}… ${Math.max(0, Math.min(100, Math.round(p || 0)))}%`; };
+  const apk = () => { tx.textContent = "Esta versão precisa do instalador: baixando o APK. Ao terminar, toque nele e em Instalar."; bt.disabled = false; bt.textContent = "Baixar de novo"; window.open(String(downloadUrl).replace(/\/?$/, "/download/EstanteMangas.apk"), "_blank"); };
+  bt.onclick = async () => {
+    bt.disabled = true; bt.textContent = "Atualizando…"; prog(0);
+    try {
+      if (isNativeApp) {
+        let build = 0;
+        try { const App = capPlugin("App"); build = Number((await App.getInfo()).build || 0); } catch (e) {}
+        if (!Updater || !Updater.download || build < Number(info.apkMin || 0)) { apk(); return; }
+        let ouv = null; try { ouv = await Updater.addListener("download", (e) => prog(e && e.percent)); } catch (e) {}
+        const pacote = await Updater.download({ url: SITE_URL + "www.zip?v=" + latest, version: "1." + latest });
+        try { if (ouv && ouv.remove) ouv.remove(); } catch (e) {}
+        tx.textContent = "Pronto! Reabrindo…";
+        await Updater.set(pacote);   // o app reabre sozinho já atualizado
+      } else if (window.estanteNative && window.estanteNative.atualizar) {
+        const ok = await window.estanteNative.atualizar(prog);   // baixa, fecha e reabre sozinho
+        if (!ok) falhou();
+      } else window.open(downloadUrl, "_blank");
+    } catch (e) { falhou(); }
+  };
 }
 async function fullSignOut() {
   // Sai da conta e apaga a cópia local dos dados neste aparelho.

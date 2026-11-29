@@ -10,13 +10,16 @@
     "start": "npm run build:web && electron .",
     "dist:win": "npm run build:web && electron-builder --win nsis --publish never"
   },
-  "dependencies": {},
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
   "devDependencies": {
     "@capacitor/android": "^6.1.2",
     "@capacitor/app": "^6.0.1",
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^6.1.2",
     "@capacitor/core": "^6.1.2",
+    "@capgo/capacitor-updater": "^6.0.0",
     "@fontsource/bangers": "^5.0.20",
     "@fontsource/inter": "^5.0.20",
     "@tensorflow/tfjs": "^4.22.0",
@@ -50,6 +53,13 @@
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
       "shortcutName": "Estante de Mangas"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "danielnsantosdev",
+        "repo": "estante-mangas"
+      }
+    ]
   }
 }

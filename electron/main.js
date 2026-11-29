@@ -67,6 +67,22 @@ ipcMain.handle("http", async (_e, req) => {
     return txt.slice(0, 3 * 1024 * 1024);
   } finally { clearTimeout(t); }
 });
+// Atualizar por dentro do app: baixa o instalador novo (GitHub), fecha e reabre já atualizado.
+let atualizando = false;
+ipcMain.handle("atualizar", async () => {
+  if (atualizando) return true; atualizando = true;
+  try {
+    const { autoUpdater } = require("electron-updater");
+    autoUpdater.autoDownload = false; autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.removeAllListeners("download-progress");
+    autoUpdater.on("download-progress", (p) => { if (win && !win.isDestroyed()) win.webContents.send("upd-prog", p.percent || 0); });
+    const r = await autoUpdater.checkForUpdates();
+    if (!r || !r.updateInfo) throw new Error("sem atualização");
+    await autoUpdater.downloadUpdate();
+    setTimeout(() => autoUpdater.quitAndInstall(true, true), 600);   // instala em silêncio e abre de novo
+    return true;
+  } catch (e) { atualizando = false; return false; }
+});
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 // deixa o som da abertura tocar sem precisar de um clique antes
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
