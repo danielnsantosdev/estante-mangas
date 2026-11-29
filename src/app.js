@@ -200,7 +200,9 @@ async function checkInvite(user) {
 const SITE_URL = "https://danielnsantosdev.github.io/estante-mangas/";
 const capCache = {};
 const capPlugin = (nome) => capCache[nome] || (capCache[nome] = registerPlugin(nome));
-const Updater = isNativeApp ? capPlugin("CapacitorUpdater") : null;
+// (calcula aqui mesmo: o isNativeApp lá de baixo ainda não existe neste ponto do código)
+const noAndroid = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const Updater = noAndroid ? capPlugin("CapacitorUpdater") : null;
 if (Updater && Updater.notifyAppReady) Updater.notifyAppReady().catch(() => {});   // confirma que a versão aberta funciona
 let updateChecked = false;
 async function checkUpdate() {
@@ -235,14 +237,20 @@ function mostrarAtualizacao(latest, info) {
   const tx = b.querySelector(".updtx"), bt = b.querySelector("#updBtn");
   const falhou = () => { tx.textContent = "Não consegui atualizar agora. Verifique a internet e tente de novo."; bt.disabled = false; bt.textContent = "Tentar de novo"; };
   const prog = (p) => { tx.textContent = `Baixando a v1.${latest}… ${Math.max(0, Math.min(100, Math.round(p || 0)))}%`; };
-  const apk = () => { tx.textContent = "Esta versão precisa do instalador: na página que abriu, baixe o EstanteMangas.apk e toque em Abrir."; bt.disabled = false; bt.textContent = "Abrir de novo"; window.open(downloadUrl, "_blank"); };
+  const apk = (motivo) => {   // plano B: não abre sozinho; mostra o motivo e o botão
+    tx.innerHTML = `Esta versão precisa do instalador.<small class="updmot">${esc(motivo || "")}</small>`;
+    bt.disabled = false; bt.textContent = "Baixar instalador";
+    bt.onclick = () => window.open(downloadUrl, "_blank");
+  };
   bt.onclick = async () => {
     bt.disabled = true; bt.textContent = "Atualizando…"; prog(0);
     try {
       if (isNativeApp) {
         let build = 0;
-        try { const App = capPlugin("App"); build = Number((await App.getInfo()).build || 0); } catch (e) {}
-        if (!Updater || !Updater.download || build < Number(info.apkMin || 0)) { apk(); return; }
+        try { build = Number((await capPlugin("App").getInfo()).build || 0); } catch (e) {}
+        if (!build && Updater) try { build = Number(String((await Updater.current()).native || "").split(".").pop()) || 0; } catch (e) {}
+        if (!Updater) { apk("Motivo: peça de atualização não encontrada."); return; }
+        if (build && build < Number(info.apkMin || 0)) { apk(`Motivo: o app instalado é o 1.${build} e esta versão exige o 1.${info.apkMin} ou mais novo.`); return; }
         let ouv = null; try { ouv = await Updater.addListener("download", (e) => prog(e && e.percent)); } catch (e) {}
         const pacote = await Updater.download({ url: SITE_URL + "www.zip?v=" + latest, version: "1." + latest });
         try { if (ouv && ouv.remove) ouv.remove(); } catch (e) {}
@@ -252,7 +260,7 @@ function mostrarAtualizacao(latest, info) {
         const ok = await window.estanteNative.atualizar(prog);   // baixa, fecha e reabre sozinho
         if (!ok) falhou();
       } else window.open(downloadUrl, "_blank");
-    } catch (e) { falhou(); }
+    } catch (e) { falhou(); const m = document.createElement("small"); m.className = "updmot"; m.textContent = "Motivo: " + String((e && e.message) || e).slice(0, 120); tx.appendChild(m); }
   };
 }
 async function fullSignOut() {
