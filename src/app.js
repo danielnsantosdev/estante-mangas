@@ -1067,15 +1067,55 @@ function abrirFolhaSites(titulo, aplicar, manual) {
   const nomes = (Array.isArray(titulo) ? titulo : [titulo]).map(x => String(x || "").trim()).filter(Boolean);
   const nome = nomes[0] || "";
   const buscaUrl = (st) => `${st.url}/?s=${encodeURIComponent(nome).replace(/%20/g, "+")}`;
+  // procura a obra em todos os sites ao mesmo tempo (uma vez por abertura da lista)
+  const achados = {};   // id -> [] (não tem) | [resultados]
+  let buscando = false;
+  const buscarTodos = () => {
+    if (buscando || !nome || !canFetchSites()) return; buscando = true;
+    SITES_LEITURA.forEach(st => {
+      buscarObra(st, nomes, fetchPage).catch(() => []).then(r => { achados[st.id] = r || []; if (document.body.contains(vela) && corpo.dataset.tela === "lista") lista(); });
+    });
+  };
+  const fav = (st) => `<span class="sfav" style="background:${st.cor}">${esc(st.sigla)}</span>`;
   const lista = () => {
-    corpo.innerHTML = `<h3>Onde você vai ler?</h3><p class="ssub">${nome ? `O app procura “${esc(nome)}” no site escolhido.` : "Escreva o nome do mangá antes, para o app procurar a obra."}</p>
-      ${SITES_LEITURA.map(st => `<button type="button" class="ssite" data-s="${st.id}"><span class="sfav" style="background:${st.cor}">${esc(st.sigla)}</span><span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span><span class="sinfo" data-i="${st.id}" title="Observações">i</span></button>`).join("")}
+    corpo.dataset.tela = "lista";
+    const pode = !!nome && canFetchSites();
+    const ok = SITES_LEITURA.filter(st => achados[st.id] && achados[st.id].length);
+    const nao = SITES_LEITURA.filter(st => achados[st.id] && !achados[st.id].length);
+    const pend = SITES_LEITURA.filter(st => !achados[st.id]);
+    const sub = !nome ? "Escreva o nome do mangá antes, para o app procurar a obra."
+      : !pode ? "Escolha o site para abrir e procurar a obra."
+      : pend.length ? `Procurando “${esc(nome)}” e os outros nomes da obra nos sites…`
+      : `Achei em ${ok.length} de ${SITES_LEITURA.length} sites. Toque no site para escolher.`;
+    const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}<span class="sinfo" data-i="${st.id}" title="Observações">i</span></button>`; };
+    const linhaPend = (st) => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span>${pode ? `<span class="sest"><span class="sgira mini"></span>procurando</span>` : `<span class="sinfo" data-i="${st.id}" title="Observações">i</span>`}</button>`;
+    const linhaNao = (st) => `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>não tem esta obra</small></span><span class="sest">✕</span></button>`;
+    corpo.innerHTML = `<h3>Onde você vai ler?</h3><p class="ssub">${sub}</p>
+      ${ok.map(linhaOk).join("")}${pend.map(linhaPend).join("")}
+      ${nao.length ? `<div class="ssep">Não encontrado</div>${nao.map(linhaNao).join("")}` : ""}
       <button type="button" class="smanual">Colar o link eu mesmo</button>`;
     corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
     corpo.querySelectorAll(".sinfo").forEach(i => i.onclick = (e) => { e.stopPropagation(); const st = SITES_LEITURA.find(x => x.id === i.dataset.i); toast(st && st.obs ? st.obs : "Sem observações sobre este site por enquanto."); });
-    corpo.querySelectorAll(".ssite").forEach(b => b.onclick = () => procurar(SITES_LEITURA.find(x => x.id === b.dataset.s)));
+    corpo.querySelectorAll(".ssite").forEach(b => b.onclick = () => {
+      const st = SITES_LEITURA.find(x => x.id === b.dataset.s), r = achados[st.id];
+      if (r && r.length === 1) { aplicar(r[0].href); fechar(); return; }
+      if (r && r.length > 1) return mostrar(st, r);
+      if (r && !r.length) return naoAchou(st, `Não achei “${esc(nome)}” no ${esc(st.nome)}${nomes.length > 1 ? " (procurei também pelos outros nomes da obra)" : ""}.`);
+      procurar(st);
+    });
+    buscarTodos();
+  };
+  const mostrar = (st, res) => {
+    corpo.dataset.tela = "res";
+    corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><p class="ssub">Toque na obra certa:</p>
+      ${res.map((r, k) => `<button type="button" class="sres" data-k="${k}"><span class="smini">${r.capa ? `<img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : ""}</span><span class="stx"><b>${esc(r.titulo)}</b><small>${esc(new URL(r.href).pathname)}</small></span></button>`).join("")}
+      <button type="button" class="smanual">Não é nenhuma destas · colar o link</button>`;
+    corpo.querySelector(".svolta").onclick = lista;
+    corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
+    corpo.querySelectorAll(".sres").forEach(b => b.onclick = () => { aplicar(res[+b.dataset.k].href); fechar(); });
   };
   const naoAchou = (st, msg) => {
+    corpo.dataset.tela = "nao";
     corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><p class="ssub">${msg}</p>
       <button type="button" class="ssite sacao" data-a="abrir"><span class="stx"><b>Abrir o site para procurar</b><small>Depois copie o link da obra e cole no campo</small></span></button>
       <button type="button" class="smanual">Colar o link eu mesmo</button>`;
@@ -1086,17 +1126,14 @@ function abrirFolhaSites(titulo, aplicar, manual) {
   const procurar = async (st) => {
     if (!nome) return naoAchou(st, "Escreva o nome do mangá no editor para o app procurar a obra.");
     if (!canFetchSites()) return naoAchou(st, "Nesta versão (navegador) o app não consegue procurar dentro do site.");
+    corpo.dataset.tela = "busca";
     corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><div class="sbusca"><span class="sgira"></span>Procurando “${esc(nome)}”…</div>`;
     let cancel = false; corpo.querySelector(".svolta").onclick = () => { cancel = true; lista(); };
-    let res = []; try { res = await buscarObra(st, nomes, fetchPage); } catch (e) { res = []; }
+    let res = achados[st.id]; if (!res) { try { res = await buscarObra(st, nomes, fetchPage); } catch (e) { res = []; } achados[st.id] = res; }
     if (cancel || !document.body.contains(vela)) return;
     if (!res.length) return naoAchou(st, `Não achei “${esc(nome)}” no ${esc(st.nome)}${nomes.length > 1 ? " (procurei também pelos outros nomes da obra)" : ""}.`);
-    corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><p class="ssub">Toque na obra certa:</p>
-      ${res.map((r, k) => `<button type="button" class="sres" data-k="${k}"><span class="smini">${r.capa ? `<img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : ""}</span><span class="stx"><b>${esc(r.titulo)}</b><small>${esc(new URL(r.href).pathname)}</small></span></button>`).join("")}
-      <button type="button" class="smanual">Não é nenhuma destas · colar o link</button>`;
-    corpo.querySelector(".svolta").onclick = lista;
-    corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
-    corpo.querySelectorAll(".sres").forEach(b => b.onclick = () => { aplicar(res[+b.dataset.k].href); fechar(); });
+    if (res.length === 1) { aplicar(res[0].href); fechar(); return; }
+    mostrar(st, res);
   };
   lista();
 }

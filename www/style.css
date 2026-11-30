@@ -1204,3 +1204,11 @@ body.lendo{overflow:hidden}
 #leitorBar .lescudo{flex:none;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:14px;position:relative;background:var(--card)}
 #leitorBar .lescudo i{position:absolute;top:-6px;right:-6px;background:#e63946;color:#fff;font:800 10px Inter,sans-serif;font-style:normal;border-radius:999px;padding:1px 5px;border:1.5px solid var(--ink)}
 @media (min-width:760px){#leitorBar{padding-left:16px;padding-right:16px}}
+
+.ssite.soff{opacity:.5;border-style:dashed}
+.sest{margin-left:auto;flex:none;display:flex;align-items:center;gap:6px;font:700 11.5px Inter,sans-serif;color:var(--muted);white-space:nowrap}
+.sgira.mini{width:15px;height:15px;border-width:2.5px}
+.sachou{display:block;font-size:12px;font-weight:700;color:#1f8a4c;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sthumb{margin-left:auto;flex:none;width:30px;height:42px;border-radius:5px;border:1.5px solid var(--ink);overflow:hidden;background:var(--soft)}.sthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.sthumb + .sinfo{margin-left:8px}
+.ssep{font:800 11px Inter,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:10px 2px 6px}
