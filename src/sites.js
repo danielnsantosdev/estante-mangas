@@ -4,6 +4,7 @@ export const SITES_LEITURA = [
   { id: "ml", nome: "Mangá Livre", url: "https://mangalivre.to", sigla: "ML", cor: "#e63946", rec: true, obs: "" },
   { id: "nx", nome: "Nexus Toons", url: "https://nexustoons.com", sigla: "NX", cor: "#141414", obs: "" },
   { id: "md", nome: "Manga Dash", url: "https://mangadash.net", sigla: "MD", cor: "#5b3fd0", obs: "" },
+  { id: "mb", nome: "Mangás Brasuka", url: "https://mangasbrasuka.org", sigla: "MB", cor: "#1f8a4c", obs: "" },
 ];
 
 const enc = (s) => encodeURIComponent(s).replace(/%20/g, "+");

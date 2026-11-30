@@ -1153,6 +1153,7 @@ async function abrirLeitor(id, href) {
   const onEv = (ev) => {
     if (leitorAberto !== st) return;
     if (ev.tipo === "bloqueio") { nb.textContent = ev.n; return; }
+    if (ev.tipo === "erro") { const sm = bar.querySelector(".ltit small"); if (sm) sm.textContent = `${host} · não carregou (${ev.texto || ev.codigo})`; return; }
     if (ev.tipo === "pagina") {
       if (st.irCap && ev.sub === "carregou" && mesmaPagina(ev.url, obra)) { const n0 = st.irCap; st.irCap = null; executarNoLeitor(st, codigoIrCap(n0)); }
       if (mesmaPagina(ev.url, obra)) return;            // na página da obra, o título não é de capítulo
@@ -1168,7 +1169,8 @@ async function abrirLeitor(id, href) {
     const h1 = await plug.addListener("url", (d) => onEv({ tipo: "url", url: d.url }));
     const h2 = await plug.addListener("bloqueio", (d) => onEv({ tipo: "bloqueio", n: d.n }));
     const h3 = await plug.addListener("pagina", (d) => onEv({ tipo: "pagina", sub: d.tipo, url: d.url, texto: d.texto }));
-    st.off = () => { try { h1.remove(); h2.remove(); h3.remove(); } catch (e) {} };
+    const h4 = await plug.addListener("erro", (d) => onEv({ tipo: "erro", codigo: d.codigo, texto: d.texto }));
+    st.off = () => { try { h1.remove(); h2.remove(); h3.remove(); h4.remove(); } catch (e) {} };
   }
   bar.querySelector(".lvolta").onclick = () => fecharLeitor();
   const topo = Math.ceil(bar.getBoundingClientRect().bottom);

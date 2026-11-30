@@ -132,8 +132,11 @@ ipcMain.handle("leitor-abrir", async (_e, o) => {
   win.contentView.addChildView(leitor);
   leitorPosicionar();
   const wc = leitor.webContents;
+  try { wc.setUserAgent(wc.getUserAgent().replace(/ Electron\/\S+/, "").replace(/ [^ ]*estante[^ ]*\/\S+/i, "")); } catch (e) {}
   wc.setWindowOpenHandler(() => { leitorContar(); return { action: "deny" }; });
-  wc.on("will-navigate", (e, u) => { if (!doSite(hostDe(u))) { e.preventDefault(); leitorContar(); } });
+  wc.on("will-navigate", (e, u) => { const h = hostDe(u); if (doSite(h)) return; if (ehAnuncio(h)) { e.preventDefault(); leitorContar(); return; } leitorBase = semWww(h); });
+  wc.on("did-fail-load", (_e, cod, desc, _u, main) => { if (main && cod !== -3) leitorAviso("leitor-erro", { codigo: cod, texto: desc }); });
+  wc.on("did-navigate", (_e, _u, status) => { if (status >= 400) leitorAviso("leitor-erro", { codigo: status, texto: "HTTP " + status }); });
   wc.on("will-redirect", (e, u) => { if (ehAnuncio(hostDe(u))) { e.preventDefault(); leitorContar(); } });
   const avisa = (_ev, u) => leitorAviso("leitor-url", u);
   wc.on("did-navigate", avisa); wc.on("did-navigate-in-page", avisa);

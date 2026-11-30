@@ -78,6 +78,11 @@ public class LeitorPlugin extends Plugin {
             s.setLoadWithOverviewMode(true);
             s.setUseWideViewPort(true);
             CookieManager.getInstance().setAcceptCookie(true);
+            CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);   // sites que carregam por outro endereço precisam disso
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+            // alguns sites recusam o "modo app" do Android: apresenta-se como o Chrome normal
+            String ua = s.getUserAgentString();
+            if (ua != null) s.setUserAgentString(ua.replace("; wv)", ")").replaceAll("Version/\\d+\\.\\d+ ", ""));
             wv.setWebChromeClient(new WebChromeClient() {
                 @Override
                 public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
@@ -98,7 +103,9 @@ public class LeitorPlugin extends Plugin {
                     if (!"http".equals(sch) && !"https".equals(sch)) { contar(); return true; }   // intent://, market:// etc.
                     if (!req.isForMainFrame()) return false;
                     if (doSite(u.getHost())) return false;
-                    if (req.isRedirect() && !ehAnuncio(u.getHost())) return false;          // o próprio site mudando de endereço
+                    if (ehAnuncio(u.getHost())) { contar(); return true; }
+                    // o próprio site mudando de endereço (redirecionamento sem toque): segue e passa a valer o endereço novo
+                    if (req.isRedirect() || !req.hasGesture()) { base = semWww(u.getHost()); return false; }
                     contar();
                     return true;
                 }
@@ -111,6 +118,16 @@ public class LeitorPlugin extends Plugin {
                         return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
                     }
                     return null;
+                }
+
+                @Override
+                public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+                    if (req.isForMainFrame()) { JSObject o = new JSObject(); o.put("codigo", err.getErrorCode()); o.put("texto", String.valueOf(err.getDescription())); notifyListeners("erro", o); }
+                }
+
+                @Override
+                public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse resp) {
+                    if (req.isForMainFrame()) { JSObject o = new JSObject(); o.put("codigo", resp.getStatusCode()); o.put("texto", "HTTP " + resp.getStatusCode()); notifyListeners("erro", o); }
                 }
 
                 @Override
