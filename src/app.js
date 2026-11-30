@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
-import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo } from "./sites.js";
+import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido } from "./sites.js";
 import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_MUSICA } from "./som.js";
 import { registerPlugin } from "@capacitor/core";
 import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
@@ -457,12 +457,15 @@ async function fetchPage(url) {
 function latestFromHtml(html) {
   let max = null;
   const add = (n) => { n = parseFloat(String(n).replace(",", ".")); if (isFinite(n) && n > 0 && n < 100000 && (max === null || n > max)) max = n; };
-  for (const m of html.matchAll(/href\s*=\s*["'][^"']*?(?:cap(?:itulo)?|chapter|chap)[-_/.]?(\d{1,5})(?:[-.](\d{1,2}))?(?=[/"'?#]|$)/gi)) add(m[2] ? m[1] + "." + m[2] : m[1]);
+  for (const m of html.matchAll(/href\s*=\s*["'][^"']*?[/_-](?:cap(?:itulo)?|chapter|chap)[-_/.]?(\d{1,5})(?:[-.](\d{1,2}))?(?=[/"'?#]|$)/gi)) add(m[2] ? m[1] + "." + m[2] : m[1]);
   for (const m of html.matchAll(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,2})?)/gi)) add(m[1]);
   return max;
 }
 // molde do link de capítulo: o salvo no mangá (vale em todos os aparelhos) ou o que este aparelho descobriu
-const moldeDe = (it) => it.capTpl ? { t: it.capTpl, s: it.capSep || "." } : (chk[it.id] && chk[it.id].tpl && chk[it.id].tplLink === fixLink(it.link) ? { t: chk[it.id].tpl, s: chk[it.id].sep || "." } : null);
+const moldeDe = (it) => {
+  const m = it.capTpl ? { t: it.capTpl, s: it.capSep || "." } : (chk[it.id] && chk[it.id].tpl && chk[it.id].tplLink === fixLink(it.link) ? { t: chk[it.id].tpl, s: chk[it.id].sep || "." } : null);
+  return m && moldeValido(m, fixLink(it.link)) ? m : null;
+};
 let checkStarted = false;
 async function checkNewChapters() {
   if (checkStarted || !canFetchSites()) return; checkStarted = true;
@@ -1120,7 +1123,7 @@ function capDaUrl(url, it) {
     const u = new URL(url), o = new URL(fixLink(it.link));
     if (u.hostname.replace(/^www\./, "") !== o.hostname.replace(/^www\./, "")) return null;
     const pre = o.pathname.replace(/\/$/, ""); if (pre && !u.pathname.startsWith(pre)) return null;
-    const x = u.pathname.slice(pre.length).match(/(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch)[-_/.]?(\d{1,5})(?:[-._](\d{1,2}))?\/?$/i);
+    const x = u.pathname.slice(pre.length).match(/(?:^|[/_-])(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch)[-_/.]?(\d{1,5})(?:[-._](\d{1,2}))?\/?$/i);
     return x ? parseFloat(x[2] ? x[1] + "." + x[2] : x[1]) : null;
   } catch (e) { return null; }
 }

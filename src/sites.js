@@ -60,10 +60,13 @@ export async function buscarObra(site, titulo, fetchPage) {
 export function moldeCapitulo(html, obraUrl) {
   let base; try { base = new URL(obraUrl); } catch (e) { return null; }
   const cont = new Map(); let sep = "";
-  const rx = /^(.*?(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch|episodio|ep)[-_/.]?)(\d{1,5})(?:([-._])(\d{1,2}))?(\/?)$/i;
+  // só vale capítulo com número no endereço e dentro da página da obra (sites como o Nexus usam códigos: aí não há molde)
+  const rx = /^(.*?(?:^|[/_-])(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch|episodio|ep)[-_/.]?)(\d{1,5})(?:([-._])(\d{1,2}))?(\/?)$/i;
+  const obraPath = base.pathname.replace(/\/$/, "");
   for (const m of html.matchAll(/href\s*=\s*["']([^"'#?]+)["']/gi)) {
     let u; try { u = new URL(m[1], base); } catch (e) { continue; }
     if (u.origin !== base.origin) continue;
+    if (obraPath && !u.pathname.startsWith(obraPath + "/")) continue;
     const mm = u.pathname.match(rx); if (!mm) continue;
     if (mm[3] && !sep) sep = mm[3];
     const t = u.origin + mm[1] + "{n}" + mm[5];
@@ -79,4 +82,10 @@ export function linkCapitulo(molde, n) {
   const v = Number(n); if (!molde || !molde.t || !(v > 0)) return null;
   const txt = Number.isInteger(v) ? String(v) : String(v).replace(".", molde.s || ".");
   return molde.t.replace("{n}", txt);
+}
+
+// O molde só vale se o capítulo ficar "dentro" da página da obra (protege contra moldes errados já salvos)
+export function moldeValido(molde, obraUrl) {
+  try { const t = new URL(molde.t.replace("{n}", "1")), o = new URL(obraUrl);
+    return t.hostname === o.hostname && t.pathname.startsWith(o.pathname.replace(/\/$/, "") + "/"); } catch (e) { return false; }
 }
