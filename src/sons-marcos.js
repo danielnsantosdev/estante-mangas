@@ -254,7 +254,7 @@ function eco(t){const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.crea
 const pan=(v)=>{const p=AC.createStereoPanner?AC.createStereoPanner():AC.createGain();if(p.pan)p.pan.value=v;return p;};
 const SOME=[.5,.82,1.14,1.46,1.78,2.1];
 function tique(t,alto,v=.35){const n=ruido(.02),f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=alto?2300:1500;f.Q.value=8;const g=AC.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.02);n.connect(f).connect(g).connect(saida(.8,.4));n.start(t);n.stop(t+.03);}
-function sinoTorre(t,v=1){[[.5,.5],[1,1],[1.19,.6],[1.5,.45],[2,.4],[2.51,.22],[3.01,.12]].forEach(([r,a])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=98*r;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22*a*v,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+(r<1?6:4.5/r));o.connect(g).connect(saida(.7,.7));o.start(t);o.stop(t+6.2);});}
+function sinoTorre(t,v=1){[[.5,.5],[1,1],[1.19,.6],[1.5,.45],[2,.4],[2.51,.22],[3.01,.12],[4.0,.32],[5.43,.2],[6.8,.12],[8.9,.06]].forEach(([r,a])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=98*r;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22*a*v,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+(r<1?6:4.5/r));o.connect(g).connect(saida(.7,.7));o.start(t);o.stop(t+6.2);});}
 function arena(t,dur){const n=ruido(dur),f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=220;f.Q.value=.5;const g=AC.createGain();
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+.6);g.gain.setValueAtTime(.07,t+dur-.5);g.gain.linearRampToValueAtTime(.03,t+dur);n.connect(f).connect(g).connect(saida(.8,.5));n.start(t);n.stop(t+dur);}
 function feixe(t){const o=AC.createOscillator(),o2=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o2.type='sawtooth';o.frequency.value=65.4;o2.frequency.value=98;f.type='lowpass';f.frequency.setValueAtTime(120,t);f.frequency.exponentialRampToValueAtTime(600,t+.7);f.frequency.exponentialRampToValueAtTime(250,t+1.4);
@@ -296,20 +296,21 @@ function trilha20(t,k){const b=MUS20[k];if(!b)return;AC.decodeAudioData(b.slice(
 let COMMUS=null;
 function sons(){pararSom();const a=ctx(),t0=a.currentTime+.02;if(COMMUS)trilha20(t0+3.3,COMMUS);
   arenaSome(t0);murmurio(t0,[.5,.82,1.14,1.46,1.78,2.1]);[.5,.82,1.14,1.46,1.78,2.1].forEach((d,k)=>desaparece(t0+d,k));
-  preS(t0+2.4,1.35);sinoTorre(t0+3.75,1.1);}
+  preS(t0+2.4,1.35);sinoTorre(t0+3.75,1.5);}
 COMMUS='a';
 return { tocar: sons, parar: pararSom };
 };
 SONS_MARCO[25] = function (fetch) {
 let AC=null,REV=null;
+let _M=null;function DEST(){if(!_M||_M.context!==AC){_M=AC.createGain();_M.gain.value=1;const c=AC.createDynamicsCompressor();c.threshold.value=-8;c.knee.value=6;c.ratio.value=4;c.attack.value=.003;c.release.value=.2;_M.connect(c).connect(AC.destination);}return _M;}
 function ctx(){ if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();
   // sala: eco gerado (ruído que vai sumindo)
   const L=AC.sampleRate*3.2,b=AC.createBuffer(2,L,AC.sampleRate);
   for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3.2);}
-  REV=AC.createConvolver();REV.buffer=b;const rg=AC.createGain();rg.gain.value=.55;REV.connect(rg).connect(AC.destination);}
+  REV=AC.createConvolver();REV.buffer=b;const rg=AC.createGain();rg.gain.value=.55;REV.connect(rg).connect(DEST());}
   if(AC.state==='suspended')AC.resume(); return AC;}
 const ruido=(dur)=>{const b=AC.createBuffer(1,AC.sampleRate*dur,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=AC.createBufferSource();s.buffer=b;return s;};
-function saida(vol,rev){const g=AC.createGain();g.gain.value=vol;g.connect(AC.destination);if(rev){const r=AC.createGain();r.gain.value=rev;g.connect(r).connect(REV);}return g;}
+function saida(vol,rev){const g=AC.createGain();g.gain.value=vol;g.connect(DEST());if(rev){const r=AC.createGain();r.gain.value=rev;g.connect(r).connect(REV);}return g;}
 // 1 — páginas e livro fechando
 function farfalhar(t){const n=ruido(.5),f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=3800;f.Q.value=.9;const g=AC.createGain();
   g.gain.setValueAtTime(0,t);for(let k=0;k<6;k++){const tt=t+k*.07;g.gain.linearRampToValueAtTime(.35+Math.random()*.25,tt+.015);g.gain.linearRampToValueAtTime(.05,tt+.06);}g.gain.linearRampToValueAtTime(0,t+.48);
@@ -367,7 +368,7 @@ function pararSom(){if(AC){try{AC.close();}catch(e){}AC=null;REV=null;}}
 function sons(){pararSom();const a=ctx(),t0=a.currentTime+.02;
   passo(t0+.3,-.2);passo(t0+.65,.1);encaixeLuxo(t0+1.15);
   harpaGliss(t0+1.8,[261.6,293.7,329.6,392,440,523.3,587.3,659.3,784]);coroAngelical(t0+2.1,2.2,[523.3,659.3,784]);brilhoLeve(t0+2.5);
-  corteCena(t0+3.6);paginaLenta(t0+4.9);cordasAdmiracao(t0+5.25);}
+  {const g=DEST().gain;g.setValueAtTime(1,t0+3.45);g.linearRampToValueAtTime(1.9,t0+3.7);}corteCena(t0+3.6);paginaLenta(t0+4.9);cordasAdmiracao(t0+5.25);}
 
 return { tocar: sons, parar: pararSom };
 };
@@ -586,14 +587,15 @@ return { tocar: sons, parar: pararSom };
 };
 SONS_MARCO[45] = function (fetch) {
 let AC=null,REV=null;
+let _M=null;function DEST(){if(!_M||_M.context!==AC){_M=AC.createGain();_M.gain.value=1.8;const c=AC.createDynamicsCompressor();c.threshold.value=-8;c.knee.value=6;c.ratio.value=4;c.attack.value=.003;c.release.value=.2;_M.connect(c).connect(AC.destination);}return _M;}
 function ctx(){ if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();
   // sala: eco gerado (ruído que vai sumindo)
   const L=AC.sampleRate*3.2,b=AC.createBuffer(2,L,AC.sampleRate);
   for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3.2);}
-  REV=AC.createConvolver();REV.buffer=b;const rg=AC.createGain();rg.gain.value=.55;REV.connect(rg).connect(AC.destination);}
+  REV=AC.createConvolver();REV.buffer=b;const rg=AC.createGain();rg.gain.value=.55;REV.connect(rg).connect(DEST());}
   if(AC.state==='suspended')AC.resume(); return AC;}
 const ruido=(dur)=>{const b=AC.createBuffer(1,AC.sampleRate*dur,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=AC.createBufferSource();s.buffer=b;return s;};
-function saida(vol,rev){const g=AC.createGain();g.gain.value=vol;g.connect(AC.destination);if(rev){const r=AC.createGain();r.gain.value=rev;g.connect(r).connect(REV);}return g;}
+function saida(vol,rev){const g=AC.createGain();g.gain.value=vol;g.connect(DEST());if(rev){const r=AC.createGain();r.gain.value=rev;g.connect(r).connect(REV);}return g;}
 const pan=(v)=>{const p=AC.createStereoPanner?AC.createStereoPanner():AC.createGain();if(p.pan)p.pan.value=v;return p;};
 function pararSom(){if(AC){try{AC.close();}catch(e){}AC=null;REV=null;}}
 // respiração da meditação: grave contínuo que "respira" devagar (neutro, calmo)
@@ -610,7 +612,7 @@ function elevacao(t){const o=AC.createOscillator(),g=AC.createGain();o.type='sin
   const gn=AC.createGain();gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(.09,t+1.3);gn.gain.linearRampToValueAtTime(0,t+2.6);n.connect(f).connect(gn).connect(saida(.8,.6));n.start(t);n.stop(t+2.6);}
 const MUS45={};fetch('m45z.mp3').then(r=>r.arrayBuffer()).then(b=>{MUS45.z=b;}).catch(()=>{});
 function trilha45(t){const b=MUS45.z;if(!b)return;AC.decodeAudioData(b.slice(0)).then(buf=>{const s=AC.createBufferSource();s.buffer=buf;const g=AC.createGain();
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+.8);g.gain.setValueAtTime(.2,t+5.2);g.gain.linearRampToValueAtTime(0,t+7);s.connect(g).connect(AC.destination);s.start(t);s.stop(t+7.1);});}
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+.8);g.gain.setValueAtTime(.2,t+5.2);g.gain.linearRampToValueAtTime(0,t+7);s.connect(g).connect(DEST());s.start(t);s.stop(t+7.1);});}
 let COMMUS=null;
 function sons(){pararSom();const a=ctx(),t0=a.currentTime+.02;
   respira(t0,7.5);
