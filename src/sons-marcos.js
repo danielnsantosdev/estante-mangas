@@ -25,6 +25,15 @@ function toc(t,v=1){[[520,.5],[1180,.25],[2100,.12]].forEach(([fr,a])=>{const o=
 function eco(t){const o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=55;o2.type='sine';o2.frequency.value=82.4;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.6);g.gain.exponentialRampToValueAtTime(.001,t+3.2);o.connect(g);o2.connect(g);g.connect(saida(.8,.9));o.start(t);o2.start(t);o.stop(t+3.3);o2.stop(t+3.3);
   const n=ruido(3),f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=400;const ng=AC.createGain();ng.gain.setValueAtTime(0,t);ng.gain.linearRampToValueAtTime(.12,t+.8);ng.gain.linearRampToValueAtTime(0,t+3);n.connect(f).connect(ng).connect(saida(.6,.8));n.start(t);n.stop(t+3);}
+
+// zoom para trás: o ar do salão "abre" e afunda (ruído que escurece com cauda longa) + eco com médios, audível no celular
+let PROF=false;
+function profundidade(t){
+  const n=ruido(3.4),f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=.7;f.frequency.setValueAtTime(2600,t);f.frequency.exponentialRampToValueAtTime(180,t+2.6);
+  const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.35);g.gain.linearRampToValueAtTime(.12,t+1.4);g.gain.exponentialRampToValueAtTime(.001,t+3.3);
+  n.connect(f).connect(g).connect(saida(.7,1.3));n.start(t);n.stop(t+3.4);
+  [[110,98,.16],[164.8,146.8,.09],[220,196,.05]].forEach(([a,b,v])=>{const o=AC.createOscillator(),og=AC.createGain();o.type='triangle';o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+2.4);
+    og.gain.setValueAtTime(0,t);og.gain.linearRampToValueAtTime(v,t+.5);og.gain.exponentialRampToValueAtTime(.001,t+3.4);o.connect(og).connect(saida(.8,1.1));o.start(t);o.stop(t+3.5);});}
 // trilhas de teste: A = "Cathedral in the forest" (congusbongus, CC0) · B = "Dark Cavern Ambient" (Paul Wortmann, CC0)
 const MUS={};fetch('musica1b.mp3').then(r=>r.arrayBuffer()).then(b=>{MUS.A=b;}).catch(()=>{});
 function trilha(t,qual,vol){const bytes=MUS[qual];if(!bytes)return;AC.decodeAudioData(bytes.slice(0)).then(buf=>{const s=AC.createBufferSource();s.buffer=buf;const g=AC.createGain();
@@ -33,9 +42,9 @@ let QUAL=null;
 // página virando (o mesmo modelo do marco 25)
 function paginaLenta(t){const n=ruido(.75),f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=.8;f.frequency.setValueAtTime(1500,t);f.frequency.linearRampToValueAtTime(2300,t+.3);f.frequency.linearRampToValueAtTime(1200,t+.7);const g=AC.createGain();
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+.08);g.gain.linearRampToValueAtTime(.2,t+.3);g.gain.linearRampToValueAtTime(.08,t+.55);g.gain.linearRampToValueAtTime(.16,t+.66);g.gain.exponentialRampToValueAtTime(.001,t+.75);n.connect(f).connect(g).connect(saida(.7,.35));n.start(t);n.stop(t+.75);}
-function sons(){if(AC){try{AC.close();}catch(e){}AC=null;REV=null;}const a=ctx(),t0=a.currentTime+.02;if(QUAL)trilha(t0,QUAL,QUAL==='A'?.55:.3);paginaLenta(t0+.5);fecha(t0+1.25);toc(t0+3.32);toc(t0+3.38,.35);eco(t0+3.7);}
+function sons(){if(AC){try{AC.close();}catch(e){}AC=null;REV=null;}const a=ctx(),t0=a.currentTime+.02;if(QUAL)trilha(t0,QUAL,QUAL==='A'?.55:.3);paginaLenta(t0+.5);fecha(t0+1.25);toc(t0+3.32);toc(t0+3.38,.35);eco(t0+3.7);if(PROF)profundidade(t0+3.65);}
 function pararSom(){if(AC){try{AC.close();}catch(e){}AC=null;REV=null;}}
-QUAL='A';
+QUAL='A';PROF=true;
 return { tocar: sons, parar: pararSom };
 };
 SONS_MARCO[5] = function (fetch) {

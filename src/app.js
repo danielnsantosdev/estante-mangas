@@ -1317,7 +1317,7 @@ function openMenu() {
       <div class="acct"><div><b>${esc(u.email || "Sua conta")}</b><small class="${isAdmin(u) ? "adm" : ""}">${isAdmin(u) ? "👑 Administrador" : "Conta conectada"}</small></div></div>
       ${isAdmin(u) ? `${it("mAdmin", "👑", "Administrador — quem pode usar", "adm")}
       <div class="secth">Administração</div>
-      ${it("mReports", "🛠️", "Relatos de problemas")}${it("mDen", "🚩", "Denúncias")}` : ""}
+      ${it("mReports", "🛠️", "Relatos de problemas")}${it("mDen", "🚩", "Denúncias")}${it("mLab", "🧪", "Laboratório")}` : ""}
       <div class="secth">Seu app</div>
       ${it("mMarcos", "🏅", "Seus marcos")}${it("mGuia", "📖", "Guia do app")}${it("mLix", "🗑️", "Lixeira")}
       <button type="button" class="mit" id="mSom" aria-pressed="${somLigado()}"><span class="ic">🔊</span><span class="tx">Sons das animações</span><span class="somst ${somLigado() ? "on" : ""}">${somLigado() ? "Ligado" : "Desligado"}</span></button>
@@ -1335,6 +1335,7 @@ function openMenu() {
     const ab = root.querySelector("#mAdmin"); if (ab) ab.onclick = () => abrirFilho(openAdmin);
     const rb = root.querySelector("#mReports"); if (rb) rb.onclick = () => abrirFilho(openReports);
     const db2 = root.querySelector("#mDen"); if (db2) db2.onclick = () => abrirFilho(openDenuncias);
+    const lb = root.querySelector("#mLab"); if (lb) lb.onclick = () => abrirFilho(openLab);
     root.querySelector("#mGuia").onclick = () => abrirFilho(openGuia);
     root.querySelector("#mSupport").onclick = () => abrirFilho(openSupport);
     root.querySelector("#mLix").onclick = () => abrirFilho(openLixeira);
@@ -3179,6 +3180,73 @@ const GUIA = [
   ["Conta (senha, excluir)", "menu", "<ol><li>No menu ☰: <b>Trocar senha</b> e <b>Excluir minha conta</b>.</li><li>Excluir apaga a conta e todos os seus dados.</li></ol>"],
   ["Instalar e atualizar", "menu", "<ol><li>O app se atualiza sozinho ao abrir.</li><li>Quando sai uma versão nova para baixar, aparece um aviso no topo.</li><li><b>iPhone:</b> abra danielnsantosdev.github.io/estante-mangas no Safari, toque em Compartilhar e em <b>Adicionar à Tela de Início</b>.</li></ol>"],
 ];
+// ---------- Laboratório (só administrador): ver tudo liberado, sem mexer no progresso ----------
+function openLab() {
+  const sec = (t) => `<div class="secth">${t}</div>`;
+  const bt = (id, ic, t, sub) => `<button type="button" class="mit" id="${id}"><span class="ic">${ic}</span><span class="tx">${t}${sub ? `<small>${sub}</small>` : ""}</span><span class="ch">›</span></button>`;
+  openModal(`
+    <div class="mhead"><h2>Laboratório</h2><button type="button" class="icon-btn" data-x>✕</button></div>
+    <div class="mbody menu2">
+      <p class="hint">Tudo liberado para você conferir. Nada aqui conta como desbloqueado: seus marcos e o resto do app continuam iguais aos de todo mundo.</p>
+      ${sec("Marcos")}
+      <div class="lab-marcos">${MARCOS.map(m => `<button type="button" class="lab-m" data-n="${m.n}">${m.n}</button>`).join("")}</div>
+      ${bt("labCorte", "⚔️", "Corte no céu", "Ainda sem lugar no app")}
+      ${sec("Animações do app")}
+      ${bt("labSalto", "⤴️", "Salto do capítulo novo", "No primeiro card da estante")}
+      ${bt("labReflexo", "✨", "Reflexo na capa", "No primeiro card da estante")}
+      ${bt("labPlacar", "🔢", "Placar do capítulo", "No primeiro card da estante")}
+      ${bt("labSino", "🔔", "Sino balançando")}
+      ${sec("Abertura e tutorial")}
+      ${bt("labAbertura", "📖", "Rever a abertura", "O app recarrega e mostra a abertura")}
+      ${bt("labTutorial", "🧭", "Rever o tutorial do primeiro acesso")}
+      ${sec("Avisos")}
+      ${bt("labUpd", "📦", "Aviso de atualização", "Simulação: não baixa nada")}
+    </div>`, (root) => {
+    root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
+    root.querySelectorAll(".lab-m").forEach(b => b.onclick = () => mostrarMarco(Number(b.dataset.n)));
+    root.querySelector("#labCorte").onclick = () => abrirFilho(openLabCorte);
+    const primeiro = () => { const c = document.querySelector("#grid .card"); if (!c) toast("Adicione um mangá à estante para ver essa animação."); return c; };
+    const naEstante = (fn) => { closeModal(); setTimeout(() => { const c = primeiro(); if (c) { c.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => fn(c), 450); } }, 260); };
+    root.querySelector("#labSalto").onclick = () => naEstante((el) => {
+      el.classList.remove("salta"); void el.offsetWidth; el.classList.add("salta");
+      el.addEventListener("animationend", (e) => { if (e.animationName === "salto") el.classList.remove("salta"); });
+    });
+    root.querySelector("#labReflexo").onclick = () => naEstante((el) => {
+      const cov = el.querySelector(".cover"); if (!cov) return;
+      const f = document.createElement("span"); f.className = "reflexo"; cov.appendChild(f); setTimeout(() => f.remove(), 1400);
+    });
+    root.querySelector("#labPlacar").onclick = () => naEstante((el) => {
+      const b = el.querySelector(".chap .num b"); if (!b) return;
+      const atual = b.textContent.trim(), n = Number(atual.replace(",", "."));
+      const outro = isFinite(n) ? String(Math.floor(n) + 1) : "1";
+      rolarNumero(b, atual, outro, 1);
+      setTimeout(() => rolarNumero(b, outro, atual, -1), 1400);
+    });
+    root.querySelector("#labSino").onclick = () => { closeModal(); setTimeout(() => { const b = $("#bellBtn"); if (!b) return; b.classList.remove("hidden"); b.classList.remove("toca"); void b.offsetWidth; b.classList.add("toca"); }, 260); };
+    root.querySelector("#labAbertura").onclick = () => { try { sessionStorage.setItem("lab-abertura", "1"); } catch (e) {} location.reload(); };
+    root.querySelector("#labTutorial").onclick = () => { closeModal(); setTimeout(() => iniciarTutorial(true), 200); };
+    root.querySelector("#labUpd").onclick = () => { closeModal(); setTimeout(simularAviso, 260); };
+  });
+}
+function openLabCorte() {
+  openModal(`
+    <div class="mhead"><h2>Corte no céu</h2><button type="button" class="icon-btn" data-x>✕</button></div>
+    <div class="mbody"><iframe class="lab-frame" src="lab/corte/index.html" title="Corte no céu" allow="autoplay"></iframe></div>`,
+    (root) => { root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal); }, { alto: true });
+}
+function simularAviso() {
+  const b = $("#banner"), v = Number(window.APP_VERSION) || 0;
+  b.innerHTML = `<span class="updtx">📦 Tem versão nova do app (v1.${v + 1}).</span> <button type="button" class="btn primary updbtn" id="updBtn">Atualizar</button>`;
+  b.classList.add("show", "upd");
+  const tx = b.querySelector(".updtx"), bt = b.querySelector("#updBtn");
+  bt.onclick = () => {
+    bt.disabled = true; bt.textContent = "Atualizando…"; let p = 0;
+    const iv = setInterval(() => {
+      p = Math.min(100, p + 9); tx.textContent = `Baixando a v1.${v + 1}… ${p}%`;
+      if (p >= 100) { clearInterval(iv); tx.textContent = "Simulação concluída. No app de verdade, ele reabriria agora."; setTimeout(() => { b.classList.remove("show", "upd"); b.innerHTML = ""; }, 2500); }
+    }, 180);
+  };
+}
 function openCreditos() {
   openModal(`
     <div class="mhead"><h2>Créditos das músicas</h2><button type="button" class="icon-btn" data-x>✕</button></div>

@@ -51,7 +51,7 @@ export function pararMarco() {
 
 // músicas usadas nas animações (créditos)
 export const CREDITOS_MUSICA = [
-  { marco: "1", titulo: "Cathedral in the forest (ambient loop)", autor: "congusbongus", lic: "", url: "https://opengameart.org/content/cathedral-in-the-forest-ambient-loop" },
+  { marco: "1", titulo: "Cathedral in the forest (ambient loop)", autor: "congusbongus", lic: "CC0", url: "https://opengameart.org/content/cathedral-in-the-forest-ambient-loop" },
   { marco: "5", titulo: "Overshadow", autor: "James Gargette", lic: "CC0", url: "" },
   { marco: "10", titulo: "Ominous Goings-On", autor: "Eric Matyas (soundimage.org)", lic: "CC-BY", url: "https://opengameart.org/content/ominous-goings-on" },
   { marco: "15", titulo: "Rising Tension", autor: "Marcelo Fernández", lic: "CC-BY 4.0", url: "" },

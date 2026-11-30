@@ -147,8 +147,9 @@ const CSS = `
 function lerApar() { try { return JSON.parse(localStorage.getItem(APAR_KEY) || "{}") || {}; } catch (e) { return {}; } }
 (function abertura() {
   const ap = lerApar();
-  if (ap.abertura === "off") return;
-  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let lab = false; try { lab = sessionStorage.getItem("lab-abertura") === "1"; sessionStorage.removeItem("lab-abertura"); } catch (e) {}
+  if (ap.abertura === "off" && !lab) return;
+  if (!lab && window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   // linha do tempo (segundos depois que começa): capa abre 0,75 · páginas de 0,95 a 2,2 · nome aparece até 2,3 · livro sai 2,3 · fica até 3,1
   const N = 12, passo = .105, ini = .95, nome = 2.3, total = 3.1;
