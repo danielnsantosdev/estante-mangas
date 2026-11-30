@@ -560,7 +560,9 @@ const PAL=['#ef4444','#3b82f6','#22c55e','#f97316','#22d3ee','#ec4899','#f8fafc'
 const multidao=()=>{let o=[];let n=0;while(o.length<150&&n<5000){n++;const y=82+rnd()*55,x=rnd()*220;const hw=24+(y-62)/78*20;if(Math.abs(x-110)<hw+3)continue;
  const k=.13+(y-82)/55*.3;const d=Math.hypot((x-110)/2.2,(y-70));o.push({x,y,k,d});}
  o.sort((p,q)=>p.d-q.d);const dm=o[o.length-1].d;
- return o.map(e=>olhoPeq(e.x,e.y,e.k,PAL[Math.floor(rnd()*PAL.length)],4.9+1.8*e.d/dm)).join("");};
+ // em 10 levas (cada leva acende junta): o mesmo "de perto para longe", mas leve no celular
+ const lev={};o.forEach(e=>{const b=Math.round(e.d/dm*9);const cor=PAL[Math.floor(rnd()*PAL.length)];(lev[b]=lev[b]||[]).push(olhoPeq(e.x,e.y,e.k,cor,0).replace(' class="olhoP" style="animation-delay:0.00s"',''));});
+ return Object.keys(lev).map(b=>`<g class="olhoP" style="animation-delay:${(4.9+1.8*b/9).toFixed(2)}s">${lev[b].join("")}</g>`).join("");};
 const passos=[.5,1.1,1.7,2.3,2.9];
 const ondas=()=>passos.map(t=>{const x=100+10*(t-.3)/2.8;return `<g class="onda" style="animation-delay:${t}s"><ellipse cx="${x.toFixed(1)}" cy="62.5" rx="150" ry="34" fill="none" stroke="#d8b4fe" stroke-width="3.2" stroke-opacity=".28"/><ellipse cx="${x.toFixed(1)}" cy="62.5" rx="150" ry="34" fill="none" stroke="#d8b4fe" stroke-width="1.1"/></g>`;}).join("");
 const cone=(x1,x2,id)=>`<path class="holo" style="animation-delay:${id}s" d="M${x1-3},-5 L${x1+3},-5 L${x2+15},64 L${x2-15},64 Z" fill="url(#cone)"/>`;
