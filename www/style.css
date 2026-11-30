@@ -1069,10 +1069,10 @@ textarea.einp{resize:vertical;line-height:1.4;min-height:70px}
 @keyframes marcoBd{from{opacity:0}}@keyframes marcoSai{to{opacity:0}}
 .marco-card{width:100%;max-width:380px;background:var(--card);border:var(--line);border-radius:16px;box-shadow:5px 5px 0 var(--ink);padding:16px 14px;text-align:center;animation:marcoEntra .6s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes marcoEntra{0%{transform:translateY(30px) scale(.85);opacity:0}100%{transform:none;opacity:1}}
-.marco-quadro{width:100%;aspect-ratio:220/140;border:var(--line);border-radius:4px;overflow:hidden;box-shadow:3px 3px 0 var(--ink);background:#07060b}
+.marco-quadro{width:100%;aspect-ratio:220/140;contain:layout paint;isolation:isolate;will-change:transform;border:var(--line);border-radius:4px;overflow:hidden;box-shadow:3px 3px 0 var(--ink);background:#07060b}
 .marco-card h4{font:400 26px Bangers,Impact,sans-serif;letter-spacing:1px;margin:14px 0 6px}
 .marco-p1{margin:0 0 6px;font-size:15px;font-weight:600}
-.marco-p2{margin:0 0 14px;font-size:13.5px;font-style:italic;color:var(--muted);opacity:0;transform:translateY(6px);transition:opacity .4s,transform .4s}
+.marco-p2{margin:0 0 14px;font-size:13.5px;font-style:italic;color:var(--muted);opacity:0;transform:translateY(6px);transition:opacity .4s,transform .4s;will-change:opacity,transform}
 .marco-p2.on{opacity:1;transform:none}
 .marco-ok{border:var(--line);background:var(--ink);color:var(--card);font-weight:800;font-size:14px;border-radius:999px;padding:9px 26px}
 .marcos-lista{display:flex;flex-direction:column;gap:8px}
