@@ -54,3 +54,29 @@ export async function buscarObra(site, titulo, fetchPage) {
   }
   return [];
 }
+
+// A partir da página da obra, descobre o "molde" do link de capítulo.
+// Ex.: .../manga/black-clover/capitulo-389/  →  { t: ".../manga/black-clover/capitulo-{n}/", s: "-" }
+export function moldeCapitulo(html, obraUrl) {
+  let base; try { base = new URL(obraUrl); } catch (e) { return null; }
+  const cont = new Map(); let sep = "";
+  const rx = /^(.*?(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch|episodio|ep)[-_/.]?)(\d{1,5})(?:([-._])(\d{1,2}))?(\/?)$/i;
+  for (const m of html.matchAll(/href\s*=\s*["']([^"'#?]+)["']/gi)) {
+    let u; try { u = new URL(m[1], base); } catch (e) { continue; }
+    if (u.origin !== base.origin) continue;
+    const mm = u.pathname.match(rx); if (!mm) continue;
+    if (mm[3] && !sep) sep = mm[3];
+    const t = u.origin + mm[1] + "{n}" + mm[5];
+    cont.set(t, (cont.get(t) || 0) + 1);
+  }
+  if (!cont.size) return null;
+  const slug = base.pathname.split("/").filter(Boolean).pop() || "";
+  const melhor = [...cont.entries()].sort((a, b) => ((b[0].includes(slug) ? 1000 : 0) + b[1]) - ((a[0].includes(slug) ? 1000 : 0) + a[1]))[0][0];
+  return { t: melhor, s: sep || "." };
+}
+// Link direto do capítulo n (ou null)
+export function linkCapitulo(molde, n) {
+  const v = Number(n); if (!molde || !molde.t || !(v > 0)) return null;
+  const txt = Number.isInteger(v) ? String(v) : String(v).replace(".", molde.s || ".");
+  return molde.t.replace("{n}", txt);
+}

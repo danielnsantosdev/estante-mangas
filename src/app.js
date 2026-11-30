@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
-import { SITES_LEITURA, buscarObra } from "./sites.js";
+import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo } from "./sites.js";
 import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_MUSICA } from "./som.js";
 import { registerPlugin } from "@capacitor/core";
 import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
@@ -371,6 +371,7 @@ function clean(it) {
     nota: parseNota(it.nota),
     comentario: String(it.comentario || "").trim().slice(0, 300),
   };
+  if (it.capTpl && fixLink(it.link)) { o.capTpl = String(it.capTpl).slice(0, 500); o.capSep = String(it.capSep || ".").slice(0, 1); }
   if (it.capa18) o.capa18 = true;   // capa com conteúdo adulto: o mangá não pode ficar público
   for (const k of ["createdAt", "updatedAt", "lastReadAt"]) { const n = Number(it[k]); o[k] = isFinite(n) && n > 0 ? n : now; }
   return o;
@@ -460,17 +461,21 @@ function latestFromHtml(html) {
   for (const m of html.matchAll(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,2})?)/gi)) add(m[1]);
   return max;
 }
+// molde do link de capítulo: o salvo no mangá (vale em todos os aparelhos) ou o que este aparelho descobriu
+const moldeDe = (it) => it.capTpl ? { t: it.capTpl, s: it.capSep || "." } : (chk[it.id] && chk[it.id].tpl && chk[it.id].tplLink === fixLink(it.link) ? { t: chk[it.id].tpl, s: chk[it.id].sep || "." } : null);
 let checkStarted = false;
 async function checkNewChapters() {
   if (checkStarted || !canFetchSites()) return; checkStarted = true;
   const now = Date.now();
-  const list = [...items.values()].filter(it => fixLink(it.link) && stOf(it) !== "concluido" && stOf(it) !== "fila" && !(chk[it.id] && now - (chk[it.id].t || 0) < 3 * 3600e3));
+  const list = [...items.values()].filter(it => fixLink(it.link) && stOf(it) !== "concluido" && stOf(it) !== "fila" && (!(chk[it.id] && now - (chk[it.id].t || 0) < 3 * 3600e3) || (!moldeDe(it) && !(chk[it.id] && chk[it.id].semTpl === fixLink(it.link)))));
   let i = 0;
   const worker = async () => {
     while (i < list.length) {
       const it = list[i++];
       try {
-        const n = latestFromHtml(await fetchPage(fixLink(it.link)));
+        const html = await fetchPage(fixLink(it.link));
+        const n = latestFromHtml(html);
+        if (!it.capTpl) { const m = moldeCapitulo(html, fixLink(it.link)); const c0 = chk[it.id] || {}; if (m) { c0.tpl = m.t; c0.sep = m.s; c0.tplLink = fixLink(it.link); delete c0.semTpl; } else c0.semTpl = fixLink(it.link); chk[it.id] = c0; saveChk(); render(); }
         if (chk[it.id] && chk[it.id].falhas) { delete chk[it.id].falhas; saveChk(); render(); }   // voltou a funcionar
         if (n == null) continue;
         const c = chk[it.id] || {};
@@ -751,7 +756,8 @@ function cardHTML(it) {
   const avisoLink = !visit && linkComProblema(it) ? `<button type="button" class="cwarn" data-act="warnlink" title="O link deste mangá não está funcionando">⚠️</button>` : "";
   const days = it.lastReadAt ? (Date.now() - it.lastReadAt) / 86400000 : 0;
   const old = !visit && days > 60 && st !== "concluido" && st !== "fila";
-  const link = lk ? `<a class="mini read" data-act="read" href="${esc(lk)}" target="_blank" rel="noopener noreferrer" title="Abrir site">Ler<span class="arr"> ↗</span></a>` : "";
+  const lkCap = lk ? (linkCapitulo(moldeDe(it), it.chapter) || lk) : "";
+  const link = lk ? `<a class="mini read" data-act="read" href="${esc(lkCap)}" target="_blank" rel="noopener noreferrer" title="${lkCap !== lk ? "Abrir o capítulo " + esc(fmtCap(it.chapter)) : "Abrir site"}">Ler<span class="arr"> ↗</span></a>` : "";
   const chap = visit
     ? `<div class="chap ro"><span class="num"><small>LEU ATÉ O CAP.</small><b>${fmtCap(it.chapter)}</b></span></div>`
     : `<div class="chap">
@@ -1035,7 +1041,13 @@ function montarSites(root, titulo) {
       ok.querySelector(".strocar").onclick = () => abrirFolhaSites(titulo(), aplicar, () => { linha.hidden = false; ok.hidden = true; inp.focus(); });
     } else { ok.hidden = true; linha.hidden = false; }
   };
-  const aplicar = (href) => { inp.value = href; inp.dispatchEvent(new Event("input", { bubbles: true })); mostrar(); };
+  const hT = document.createElement("input"); hT.type = "hidden"; hT.name = "capTpl"; caixa.appendChild(hT);
+  const hS = document.createElement("input"); hS.type = "hidden"; hS.name = "capSep"; caixa.appendChild(hS);
+  const aplicar = (href) => {
+    inp.value = href; inp.dispatchEvent(new Event("input", { bubbles: true })); mostrar();
+    hT.value = ""; hS.value = "";
+    if (canFetchSites()) fetchPage(href).then(html => { const m = moldeCapitulo(html, href); if (m && inp.value === href) { hT.value = m.t; hS.value = m.s; } }).catch(() => {});
+  };
   bt.onclick = () => abrirFolhaSites(titulo(), aplicar, () => inp.focus());
   mostrar();
 }
@@ -1303,7 +1315,9 @@ function openEditor(id, opt = {}) {
       const link = fixLink(rawLink);
       if (rawLink && !link) { toast("Esse link não parece válido."); return; }
       if (catId && catSel) titulo2 = nomeSecundario(catSel, title);   // nome próprio: embaixo fica o nome conhecido do catálogo
-      const data = { title, chapter, status, link, cover, catId, titulo2: catId ? titulo2 : "", alias: catId ? alias : "",
+      let capTpl = String(fd.get("capTpl") || ""), capSep = String(fd.get("capSep") || "");
+      if (!capTpl && it && it.capTpl && fixLink(it.link) === link) { capTpl = it.capTpl; capSep = it.capSep || "."; }
+      const data = { title, chapter, status, link, cover, catId, capTpl: link ? capTpl : "", capSep: link && capTpl ? capSep : "", titulo2: catId ? titulo2 : "", alias: catId ? alias : "",
         nota: parseNota(fd.get("nota")), comentario: String(fd.get("comentario") || "").trim().slice(0, 300) };
       // capa nova? confere se tem conteúdo adulto (no próprio aparelho)
       let capa18 = !!(it && it.capa18 && cover === it.cover);
