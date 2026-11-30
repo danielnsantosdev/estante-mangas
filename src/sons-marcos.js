@@ -656,8 +656,8 @@ let COMMUS=null;
 function sons(){pararSom();const a=ctx(),t0=a.currentTime+.02;
   salaoTrono(t0,9);
   for(let k=0;k<9;k++)passoTrono(t0+.3+k*.3,(k%2?.12:-.12),.75+k*.03);
-  [[4.0,-.6],[4.05,.6],[4.25,-.35],[4.3,.35],[4.5,-.12],[4.55,.12]].forEach(([d,p])=>ajoelha(t0+d,p));
-  dominio(t0+5.2);
+  [[1.0,-.6],[1.05,.6],[1.8,-.35],[1.85,.35],[2.45,-.12],[2.5,.12]].forEach(([d,p])=>ajoelha(t0+d,p));
+  dominio(t0+3.7);
   if(COMMUS)trilha50(t0,COMMUS);}
 COMMUS='d2';
 return { tocar: sons, parar: pararSom };
