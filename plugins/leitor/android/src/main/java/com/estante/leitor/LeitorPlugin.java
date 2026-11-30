@@ -4,6 +4,8 @@ import android.net.Uri;
 import android.os.Message;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
+import android.graphics.Bitmap;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -82,6 +84,11 @@ public class LeitorPlugin extends Plugin {
                     contar();
                     return false;
                 }
+
+                @Override
+                public void onReceivedTitle(WebView view, String title) {
+                    avisarPagina(view, "titulo");
+                }
             });
             wv.setWebViewClient(new WebViewClient() {
                 @Override
@@ -107,6 +114,11 @@ public class LeitorPlugin extends Plugin {
                 }
 
                 @Override
+                public void onPageFinished(WebView view, String u) {
+                    avisarPagina(view, "carregou");
+                }
+
+                @Override
                 public void doUpdateVisitedHistory(WebView view, String u, boolean isReload) {
                     JSObject o = new JSObject();
                     o.put("url", u);
@@ -120,6 +132,31 @@ public class LeitorPlugin extends Plugin {
             raiz.addView(wv, lp);
             wv.loadUrl(url);
             call.resolve();
+        });
+    }
+
+    // Manda o endereço, o título e o primeiro cabeçalho da página (é onde os sites escrevem "Capítulo 168")
+    private void avisarPagina(WebView view, String tipo) {
+        if (view == null) return;
+        final String u = view.getUrl();
+        view.evaluateJavascript("(function(){var h=document.querySelector('h1,h2');return (document.title||'')+' \\n '+(h?h.textContent:'');})()", new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String v) {
+                JSObject o = new JSObject();
+                o.put("tipo", tipo);
+                o.put("url", u);
+                o.put("texto", v == null ? "" : v);
+                notifyListeners("pagina", o);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void executar(PluginCall call) {
+        final String code = call.getString("code", "");
+        getActivity().runOnUiThread(() -> {
+            if (wv == null) { call.resolve(); return; }
+            wv.evaluateJavascript(code, v -> { JSObject r = new JSObject(); r.put("valor", v); call.resolve(r); });
         });
     }
 

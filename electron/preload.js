@@ -8,11 +8,13 @@ contextBridge.exposeInMainWorld("estanteNative", {
     ajustar: (topo) => ipcRenderer.invoke("leitor-ajustar", topo),
     voltar: () => ipcRenderer.invoke("leitor-voltar"),
     fechar: () => ipcRenderer.invoke("leitor-fechar"),
+    executar: (code) => ipcRenderer.invoke("leitor-executar", code),
     ouvir: (cb) => {
       const fu = (_e, u) => { try { cb({ tipo: "url", url: u }); } catch (e) {} };
       const fb = (_e, n) => { try { cb({ tipo: "bloqueio", n }); } catch (e) {} };
-      ipcRenderer.on("leitor-url", fu); ipcRenderer.on("leitor-bloqueio", fb);
-      return () => { ipcRenderer.removeListener("leitor-url", fu); ipcRenderer.removeListener("leitor-bloqueio", fb); };
+      const fp = (_e, p) => { try { cb({ ...(p || {}), sub: (p || {}).tipo, tipo: "pagina" }); } catch (e) {} };
+      ipcRenderer.on("leitor-url", fu); ipcRenderer.on("leitor-bloqueio", fb); ipcRenderer.on("leitor-pagina", fp);
+      return () => { ipcRenderer.removeListener("leitor-url", fu); ipcRenderer.removeListener("leitor-bloqueio", fb); ipcRenderer.removeListener("leitor-pagina", fp); };
     },
   },
   atualizar: (onProg) => {

@@ -1127,6 +1127,15 @@ function capDaUrl(url, it) {
     return x ? parseFloat(x[2] ? x[1] + "." + x[2] : x[1]) : null;
   } catch (e) { return null; }
 }
+// "Nanotecnologia Marcial – Capítulo 168 – Nexus Toons" → 168
+function capDoTexto(t) {
+  let s = String(t || ""); if (s.startsWith('"')) { try { s = JSON.parse(s); } catch (e) {} }
+  const x = s.match(/(?:cap[íi]tulo|cap\.?|chapter|chap\.?|ep(?:is[óo]dio)?\.?)\s*#?\s*(\d{1,5}(?:[.,]\d{1,2})?)(?![\d])/i);
+  return x ? parseFloat(x[1].replace(",", ".")) : null;
+}
+const mesmaPagina = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.hostname.replace(/^www\./, "") === y.hostname.replace(/^www\./, "") && x.pathname.replace(/\/$/, "") === y.pathname.replace(/\/$/, ""); } catch (e) { return false; } };
+// Na página da obra, procura o link do capítulo n e entra nele (para sites cujo endereço não tem o número)
+const codigoIrCap = (n) => `(function(n){var t=0;function b(){var rx=new RegExp('(^|[^0-9])0*'+n+'(?![0-9.,])');var as=document.querySelectorAll('a[href]');for(var i=0;i<as.length;i++){var a=as[i];var s=((a.textContent||'')+' '+(a.getAttribute('title')||'')+' '+(a.getAttribute('aria-label')||'')).replace(/\\s+/g,' ').trim();if(((/cap|chap|ep/i.test(s))&&rx.test(s))||s===String(n)){location.href=a.href;return;}}if(++t<16)setTimeout(b,600);}b();return 'ok';})(${JSON.stringify(String(n))})`;
 async function abrirLeitor(id, href) {
   const it = items.get(id); if (!it) return false;
   const nat = window.estanteNative && window.estanteNative.leitor, plug = nat ? null : plugLeitor();
@@ -1137,12 +1146,20 @@ async function abrirLeitor(id, href) {
   const bar = document.createElement("div"); bar.id = "leitorBar";
   bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>`;
   document.body.appendChild(bar); document.body.classList.add("lendo");
-  const st = { id, cap: capIni, plug, nat, off: null };
+  const obra = fixLink(it.link);
+  const st = { id, cap: capIni, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
   leitorAberto = st;
   const chip = bar.querySelector(".lcap"), nb = bar.querySelector(".lescudo i");
   const onEv = (ev) => {
     if (leitorAberto !== st) return;
     if (ev.tipo === "bloqueio") { nb.textContent = ev.n; return; }
+    if (ev.tipo === "pagina") {
+      if (st.irCap && ev.sub === "carregou" && mesmaPagina(ev.url, obra)) { const n0 = st.irCap; st.irCap = null; executarNoLeitor(st, codigoIrCap(n0)); }
+      if (mesmaPagina(ev.url, obra)) return;            // na página da obra, o título não é de capítulo
+      const n = capDaUrl(ev.url, items.get(id) || it) ?? capDoTexto(ev.texto);
+      if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); }
+      return;
+    }
     const n = capDaUrl(ev.url, items.get(id) || it);
     if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); }
   };
@@ -1150,7 +1167,8 @@ async function abrirLeitor(id, href) {
   else {
     const h1 = await plug.addListener("url", (d) => onEv({ tipo: "url", url: d.url }));
     const h2 = await plug.addListener("bloqueio", (d) => onEv({ tipo: "bloqueio", n: d.n }));
-    st.off = () => { try { h1.remove(); h2.remove(); } catch (e) {} };
+    const h3 = await plug.addListener("pagina", (d) => onEv({ tipo: "pagina", sub: d.tipo, url: d.url, texto: d.texto }));
+    st.off = () => { try { h1.remove(); h2.remove(); h3.remove(); } catch (e) {} };
   }
   bar.querySelector(".lvolta").onclick = () => fecharLeitor();
   const topo = Math.ceil(bar.getBoundingClientRect().bottom);
@@ -1158,6 +1176,9 @@ async function abrirLeitor(id, href) {
   catch (e) { fecharLeitorUI(); return false; }
   markSeen(id);
   return true;
+}
+function executarNoLeitor(st, code) {
+  try { if (st.nat && st.nat.executar) st.nat.executar(code); else if (st.plug) st.plug.executar({ code }).catch(() => {}); } catch (e) {}
 }
 function fecharLeitorUI() {
   const st = leitorAberto; leitorAberto = null;

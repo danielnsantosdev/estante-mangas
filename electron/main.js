@@ -137,6 +137,10 @@ ipcMain.handle("leitor-abrir", async (_e, o) => {
   wc.on("will-redirect", (e, u) => { if (ehAnuncio(hostDe(u))) { e.preventDefault(); leitorContar(); } });
   const avisa = (_ev, u) => leitorAviso("leitor-url", u);
   wc.on("did-navigate", avisa); wc.on("did-navigate-in-page", avisa);
+  const pagina = (tipo) => wc.executeJavaScript("(function(){var h=document.querySelector('h1,h2');return (document.title||'')+' \\n '+(h?h.textContent:'');})()")
+    .then(t => leitorAviso("leitor-pagina", { tipo, url: wc.getURL(), texto: String(t || "") })).catch(() => {});
+  wc.on("page-title-updated", () => pagina("titulo"));
+  wc.on("did-finish-load", () => pagina("carregou"));
   wc.loadURL(url).catch(() => {});
   return true;
 });
@@ -148,4 +152,5 @@ ipcMain.handle("leitor-voltar", () => {
   return false;
 });
 ipcMain.handle("leitor-fechar", () => { leitorFechar(); return true; });
+ipcMain.handle("leitor-executar", async (_e, code) => { if (!leitor) return null; try { const v = await leitor.webContents.executeJavaScript(String(code || "")); return v == null ? null : JSON.stringify(v); } catch (e) { return null; } });
 app.on("browser-window-created", (_e, w) => { w.on("resize", leitorPosicionar); });
