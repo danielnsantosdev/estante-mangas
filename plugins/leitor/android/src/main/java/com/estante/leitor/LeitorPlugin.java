@@ -1,0 +1,167 @@
+package com.estante.leitor;
+
+import android.net.Uri;
+import android.os.Message;
+import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Janela de leitura: um WebView do próprio app, aberto por cima da tela, logo abaixo da barra
+ * (a barra é desenhada pelo app). Avisa a cada mudança de endereço, recusa pop-ups e saltos
+ * para outros sites e barra endereços de anúncios conhecidos.
+ */
+@CapacitorPlugin(name = "Leitor")
+public class LeitorPlugin extends Plugin {
+    private WebView wv;
+    private String base = "";
+    private final List<String> bloq = new ArrayList<>();
+    private int bloqueados = 0;
+
+    private static String semWww(String h) { return h == null ? "" : (h.startsWith("www.") ? h.substring(4) : h); }
+
+    private boolean doSite(String host) {
+        String h = semWww(host);
+        return !base.isEmpty() && (h.equals(base) || h.endsWith("." + base));
+    }
+
+    private boolean ehAnuncio(String host) {
+        if (host == null) return false;
+        for (String b : bloq) { if (host.equals(b) || host.endsWith("." + b)) return true; }
+        return false;
+    }
+
+    private void contar() {
+        bloqueados++;
+        JSObject o = new JSObject();
+        o.put("n", bloqueados);
+        notifyListeners("bloqueio", o);
+    }
+
+    @PluginMethod
+    public void abrir(PluginCall call) {
+        final String url = call.getString("url", "");
+        final int topo = call.getInt("topo", 0);
+        JSArray lista = call.getArray("bloquear");
+        bloq.clear();
+        try { if (lista != null) for (Object o : lista.toList()) bloq.add(String.valueOf(o)); } catch (Exception e) { }
+        bloqueados = 0;
+        try { base = semWww(Uri.parse(url).getHost()); } catch (Exception e) { base = ""; }
+        getActivity().runOnUiThread(() -> {
+            removerInterno();
+            wv = new WebView(getContext());
+            WebSettings s = wv.getSettings();
+            s.setJavaScriptEnabled(true);
+            s.setDomStorageEnabled(true);
+            s.setSupportMultipleWindows(true);            // pedidos de nova janela passam por onCreateWindow (e são recusados)
+            s.setJavaScriptCanOpenWindowsAutomatically(false);
+            s.setMediaPlaybackRequiresUserGesture(true);
+            s.setLoadWithOverviewMode(true);
+            s.setUseWideViewPort(true);
+            CookieManager.getInstance().setAcceptCookie(true);
+            wv.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                    contar();
+                    return false;
+                }
+            });
+            wv.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                    Uri u = req.getUrl();
+                    String sch = u.getScheme();
+                    if (!"http".equals(sch) && !"https".equals(sch)) { contar(); return true; }   // intent://, market:// etc.
+                    if (!req.isForMainFrame()) return false;
+                    if (doSite(u.getHost())) return false;
+                    if (req.isRedirect() && !ehAnuncio(u.getHost())) return false;          // o próprio site mudando de endereço
+                    contar();
+                    return true;
+                }
+
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                    String h = req.getUrl().getHost();
+                    if (!req.isForMainFrame() && ehAnuncio(h)) {
+                        contar();
+                        return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                    }
+                    return null;
+                }
+
+                @Override
+                public void doUpdateVisitedHistory(WebView view, String u, boolean isReload) {
+                    JSObject o = new JSObject();
+                    o.put("url", u);
+                    notifyListeners("url", o);
+                }
+            });
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            float d = getContext().getResources().getDisplayMetrics().density;
+            lp.topMargin = Math.round(topo * d);
+            ViewGroup raiz = getActivity().findViewById(android.R.id.content);
+            raiz.addView(wv, lp);
+            wv.loadUrl(url);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void ajustar(PluginCall call) {
+        final int topo = call.getInt("topo", 0);
+        getActivity().runOnUiThread(() -> {
+            if (wv != null) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) wv.getLayoutParams();
+                lp.topMargin = Math.round(topo * getContext().getResources().getDisplayMetrics().density);
+                wv.setLayoutParams(lp);
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void voltar(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSObject r = new JSObject();
+            if (wv != null && wv.canGoBack()) { wv.goBack(); r.put("voltou", true); } else r.put("voltou", false);
+            call.resolve(r);
+        });
+    }
+
+    @PluginMethod
+    public void fechar(PluginCall call) {
+        getActivity().runOnUiThread(() -> { removerInterno(); call.resolve(); });
+    }
+
+    private void removerInterno() {
+        if (wv != null) {
+            try {
+                ViewGroup p = (ViewGroup) wv.getParent();
+                if (p != null) p.removeView(wv);
+                wv.stopLoading();
+                wv.destroy();
+            } catch (Exception e) { }
+            wv = null;
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() { removerInterno(); }
+}

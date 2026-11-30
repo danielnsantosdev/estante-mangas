@@ -11,7 +11,8 @@
     "dist:win": "npm run build:web && electron-builder --win nsis --publish never"
   },
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "capacitor-leitor": "file:plugins/leitor"
   },
   "devDependencies": {
     "@capacitor/android": "^6.1.2",

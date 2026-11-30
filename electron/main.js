@@ -1,5 +1,5 @@
 // Janela do app no Windows (Electron)
-const { app, BrowserWindow, shell, Menu, ipcMain, net } = require("electron");
+const { app, BrowserWindow, WebContentsView, session, shell, Menu, ipcMain, net } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { spawn } = require("child_process");
@@ -88,3 +88,64 @@ app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 app.whenReady().then(() => { Menu.setApplicationMenu(null); createWindow(); });
 app.on("window-all-closed", () => app.quit());
+
+// ---------- Janela de leitura (o site abre dentro do app, abaixo da barra desenhada pela página) ----------
+let leitor = null, leitorTopo = 0, leitorBase = "", leitorBloq = [], leitorN = 0;
+const semWww = (h) => String(h || "").replace(/^www\./, "");
+const hostDe = (u) => { try { return new URL(u).hostname; } catch (e) { return ""; } };
+const doSite = (h) => { h = semWww(h); return !!leitorBase && (h === leitorBase || h.endsWith("." + leitorBase)); };
+const ehAnuncio = (h) => !!h && leitorBloq.some(b => h === b || h.endsWith("." + b));
+function leitorAviso(canal, dado) { try { if (win && !win.isDestroyed()) win.webContents.send(canal, dado); } catch (e) {} }
+function leitorContar() { leitorN++; leitorAviso("leitor-bloqueio", leitorN); }
+function leitorPosicionar() {
+  if (!leitor || !win) return;
+  const [w, h] = win.getContentSize(); const z = win.webContents.getZoomFactor() || 1;
+  const y = Math.round(leitorTopo * z);
+  leitor.setBounds({ x: 0, y, width: w, height: Math.max(0, h - y) });
+}
+function leitorFechar() {
+  if (!leitor) return;
+  try { win.contentView.removeChildView(leitor); } catch (e) {}
+  try { leitor.webContents.close(); } catch (e) {}
+  leitor = null;
+}
+let leitorSessaoPronta = false;
+function leitorSessao() {
+  const ses = session.fromPartition("persist:leitor");
+  if (!leitorSessaoPronta) {
+    leitorSessaoPronta = true;
+    ses.webRequest.onBeforeRequest((det, cb) => {
+      const h = hostDe(det.url);
+      if (det.resourceType !== "mainFrame" && ehAnuncio(h)) { leitorContar(); return cb({ cancel: true }); }
+      cb({});
+    });
+  }
+  return ses;
+}
+ipcMain.handle("leitor-abrir", async (_e, o) => {
+  const url = String((o && o.url) || "");
+  if (!/^https?:\/\//i.test(url) || !win) return false;
+  leitorFechar();
+  leitorTopo = Number((o && o.topo) || 0); leitorBloq = Array.isArray(o && o.bloquear) ? o.bloquear.map(String) : []; leitorN = 0;
+  leitorBase = semWww(hostDe(url));
+  leitor = new WebContentsView({ webPreferences: { session: leitorSessao(), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win.contentView.addChildView(leitor);
+  leitorPosicionar();
+  const wc = leitor.webContents;
+  wc.setWindowOpenHandler(() => { leitorContar(); return { action: "deny" }; });
+  wc.on("will-navigate", (e, u) => { if (!doSite(hostDe(u))) { e.preventDefault(); leitorContar(); } });
+  wc.on("will-redirect", (e, u) => { if (ehAnuncio(hostDe(u))) { e.preventDefault(); leitorContar(); } });
+  const avisa = (_ev, u) => leitorAviso("leitor-url", u);
+  wc.on("did-navigate", avisa); wc.on("did-navigate-in-page", avisa);
+  wc.loadURL(url).catch(() => {});
+  return true;
+});
+ipcMain.handle("leitor-ajustar", (_e, topo) => { leitorTopo = Number(topo || 0); leitorPosicionar(); return true; });
+ipcMain.handle("leitor-voltar", () => {
+  if (!leitor) return false;
+  const wc = leitor.webContents;
+  if (wc.canGoBack()) { wc.goBack(); return true; }
+  return false;
+});
+ipcMain.handle("leitor-fechar", () => { leitorFechar(); return true; });
+app.on("browser-window-created", (_e, w) => { w.on("resize", leitorPosicionar); });

@@ -1192,3 +1192,15 @@ html.dens-alta .capnovo{font-size:7px;padding:1px 4px}
 .sbusca{display:flex;align-items:center;gap:10px;padding:18px 2px;font-size:14px}
 .sgira{width:22px;height:22px;border:3px solid var(--soft);border-top-color:var(--ink);border-radius:50%;animation:sgira .8s linear infinite}@keyframes sgira{to{transform:rotate(360deg)}}
 .sres{padding:8px}.smini{width:42px;height:58px;border-radius:6px;border:1.5px solid var(--ink);background:var(--soft);flex:none;overflow:hidden}.smini img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* janela de leitura (barra fixa; o site fica logo abaixo) */
+#leitorBar{position:fixed;left:0;right:0;top:0;z-index:300;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:var(--card);color:var(--ink);border-bottom:2px solid var(--ink);min-height:52px}
+body.lendo{overflow:hidden}
+#leitorBar .lvolta{flex:none;border:1.5px solid var(--ink);border-radius:999px;background:var(--card);color:var(--ink);font:800 13px Inter,sans-serif;padding:6px 11px;white-space:nowrap}
+#leitorBar .ltit{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+#leitorBar .ltit b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#leitorBar .ltit small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#leitorBar .lcap{flex:none;background:#7c3aed;color:#fff;border:1.5px solid var(--ink);border-radius:999px;font:800 12.5px Inter,sans-serif;padding:5px 10px}
+#leitorBar .lcap.pula{animation:lpula .3s ease-out}@keyframes lpula{50%{transform:scale(1.15)}}
+#leitorBar .lescudo{flex:none;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:14px;position:relative;background:var(--card)}
+#leitorBar .lescudo i{position:absolute;top:-6px;right:-6px;background:#e63946;color:#fff;font:800 10px Inter,sans-serif;font-style:normal;border-radius:999px;padding:1px 5px;border:1.5px solid var(--ink)}
+@media (min-width:760px){#leitorBar{padding-left:16px;padding-right:16px}}

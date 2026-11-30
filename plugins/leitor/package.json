@@ -1,0 +1,10 @@
+{
+  "name": "capacitor-leitor",
+  "version": "1.0.0",
+  "description": "Janela de leitura dentro do app (Estante de Mangás)",
+  "main": "index.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "capacitor": { "android": { "src": "android" } },
+  "peerDependencies": { "@capacitor/core": "^6.0.0" }
+}

@@ -973,6 +973,7 @@ function closeModal() {
 $("#bd").addEventListener("click", (e) => { if (e.target.id === "bd") closeModal(); });
 // uma etapa para trás: animação de marco › folha › janela › estante visitada
 function voltarEtapa() {
+  if (leitorAberto) { leitorVoltar(); return true; }
   if ($("#marcoBd")) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return true; }
   if (document.querySelector(".rkfolha")) { fecharFolha(); return true; }
   if ($("#bd").classList.contains("open")) { voltarModal(); return true; }
@@ -1094,6 +1095,89 @@ function abrirFolhaSites(titulo, aplicar, manual) {
     corpo.querySelectorAll(".sres").forEach(b => b.onclick = () => { aplicar(res[+b.dataset.k].href); fechar(); });
   };
   lista();
+}
+// ---------- janela de leitura (o site abre dentro do app; o capítulo acompanha sozinho) ----------
+const ANUNCIOS = ["doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","google-analytics.com","googletagmanager.com","googletagservices.com",
+  "adnxs.com","criteo.com","criteo.net","taboola.com","outbrain.com","mgid.com","amazon-adsystem.com","adsrvr.org","rubiconproject.com","pubmatic.com","openx.net","casalemedia.com",
+  "popads.net","popcash.net","propellerads.com","propellerclick.com","onclickads.net","onclkds.com","adsterra.com","adsterratech.com","highperformanceformat.com","profitablecpmrate.com",
+  "exoclick.com","exosrv.com","juicyads.com","trafficjunky.net","trafficstars.com","hilltopads.net","a-ads.com","adcash.com","clickadu.com","admaven.com","ad-maven.com","monetag.com",
+  "yandex.ru","mc.yandex.ru","adskeeper.com","adskeeper.co.uk","realsrv.com","bidvertiser.com","revcontent.com","zeropark.com","richpush.co","pushame.com","notix.io","onesignal.com",
+  "histats.com","statcounter.com","disqusads.com","cloudfront-ads.net","hotjar.com","clarity.ms","facebook.net","connect.facebook.net","tiktok.com","analytics.tiktok.com"];
+const plugLeitor = () => { const C = window.Capacitor; return C && C.isPluginAvailable && C.isPluginAvailable("Leitor") ? capPlugin("Leitor") : null; };
+const leitorDisponivel = () => !!((window.estanteNative && window.estanteNative.leitor) || plugLeitor());
+let leitorAberto = null;
+function capDaUrl(url, it) {
+  const m = moldeDe(it);
+  if (m) {
+    const [a, b] = m.t.split("{n}");
+    const esc2 = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const sep = esc2(m.s || ".");
+    const r = new RegExp("^" + esc2(a) + "(\\d{1,5})(?:" + sep + "(\\d{1,2}))?" + esc2(b.replace(/\/$/, "")) + "/?(?:[?#].*)?$", "i");
+    const x = String(url).match(r); if (x) return parseFloat(x[2] ? x[1] + "." + x[2] : x[1]);
+    return null;
+  }
+  try {
+    const u = new URL(url), o = new URL(fixLink(it.link));
+    if (u.hostname.replace(/^www\./, "") !== o.hostname.replace(/^www\./, "")) return null;
+    const pre = o.pathname.replace(/\/$/, ""); if (pre && !u.pathname.startsWith(pre)) return null;
+    const x = u.pathname.slice(pre.length).match(/(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch)[-_/.]?(\d{1,5})(?:[-._](\d{1,2}))?\/?$/i);
+    return x ? parseFloat(x[2] ? x[1] + "." + x[2] : x[1]) : null;
+  } catch (e) { return null; }
+}
+async function abrirLeitor(id, href) {
+  const it = items.get(id); if (!it) return false;
+  const nat = window.estanteNative && window.estanteNative.leitor, plug = nat ? null : plugLeitor();
+  if (!nat && !plug) return false;
+  fecharLeitorUI();
+  let host = ""; try { host = new URL(href).hostname.replace(/^www\./, ""); } catch (e) {}
+  const capIni = Number(it.chapter) || 0;
+  const bar = document.createElement("div"); bar.id = "leitorBar";
+  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>`;
+  document.body.appendChild(bar); document.body.classList.add("lendo");
+  const st = { id, cap: capIni, plug, nat, off: null };
+  leitorAberto = st;
+  const chip = bar.querySelector(".lcap"), nb = bar.querySelector(".lescudo i");
+  const onEv = (ev) => {
+    if (leitorAberto !== st) return;
+    if (ev.tipo === "bloqueio") { nb.textContent = ev.n; return; }
+    const n = capDaUrl(ev.url, items.get(id) || it);
+    if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); }
+  };
+  if (nat) st.off = nat.ouvir(onEv);
+  else {
+    const h1 = await plug.addListener("url", (d) => onEv({ tipo: "url", url: d.url }));
+    const h2 = await plug.addListener("bloqueio", (d) => onEv({ tipo: "bloqueio", n: d.n }));
+    st.off = () => { try { h1.remove(); h2.remove(); } catch (e) {} };
+  }
+  bar.querySelector(".lvolta").onclick = () => fecharLeitor();
+  const topo = Math.ceil(bar.getBoundingClientRect().bottom);
+  try { if (nat) await nat.abrir({ url: href, topo, bloquear: ANUNCIOS }); else await plug.abrir({ url: href, topo, bloquear: ANUNCIOS }); }
+  catch (e) { fecharLeitorUI(); return false; }
+  markSeen(id);
+  return true;
+}
+function fecharLeitorUI() {
+  const st = leitorAberto; leitorAberto = null;
+  if (st && st.off) try { st.off(); } catch (e) {}
+  const b = $("#leitorBar"); if (b) b.remove(); document.body.classList.remove("lendo");
+  return st;
+}
+async function fecharLeitor() {
+  const st = fecharLeitorUI(); if (!st) return;
+  try { if (st.nat) await st.nat.fechar(); else if (st.plug) await st.plug.fechar(); } catch (e) {}
+  const it = items.get(st.id);
+  if (it && st.cap && st.cap !== (Number(it.chapter) || 0)) {
+    const de = Number(it.chapter) || 0;
+    commit(st.id, { chapter: st.cap, lastReadAt: Date.now() });
+    toast(`${it.title}: cap. ${fmtCap(de)} → ${fmtCap(st.cap)}`);
+  }
+}
+async function leitorVoltar() {
+  const st = leitorAberto; if (!st) return false;
+  let voltou = false;
+  try { voltou = st.nat ? await st.nat.voltar() : !!(await st.plug.voltar()).voltou; } catch (e) {}
+  if (!voltou) fecharLeitor();
+  return true;
 }
 function openEditor(id, opt = {}) {
   const it = id ? items.get(id) : null;
@@ -4038,7 +4122,7 @@ $("#grid").addEventListener("click", (e) => {
   }
   const it = items.get(id); if (!it) return;
   const c = Number(it.chapter) || 0;
-  if (act === "read") { markSeen(id); return; }
+  if (act === "read") { if (leitorDisponivel()) { e.preventDefault(); const href = btn.getAttribute("href"); abrirLeitor(id, href).then(ok => { if (!ok) window.open(href, "_blank"); }); return; } markSeen(id); return; }
   if (act === "info") { e.preventDefault(); openInfo(id); return; }
   if (act === "warnimg" || act === "warnlink") { e.preventDefault(); e.stopPropagation(); avisoCard(id, act); return; }
   if (act === "vis") { e.preventDefault(); trocarPrivado(id, !it.privado); return; }
