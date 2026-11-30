@@ -1176,7 +1176,44 @@ function capDoTexto(t) {
 }
 const mesmaPagina = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.hostname.replace(/^www\./, "") === y.hostname.replace(/^www\./, "") && x.pathname.replace(/\/$/, "") === y.pathname.replace(/\/$/, ""); } catch (e) { return false; } };
 // Na página da obra, procura o link do capítulo n e entra nele (para sites cujo endereço não tem o número)
-const codigoIrCap = (n) => `(function(n){var t=0;function b(){var rx=new RegExp('(^|[^0-9])0*'+n+'(?![0-9.,])');var as=document.querySelectorAll('a[href]');var op=location.pathname.replace(/\\/$/,'');for(var i=0;i<as.length;i++){var a=as[i];var ap=(a.pathname||'');var outra=/^\\/(manga|mangas|manhwa|manhua|obra|obras|series|serie|comics|comic|titulo|title|webtoon)\\/[^/]+/i.exec(ap);if(a.host!==location.host||(outra&&ap.indexOf(op+'/')!==0&&ap.replace(/\\/$/,'')!==op))continue;var s=((a.textContent||'')+' '+(a.getAttribute('title')||'')+' '+(a.getAttribute('aria-label')||'')).replace(/\\s+/g,' ').trim();if(((/cap|chap|ep/i.test(s))&&rx.test(s))||s===String(n)){location.href=a.href;return;}}if(++t<16)setTimeout(b,600);}b();return 'ok';})(${JSON.stringify(String(n))})`;
+// Na página da obra, entra no capítulo n. Se a lista estiver numa aba ou for longa (como no Nexus),
+// abre a aba "Capítulos", usa a busca de capítulo do próprio site e toca no resultado.
+const codigoIrCap = (n) => `(function(n){
+var op=location.pathname.replace(/\\/$/,''),t=0,aba=0,busca=0;
+var rxN=new RegExp('(^|[^0-9])0*'+n+'(?![0-9.,])');
+function txt(e){return ((e.textContent||'')+' '+(e.getAttribute&&((e.getAttribute('title')||'')+' '+(e.getAttribute('aria-label')||''))||'')).replace(/\\s+/g,' ').trim();}
+function outraObra(a){var ap=a.pathname||'';var m=/^\\/(manga|mangas|manhwa|manhua|obra|obras|series|serie|comics|comic|titulo|title|webtoon)\\/[^/]+/i.exec(ap);return a.host!==location.host||(m&&ap.indexOf(op+'/')!==0&&ap.replace(/\\/$/,'')!==op);}
+function ehCap(s){return s.length<80&&((/cap|chap|ep/i.test(s)&&rxN.test(s))||s===String(n));}
+function achar(){
+ var as=document.querySelectorAll('a[href]');
+ for(var i=0;i<as.length;i++){var a=as[i];if(outraObra(a))continue;if(ehCap(txt(a))){location.href=a.href;return true;}}
+ // itens clicáveis que não são links (listas feitas em app)
+ var els=document.querySelectorAll('li,div,span,button,p,h3,h4,strong,b'),best=null,bn=1e9;
+ for(var j=0;j<els.length;j++){var e=els[j];if(!e.offsetParent&&e.getClientRects().length===0)continue;var s=txt(e);if(ehCap(s)&&/cap/i.test(s)){var k=e.querySelectorAll('*').length;if(k<bn){bn=k;best=e;}}}
+ if(best){var c=best.closest('a[href]');if(c&&!outraObra(c)){location.href=c.href;return true;}best.click();return true;}
+ return false;}
+function abrirAba(){var bs=document.querySelectorAll('button,a,[role=tab],li,div,span');for(var i=0;i<bs.length;i++){var s=txt(bs[i]);if(/^cap[ií]tulos(\\s*\\d+)?$/i.test(s)){bs[i].click();return true;}}return false;}
+function buscar(){var ins=document.querySelectorAll('input');for(var i=0;i<ins.length;i++){var p=(ins[i].placeholder||'')+' '+(ins[i].getAttribute('aria-label')||'');if(/cap|chap/i.test(p)){var inp=ins[i];var set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(inp,String(n));inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));return true;}}return false;}
+function passo(){
+ if(achar())return;
+ if(!aba&&abrirAba()){aba=1;return setTimeout(passo,700);}
+ if(!busca&&buscar()){busca=1;return setTimeout(passo,900);}
+ if(++t<20)setTimeout(passo,600);}
+passo();return 'ok';})(${JSON.stringify(String(n))})`;
+// Limpa propagandas que aparecem por cima da página (camadas de cassino/aposta e quadros de outros sites)
+const LIMPA_JS = `(function(){if(window.__estLimpa)return 'ja';window.__estLimpa=1;
+var RX=/(b[oô]nus|dep[oó]sito|cassino|casino|apost(a|e)|\\bbet\\b|slots?\\b|saque|win ?\\d{2,}|jackpot|roleta|tigrinho|fortune ?(tiger|ox|rabbit)|resgate gratuito|indique .{0,20}amigo|cadastre-se)/i;
+var host=location.hostname.replace(/^www\\./,'');
+var OK=/challenges\\.cloudflare|recaptcha|hcaptcha|youtube|disqus|gstatic/;
+function fora(src){try{var h=new URL(src,location.href).hostname.replace(/^www\\./,'');return !!h&&h!==host&&h.slice(-host.length-1)!=='.'+host;}catch(e){return false;}}
+function limpa(){
+ var fr=document.querySelectorAll('iframe');for(var i=0;i<fr.length;i++){var f=fr[i];if(f.src&&fora(f.src)&&!OK.test(f.src)){f.remove();}}
+ var c=document.querySelectorAll('body>*,[style*="fixed"],[style*="z-index"],[class*="modal"],[class*="popup"],[class*="overlay"],[id*="popup"],[id*="modal"]');
+ for(var j=0;j<c.length;j++){var e=c[j];if(!e.isConnected||e===document.body)continue;var st=getComputedStyle(e);
+  if((st.position==='fixed'||st.position==='absolute'||st.position==='sticky')&&(parseInt(st.zIndex)||0)>=10){var t=(e.innerText||'').slice(0,3000);if(RX.test(t)){e.remove();}}}
+ if(document.body&&getComputedStyle(document.body).overflow==='hidden'&&!document.querySelector('[class*="modal"][open]'))document.body.style.overflow='';}
+limpa();var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(limpa,250);}).observe(document.documentElement,{childList:true,subtree:true});
+return 'ok';})()`;
 async function abrirLeitor(id, href) {
   const it = items.get(id); if (!it) return false;
   const nat = window.estanteNative && window.estanteNative.leitor, plug = nat ? null : plugLeitor();
@@ -1188,12 +1225,20 @@ async function abrirLeitor(id, href) {
   bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>`;
   document.body.appendChild(bar); document.body.classList.add("lendo");
   const obra = fixLink(it.link);
-  const st = { id, cap: capIni, urls: {}, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
+  const st = { id, cap: capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
   leitorAberto = st;
   const chip = bar.querySelector(".lcap"), nb = bar.querySelector(".lescudo i");
   const onEv = (ev) => {
     if (leitorAberto !== st) return;
-    if (ev.tipo === "bloqueio") { nb.textContent = ev.n; return; }
+    if (ev.tipo === "bloqueio") { st.nNat = ev.n; nb.textContent = st.nNat + st.nJs; return; }
+    if ((ev.tipo === "url" || ev.tipo === "pagina") && ev.url) {
+      // depois que a página abriu, um salto para outro site (propaganda que troca a página) é desfeito
+      const h = hostSem(ev.url);
+      if (!st.pronto) { if (h) st.hosts.add(h); }
+      else if (h && !hostOk(st, h)) { st.nJs++; nb.textContent = st.nNat + st.nJs; if (st.ultimo) executarNoLeitor(st, `location.replace(${JSON.stringify(st.ultimo)})`); return; }
+      if (h && hostOk(st, h)) st.ultimo = ev.url;
+      if (ev.tipo === "pagina" && ev.sub === "carregou") { st.pronto = true; executarNoLeitor(st, LIMPA_JS); }
+    }
     if (ev.tipo === "erro") { const sm = bar.querySelector(".ltit small"); if (sm) sm.textContent = `${host} · não carregou (${ev.texto || ev.codigo})`; return; }
     if (ev.tipo === "pagina") {
       if (st.irCap && ev.sub === "carregou" && mesmaPagina(ev.url, obra)) { const n0 = st.irCap; st.irCap = null; executarNoLeitor(st, codigoIrCap(n0)); }
@@ -1222,6 +1267,8 @@ async function abrirLeitor(id, href) {
   markSeen(id);
   return true;
 }
+const hostSem = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+const hostOk = (st, h) => [...st.hosts].some(b => h === b || h.endsWith("." + b) || b.endsWith("." + h));
 function executarNoLeitor(st, code) {
   try { if (st.nat && st.nat.executar) st.nat.executar(code); else if (st.plug) st.plug.executar({ code }).catch(() => {}); } catch (e) {}
 }
