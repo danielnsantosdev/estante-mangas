@@ -27,31 +27,42 @@ function extrair(html, base) {
     let u; try { u = new URL(m[2], base); } catch (e) { continue; }
     if (u.origin !== new URL(base).origin) continue;
     const mm = u.pathname.match(RX_OBRA); if (!mm) continue;
-    const href = u.origin + u.pathname.replace(/\/?$/, "/");
+    const href = u.origin + u.pathname;   // mantém o endereço como o site escreve (com ou sem barra no fim)
     const attrs = m[1] + " " + m[3];
     const titAttr = (attrs.match(/title\s*=\s*["']([^"']+)["']/i) || [])[1];
     const img = (m[4].match(/<img[^>]+(?:data-src|data-lazy-src|src)\s*=\s*["']([^"']+)["']/i) || [])[1];
     const alt = (m[4].match(/<img[^>]+alt\s*=\s*["']([^"']+)["']/i) || [])[1];
     const titulo = limpa(titAttr || m[4]) || limpa(alt) || mm[1].replace(/[-_]+/g, " ");
-    const v = achados.get(href) || { href, titulo: "", capa: "" };
+    const chave = href.replace(/\/$/, "");
+    const v = achados.get(chave) || { href, titulo: "", capa: "" };
     if (titulo.length > v.titulo.length && titulo.length < 140) v.titulo = titulo;
     if (img && !v.capa) { try { v.capa = new URL(img, base).href; } catch (e) {} }
-    achados.set(href, v);
+    achados.set(chave, v);
   }
   return [...achados.values()];
 }
 
-// Procura a obra no site. Devolve [{href, titulo, capa}] com os mais parecidos primeiro.
-export async function buscarObra(site, titulo, fetchPage) {
-  const q = String(titulo || "").trim(); if (!q) return [];
-  const alvo = norm(q);
-  for (const cam of BUSCAS(q)) {
-    let html; try { html = await fetchPage(site.url + cam); } catch (e) { continue; }
-    const lista = extrair(html, site.url);
-    if (!lista.length) continue;
-    const pont = (r) => { const t = norm(r.titulo); return t === alvo ? 3 : t.startsWith(alvo) ? 2 : t.includes(alvo) || alvo.includes(t) ? 1 : 0; };
-    const bons = lista.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
-    if (bons.length) return bons.slice(0, 8);
+// Procura a obra no site por todos os nomes dela (o do card e os do catálogo: inglês, japonês, português…).
+// Devolve [{href, titulo, capa}] com os mais parecidos primeiro.
+export async function buscarObra(site, nomes, fetchPage) {
+  const lista0 = (Array.isArray(nomes) ? nomes : [nomes]).map(x => String(x || "").trim()).filter(x => x.length >= 2);
+  const vistos = new Set(), lista = [];
+  for (const n of lista0) { const k = norm(n); if (k && !vistos.has(k)) { vistos.add(k); lista.push(n); } }
+  if (!lista.length) return [];
+  const alvos = lista.map(norm);
+  const pont = (r) => { const t = norm(r.titulo); let m = 0; for (const a of alvos) m = Math.max(m, t === a ? 3 : t.startsWith(a) || a.startsWith(t) ? 2 : t.includes(a) || a.includes(t) ? 1 : 0); return m; };
+  let caminho = null;   // o jeito de buscar que funcionou no site (para não ficar tentando todos a cada nome)
+  for (const q of lista.slice(0, 6)) {
+    const caminhos = caminho ? [caminho] : BUSCAS(q).map((_, i) => i);
+    for (const i of caminhos) {
+      let html; try { html = await fetchPage(site.url + BUSCAS(q)[i]); } catch (e) { continue; }
+      const achados = extrair(html, site.url);
+      if (!achados.length) continue;
+      if (caminho === null) caminho = i;
+      const bons = achados.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
+      if (bons.length) return bons.slice(0, 8);
+      break;
+    }
   }
   return [];
 }

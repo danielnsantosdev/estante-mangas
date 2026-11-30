@@ -1064,7 +1064,8 @@ function abrirFolhaSites(titulo, aplicar, manual) {
   const fechar = () => { vela.classList.remove("on"); setTimeout(() => vela.remove(), 260); };
   vela.onclick = (e) => { if (e.target === vela) fechar(); };
   requestAnimationFrame(() => vela.classList.add("on"));
-  const nome = String(titulo || "").trim();
+  const nomes = (Array.isArray(titulo) ? titulo : [titulo]).map(x => String(x || "").trim()).filter(Boolean);
+  const nome = nomes[0] || "";
   const buscaUrl = (st) => `${st.url}/?s=${encodeURIComponent(nome).replace(/%20/g, "+")}`;
   const lista = () => {
     corpo.innerHTML = `<h3>Onde você vai ler?</h3><p class="ssub">${nome ? `O app procura “${esc(nome)}” no site escolhido.` : "Escreva o nome do mangá antes, para o app procurar a obra."}</p>
@@ -1087,9 +1088,9 @@ function abrirFolhaSites(titulo, aplicar, manual) {
     if (!canFetchSites()) return naoAchou(st, "Nesta versão (navegador) o app não consegue procurar dentro do site.");
     corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><div class="sbusca"><span class="sgira"></span>Procurando “${esc(nome)}”…</div>`;
     let cancel = false; corpo.querySelector(".svolta").onclick = () => { cancel = true; lista(); };
-    let res = []; try { res = await buscarObra(st, nome, fetchPage); } catch (e) { res = []; }
+    let res = []; try { res = await buscarObra(st, nomes, fetchPage); } catch (e) { res = []; }
     if (cancel || !document.body.contains(vela)) return;
-    if (!res.length) return naoAchou(st, `Não achei “${esc(nome)}” no ${esc(st.nome)}.`);
+    if (!res.length) return naoAchou(st, `Não achei “${esc(nome)}” no ${esc(st.nome)}${nomes.length > 1 ? " (procurei também pelos outros nomes da obra)" : ""}.`);
     corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><p class="ssub">Toque na obra certa:</p>
       ${res.map((r, k) => `<button type="button" class="sres" data-k="${k}"><span class="smini">${r.capa ? `<img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : ""}</span><span class="stx"><b>${esc(r.titulo)}</b><small>${esc(new URL(r.href).pathname)}</small></span></button>`).join("")}
       <button type="button" class="smanual">Não é nenhuma destas · colar o link</button>`;
@@ -1279,7 +1280,7 @@ function openEditor(id, opt = {}) {
     root.querySelectorAll(".edabas [data-aba]").forEach(b => b.onclick = () => { aba = +b.dataset.aba; aplicarModo(); });
     root.querySelector("#edMaisBtn").onclick = () => root.querySelector("#edMais").classList.toggle("aberto");
     aplicarModo();
-    montarSites(root, () => titleInput.value);
+    montarSites(root, () => [titleInput.value, titulo2, ...String(alias || "").split("|")]);
     // ----- topo: capa, nome, gêneros e anime -----
     const hNome = root.querySelector("#hNome"), hGen = root.querySelector("#hGen"), hAnime = root.querySelector("#hAnime");
     const pintaTopo = () => { hNome.textContent = titleInput.value.trim() || (it ? it.title : "Escolha no catálogo ou escreva o nome"); hNome.classList.toggle("vazio", !titleInput.value.trim()); };
