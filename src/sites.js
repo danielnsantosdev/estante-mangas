@@ -75,6 +75,7 @@ export function moldeCapitulo(html, obraUrl) {
   // só vale capítulo com número no endereço e dentro da página da obra (sites como o Nexus usam códigos: aí não há molde)
   const rx = /^(.*?(?:^|[/_-])(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch|episodio|ep)[-_/.]?)(\d{1,5})(?:([-._])(\d{1,2}))?(\/?)$/i;
   const obraPath = base.pathname.replace(/\/$/, "");
+  if (!ehPaginaDeObra(obraUrl)) return null;   // link de busca ou da página inicial: não dá para saber o formato do capítulo
   for (const m of html.matchAll(/href\s*=\s*["']([^"'#?]+)["']/gi)) {
     let u; try { u = new URL(m[1], base); } catch (e) { continue; }
     if (u.origin !== base.origin) continue;
@@ -98,6 +99,16 @@ export function linkCapitulo(molde, n) {
 
 // O molde só vale se o capítulo ficar "dentro" da página da obra (protege contra moldes errados já salvos)
 export function moldeValido(molde, obraUrl) {
+  if (!ehPaginaDeObra(obraUrl)) return false;
   try { const t = new URL(molde.t.replace("{n}", "1")), o = new URL(obraUrl);
     return t.hostname === o.hostname && t.pathname.startsWith(o.pathname.replace(/\/$/, "") + "/"); } catch (e) { return false; }
+}
+
+// Página de uma obra de verdade (e não a busca ou a página inicial do site)
+export function ehPaginaDeObra(url) {
+  try { const u = new URL(url); const p = u.pathname.replace(/\/$/, "");
+    if (!p || p === "") return false;
+    if (/[?&](s|q|search|busca|pesquisa)=/i.test(u.search)) return false;
+    if (/\/(search|busca|pesquisa|procurar)(\/|$)/i.test(p)) return false;
+    return true; } catch (e) { return false; }
 }

@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
-import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido } from "./sites.js";
+import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido, ehPaginaDeObra } from "./sites.js";
 import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_MUSICA } from "./som.js";
 import { registerPlugin } from "@capacitor/core";
 import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
@@ -471,7 +471,7 @@ let checkStarted = false;
 async function checkNewChapters() {
   if (checkStarted || !canFetchSites()) return; checkStarted = true;
   const now = Date.now();
-  const list = [...items.values()].filter(it => fixLink(it.link) && stOf(it) !== "concluido" && stOf(it) !== "fila" && (!(chk[it.id] && now - (chk[it.id].t || 0) < 3 * 3600e3) || (!moldeDe(it) && !(chk[it.id] && chk[it.id].semTpl === fixLink(it.link)))));
+  const list = [...items.values()].filter(it => ehPaginaDeObra(fixLink(it.link))).filter(it => fixLink(it.link) && stOf(it) !== "concluido" && stOf(it) !== "fila" && (!(chk[it.id] && now - (chk[it.id].t || 0) < 3 * 3600e3) || (!moldeDe(it) && !(chk[it.id] && chk[it.id].semTpl === fixLink(it.link)))));
   let i = 0;
   const worker = async () => {
     while (i < list.length) {
@@ -1041,7 +1041,8 @@ function montarSites(root, titulo) {
     const st = siteDoLink(inp.value.trim());
     if (st) {
       let cam = ""; try { const u = new URL(inp.value.trim()); cam = (u.hostname.replace(/^www\./, "") + u.pathname).replace(/\/$/, "/"); } catch (e) {}
-      ok.innerHTML = `<span class="sfav" style="background:${st.cor}">${esc(st.sigla)}</span><span class="stx"><b>${esc(st.nome)}</b><small>${esc(cam)}</small></span><button type="button" class="strocar">Trocar</button>`;
+      const busca = !ehPaginaDeObra(inp.value.trim());
+      ok.innerHTML = `<span class="sfav" style="background:${st.cor}">${esc(st.sigla)}</span><span class="stx"><b>${esc(st.nome)}</b><small${busca ? ' class="saviso"' : ""}>${busca ? "Este link é de uma busca, não da obra. Toque em Trocar." : esc(cam)}</small></span><button type="button" class="strocar">Trocar</button>`;
       ok.hidden = false; linha.hidden = true;
       ok.querySelector(".strocar").onclick = () => abrirFolhaSites(titulo(), aplicar, () => { linha.hidden = false; ok.hidden = true; inp.focus(); });
     } else { ok.hidden = true; linha.hidden = false; }
@@ -1159,6 +1160,7 @@ function capDaUrl(url, it) {
     return null;
   }
   try {
+    if (!ehPaginaDeObra(fixLink(it.link))) return null;
     const u = new URL(url), o = new URL(fixLink(it.link));
     if (u.hostname.replace(/^www\./, "") !== o.hostname.replace(/^www\./, "")) return null;
     const pre = o.pathname.replace(/\/$/, ""); if (pre && !u.pathname.startsWith(pre)) return null;
@@ -1174,7 +1176,7 @@ function capDoTexto(t) {
 }
 const mesmaPagina = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.hostname.replace(/^www\./, "") === y.hostname.replace(/^www\./, "") && x.pathname.replace(/\/$/, "") === y.pathname.replace(/\/$/, ""); } catch (e) { return false; } };
 // Na página da obra, procura o link do capítulo n e entra nele (para sites cujo endereço não tem o número)
-const codigoIrCap = (n) => `(function(n){var t=0;function b(){var rx=new RegExp('(^|[^0-9])0*'+n+'(?![0-9.,])');var as=document.querySelectorAll('a[href]');for(var i=0;i<as.length;i++){var a=as[i];var s=((a.textContent||'')+' '+(a.getAttribute('title')||'')+' '+(a.getAttribute('aria-label')||'')).replace(/\\s+/g,' ').trim();if(((/cap|chap|ep/i.test(s))&&rx.test(s))||s===String(n)){location.href=a.href;return;}}if(++t<16)setTimeout(b,600);}b();return 'ok';})(${JSON.stringify(String(n))})`;
+const codigoIrCap = (n) => `(function(n){var t=0;function b(){var rx=new RegExp('(^|[^0-9])0*'+n+'(?![0-9.,])');var as=document.querySelectorAll('a[href]');var op=location.pathname.replace(/\\/$/,'');for(var i=0;i<as.length;i++){var a=as[i];var ap=(a.pathname||'');var outra=/^\\/(manga|mangas|manhwa|manhua|obra|obras|series|serie|comics|comic|titulo|title|webtoon)\\/[^/]+/i.exec(ap);if(a.host!==location.host||(outra&&ap.indexOf(op+'/')!==0&&ap.replace(/\\/$/,'')!==op))continue;var s=((a.textContent||'')+' '+(a.getAttribute('title')||'')+' '+(a.getAttribute('aria-label')||'')).replace(/\\s+/g,' ').trim();if(((/cap|chap|ep/i.test(s))&&rx.test(s))||s===String(n)){location.href=a.href;return;}}if(++t<16)setTimeout(b,600);}b();return 'ok';})(${JSON.stringify(String(n))})`;
 async function abrirLeitor(id, href) {
   const it = items.get(id); if (!it) return false;
   const nat = window.estanteNative && window.estanteNative.leitor, plug = nat ? null : plugLeitor();
