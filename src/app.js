@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
+import { SITES_LEITURA, buscarObra } from "./sites.js";
 import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_MUSICA } from "./som.js";
 import { registerPlugin } from "@capacitor/core";
 import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
@@ -1014,6 +1015,74 @@ const ED_ICO = {
   ficha: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>`,
   abas: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 9h18v11H3z"/><path d="M3 9V5h6v4M9 5h6v4"/></svg>`,
 };
+// ---------- escolher o site de leitura (editor) ----------
+function siteDoLink(link) { try { const h = new URL(link).hostname.replace(/^www\./, ""); return SITES_LEITURA.find(x => new URL(x.url).hostname.replace(/^www\./, "") === h) || null; } catch (e) { return null; } }
+function montarSites(root, titulo) {
+  const inp = root.querySelector('[name="link"]'); if (!inp || !SITES_LEITURA.length) return;
+  const caixa = document.createElement("div"); caixa.className = "lnkbox";
+  inp.parentNode.insertBefore(caixa, inp);
+  caixa.innerHTML = `<div class="lnklinha"></div><div class="lnkok" hidden></div>`;
+  const linha = caixa.querySelector(".lnklinha"), ok = caixa.querySelector(".lnkok");
+  linha.appendChild(inp);
+  const bt = document.createElement("button"); bt.type = "button"; bt.className = "btnsite"; bt.textContent = "Escolher site"; linha.appendChild(bt);
+  inp.placeholder = "Cole o link ou escolha →";
+  const mostrar = () => {
+    const st = siteDoLink(inp.value.trim());
+    if (st) {
+      let cam = ""; try { const u = new URL(inp.value.trim()); cam = (u.hostname.replace(/^www\./, "") + u.pathname).replace(/\/$/, "/"); } catch (e) {}
+      ok.innerHTML = `<span class="sfav" style="background:${st.cor}">${esc(st.sigla)}</span><span class="stx"><b>${esc(st.nome)}</b><small>${esc(cam)}</small></span><button type="button" class="strocar">Trocar</button>`;
+      ok.hidden = false; linha.hidden = true;
+      ok.querySelector(".strocar").onclick = () => abrirFolhaSites(titulo(), aplicar, () => { linha.hidden = false; ok.hidden = true; inp.focus(); });
+    } else { ok.hidden = true; linha.hidden = false; }
+  };
+  const aplicar = (href) => { inp.value = href; inp.dispatchEvent(new Event("input", { bubbles: true })); mostrar(); };
+  bt.onclick = () => abrirFolhaSites(titulo(), aplicar, () => inp.focus());
+  mostrar();
+}
+function abrirFolhaSites(titulo, aplicar, manual) {
+  const old = document.querySelector(".sitesvela"); if (old) old.remove();
+  const vela = document.createElement("div"); vela.className = "sitesvela";
+  vela.innerHTML = `<div class="sitesfolha" role="dialog" aria-label="Escolher site"><div class="salca"></div><div class="scorpo"></div></div>`;
+  document.body.appendChild(vela);
+  const corpo = vela.querySelector(".scorpo");
+  const fechar = () => { vela.classList.remove("on"); setTimeout(() => vela.remove(), 260); };
+  vela.onclick = (e) => { if (e.target === vela) fechar(); };
+  requestAnimationFrame(() => vela.classList.add("on"));
+  const nome = String(titulo || "").trim();
+  const buscaUrl = (st) => `${st.url}/?s=${encodeURIComponent(nome).replace(/%20/g, "+")}`;
+  const lista = () => {
+    corpo.innerHTML = `<h3>Onde você vai ler?</h3><p class="ssub">${nome ? `O app procura “${esc(nome)}” no site escolhido.` : "Escreva o nome do mangá antes, para o app procurar a obra."}</p>
+      ${SITES_LEITURA.map(st => `<button type="button" class="ssite" data-s="${st.id}"><span class="sfav" style="background:${st.cor}">${esc(st.sigla)}</span><span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span><span class="sinfo" data-i="${st.id}" title="Observações">i</span></button>`).join("")}
+      <button type="button" class="smanual">Colar o link eu mesmo</button>`;
+    corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
+    corpo.querySelectorAll(".sinfo").forEach(i => i.onclick = (e) => { e.stopPropagation(); const st = SITES_LEITURA.find(x => x.id === i.dataset.i); toast(st && st.obs ? st.obs : "Sem observações sobre este site por enquanto."); });
+    corpo.querySelectorAll(".ssite").forEach(b => b.onclick = () => procurar(SITES_LEITURA.find(x => x.id === b.dataset.s)));
+  };
+  const naoAchou = (st, msg) => {
+    corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><p class="ssub">${msg}</p>
+      <button type="button" class="ssite sacao" data-a="abrir"><span class="stx"><b>Abrir o site para procurar</b><small>Depois copie o link da obra e cole no campo</small></span></button>
+      <button type="button" class="smanual">Colar o link eu mesmo</button>`;
+    corpo.querySelector(".svolta").onclick = lista;
+    corpo.querySelector('[data-a="abrir"]').onclick = () => { window.open(nome ? buscaUrl(st) : st.url, "_blank"); fechar(); manual(); };
+    corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
+  };
+  const procurar = async (st) => {
+    if (!nome) return naoAchou(st, "Escreva o nome do mangá no editor para o app procurar a obra.");
+    if (!canFetchSites()) return naoAchou(st, "Nesta versão (navegador) o app não consegue procurar dentro do site.");
+    corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><div class="sbusca"><span class="sgira"></span>Procurando “${esc(nome)}”…</div>`;
+    let cancel = false; corpo.querySelector(".svolta").onclick = () => { cancel = true; lista(); };
+    let res = []; try { res = await buscarObra(st, nome, fetchPage); } catch (e) { res = []; }
+    if (cancel || !document.body.contains(vela)) return;
+    if (!res.length) return naoAchou(st, `Não achei “${esc(nome)}” no ${esc(st.nome)}.`);
+    corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><p class="ssub">Toque na obra certa:</p>
+      ${res.map((r, k) => `<button type="button" class="sres" data-k="${k}"><span class="smini">${r.capa ? `<img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : ""}</span><span class="stx"><b>${esc(r.titulo)}</b><small>${esc(new URL(r.href).pathname)}</small></span></button>`).join("")}
+      <button type="button" class="smanual">Não é nenhuma destas · colar o link</button>`;
+    corpo.querySelector(".svolta").onclick = lista;
+    corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
+    corpo.querySelectorAll(".sres").forEach(b => b.onclick = () => { aplicar(res[+b.dataset.k].href); fechar(); });
+  };
+  lista();
+}
 function openEditor(id, opt = {}) {
   const it = id ? items.get(id) : null;
   let cover = it ? it.cover || "" : "";
@@ -1088,6 +1157,7 @@ function openEditor(id, opt = {}) {
     root.querySelectorAll(".edabas [data-aba]").forEach(b => b.onclick = () => { aba = +b.dataset.aba; aplicarModo(); });
     root.querySelector("#edMaisBtn").onclick = () => root.querySelector("#edMais").classList.toggle("aberto");
     aplicarModo();
+    montarSites(root, () => titleInput.value);
     // ----- topo: capa, nome, gêneros e anime -----
     const hNome = root.querySelector("#hNome"), hGen = root.querySelector("#hGen"), hAnime = root.querySelector("#hAnime");
     const pintaTopo = () => { hNome.textContent = titleInput.value.trim() || (it ? it.title : "Escolha no catálogo ou escreva o nome"); hNome.classList.toggle("vazio", !titleInput.value.trim()); };
@@ -3199,6 +3269,9 @@ function openLab() {
       ${sec("Abertura e tutorial")}
       ${bt("labAbertura", "📖", "Rever a abertura", "O app recarrega e mostra a abertura")}
       ${bt("labTutorial", "🧭", "Rever o tutorial do primeiro acesso")}
+      ${sec("Sites de leitura")}
+      ${bt("labSites", "🔎", "Testar a busca nos sites", "Procura “One Piece” em cada site")}
+      <div id="labSitesRes" class="hint"></div>
       ${sec("Avisos")}
       ${bt("labUpd", "📦", "Aviso de atualização", "Simulação: não baixa nada")}
     </div>`, (root) => {
@@ -3225,6 +3298,15 @@ function openLab() {
     root.querySelector("#labSino").onclick = () => { closeModal(); setTimeout(() => { const b = $("#bellBtn"); if (!b) return; b.classList.remove("hidden"); b.classList.remove("toca"); void b.offsetWidth; b.classList.add("toca"); }, 260); };
     root.querySelector("#labAbertura").onclick = () => { try { sessionStorage.setItem("lab-abertura", "1"); } catch (e) {} location.reload(); };
     root.querySelector("#labTutorial").onclick = () => { closeModal(); setTimeout(() => iniciarTutorial(true), 200); };
+    root.querySelector("#labSites").onclick = async () => {
+      const out = root.querySelector("#labSitesRes");
+      if (!canFetchSites()) { out.textContent = "Só funciona no app do PC ou do celular."; return; }
+      out.innerHTML = SITES_LEITURA.map(st => `<div data-r="${st.id}">${esc(st.nome)}: procurando…</div>`).join("");
+      for (const st of SITES_LEITURA) {
+        let txt; try { const r = await buscarObra(st, "One Piece", fetchPage); txt = r.length ? `achou ${r.length} — ${esc(r[0].titulo)} (${esc(new URL(r[0].href).pathname)})` : "não achou"; } catch (e) { txt = "erro: " + esc(String(e && e.message || e)); }
+        const d = out.querySelector(`[data-r="${st.id}"]`); if (d) d.innerHTML = `<b>${esc(st.nome)}:</b> ${txt}`;
+      }
+    };
     root.querySelector("#labUpd").onclick = () => { closeModal(); setTimeout(simularAviso, 260); };
   });
 }
