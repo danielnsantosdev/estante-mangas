@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
+import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_MUSICA } from "./som.js";
 import { registerPlugin } from "@capacitor/core";
 import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
 
@@ -1319,6 +1320,8 @@ function openMenu() {
       ${it("mReports", "🛠️", "Relatos de problemas")}${it("mDen", "🚩", "Denúncias")}` : ""}
       <div class="secth">Seu app</div>
       ${it("mMarcos", "🏅", "Seus marcos")}${it("mGuia", "📖", "Guia do app")}${it("mLix", "🗑️", "Lixeira")}
+      <button type="button" class="mit" id="mSom" aria-pressed="${somLigado()}"><span class="ic">🔊</span><span class="tx">Sons das animações</span><span class="somst ${somLigado() ? "on" : ""}">${somLigado() ? "Ligado" : "Desligado"}</span></button>
+      ${it("mCred", "🎵", "Créditos das músicas")}
       <div class="secth">Ajuda</div>
       ${it("mSupport", "🛠️", "Reportar problema")}
       <div class="secth">Seus dados</div>
@@ -1336,6 +1339,12 @@ function openMenu() {
     root.querySelector("#mSupport").onclick = () => abrirFilho(openSupport);
     root.querySelector("#mLix").onclick = () => abrirFilho(openLixeira);
     root.querySelector("#mMarcos").onclick = () => abrirFilho(openMarcos);
+    root.querySelector("#mCred").onclick = () => abrirFilho(openCreditos);
+    root.querySelector("#mSom").onclick = (e) => {
+      const b = e.currentTarget, liga = !somLigado(); definirSom(liga);
+      b.setAttribute("aria-pressed", String(liga));
+      const st = b.querySelector(".somst"); st.textContent = liga ? "Ligado" : "Desligado"; st.classList.toggle("on", liga);
+    };
     root.querySelector("#mSenha").onclick = () => abrirFilho(openSenha);
     root.querySelector("#mDel").onclick = () => abrirFilho(openExcluirConta);
     root.querySelector("#mExport").onclick = async () => {
@@ -2965,8 +2974,9 @@ function checarMarco(antes, id) {
   marcosGravar();
   setTimeout(() => mostrarMarco(novos[novos.length - 1].n), 1300);   // depois do reflexo na capa; passou de vários de uma vez: mostra o maior
 }
-function mostrarMarco(n) {
+async function mostrarMarco(n) {
   const m = MARCOS.find(x => x.n === n), c = m && cenaMarco(n); if (!c) return;
+  await prepararMarco(n);
   const velho = document.getElementById("marcoBd"); if (velho) velho.remove();
   const bd = document.createElement("div"); bd.id = "marcoBd"; bd.className = "marco-bd";
   bd.innerHTML = `<div class="marco-card" role="dialog" aria-label="${esc(m.titulo)}"><div class="marco-quadro"></div>
@@ -2975,8 +2985,9 @@ function mostrarMarco(n) {
   const sr = bd.querySelector(".marco-quadro").attachShadow({ mode: "open" });
   sr.innerHTML = `<style>${c.css}\n:host{display:block}svg{display:block;width:100%;height:100%}</style><svg viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg">${c.svg}</svg>`;
   document.body.appendChild(bd);
+  tocarMarco(n);
   const t = setTimeout(() => { const p = bd.querySelector(".marco-p2"); if (p) p.classList.add("on"); }, m.atraso);
-  const fechar = () => { clearTimeout(t); document.removeEventListener("keydown", esc2); bd.classList.add("sai"); setTimeout(() => bd.remove(), 220); };
+  const fechar = () => { clearTimeout(t); pararMarco(); document.removeEventListener("keydown", esc2); bd.classList.add("sai"); setTimeout(() => bd.remove(), 220); };
   const esc2 = (e) => { if (e.key === "Escape") fechar(); };
   document.addEventListener("keydown", esc2);
   bd.querySelector(".marco-ok").onclick = fechar;
@@ -3168,6 +3179,15 @@ const GUIA = [
   ["Conta (senha, excluir)", "menu", "<ol><li>No menu ☰: <b>Trocar senha</b> e <b>Excluir minha conta</b>.</li><li>Excluir apaga a conta e todos os seus dados.</li></ol>"],
   ["Instalar e atualizar", "menu", "<ol><li>O app se atualiza sozinho ao abrir.</li><li>Quando sai uma versão nova para baixar, aparece um aviso no topo.</li><li><b>iPhone:</b> abra danielnsantosdev.github.io/estante-mangas no Safari, toque em Compartilhar e em <b>Adicionar à Tela de Início</b>.</li></ol>"],
 ];
+function openCreditos() {
+  openModal(`
+    <div class="mhead"><h2>Créditos das músicas</h2><button type="button" class="icon-btn" data-x>✕</button></div>
+    <div class="mbody">
+      <p class="hint">Músicas usadas nas animações dos marcos, com os devidos créditos aos autores. Os demais sons foram feitos para o app.</p>
+      <div class="cred-lista">${CREDITOS_MUSICA.map(c => `<div class="cred"><span class="cred-n">${esc(c.marco)}</span><span class="cred-tx"><b>${esc(c.titulo)}</b><small>${esc(c.autor)}${c.lic ? " · " + esc(c.lic) : ""}</small></span></div>`).join("")}</div>
+      <p class="hint">Licenças Creative Commons: CC-BY exige o crédito ao autor; CC0 é domínio público. Fonte: OpenGameArt.org.</p>
+    </div>`, (root) => { root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal); });
+}
 function openGuia() {
   openModal(`
     <div class="mhead"><h2>Guia do app</h2><button type="button" class="icon-btn" data-x>✕</button></div>
