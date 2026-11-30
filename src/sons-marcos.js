@@ -228,14 +228,15 @@ return { tocar: sons, parar: pararSom };
 };
 SONS_MARCO[20] = function (fetch) {
 let AC=null,REV=null;
+let _M=null;function DEST(){if(!_M||_M.context!==AC){_M=AC.createGain();_M.gain.value=1;const c=AC.createDynamicsCompressor();c.threshold.value=-8;c.knee.value=6;c.ratio.value=4;c.attack.value=.003;c.release.value=.2;_M.connect(c).connect(AC.destination);}return _M;}
 function ctx(){ if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();
   // sala: eco gerado (ruído que vai sumindo)
   const L=AC.sampleRate*3.2,b=AC.createBuffer(2,L,AC.sampleRate);
   for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3.2);}
-  REV=AC.createConvolver();REV.buffer=b;const rg=AC.createGain();rg.gain.value=.55;REV.connect(rg).connect(AC.destination);}
+  REV=AC.createConvolver();REV.buffer=b;const rg=AC.createGain();rg.gain.value=.55;REV.connect(rg).connect(DEST());}
   if(AC.state==='suspended')AC.resume(); return AC;}
 const ruido=(dur)=>{const b=AC.createBuffer(1,AC.sampleRate*dur,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=AC.createBufferSource();s.buffer=b;return s;};
-function saida(vol,rev){const g=AC.createGain();g.gain.value=vol;g.connect(AC.destination);if(rev){const r=AC.createGain();r.gain.value=rev;g.connect(r).connect(REV);}return g;}
+function saida(vol,rev){const g=AC.createGain();g.gain.value=vol;g.connect(DEST());if(rev){const r=AC.createGain();r.gain.value=rev;g.connect(r).connect(REV);}return g;}
 // 1 — páginas e livro fechando
 function farfalhar(t){const n=ruido(.5),f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=3800;f.Q.value=.9;const g=AC.createGain();
   g.gain.setValueAtTime(0,t);for(let k=0;k<6;k++){const tt=t+k*.07;g.gain.linearRampToValueAtTime(.35+Math.random()*.25,tt+.015);g.gain.linearRampToValueAtTime(.05,tt+.06);}g.gain.linearRampToValueAtTime(0,t+.48);
@@ -292,9 +293,9 @@ function arenaSome(t){const n=ruido(3),f=AC.createBiquadFilter();f.type='bandpas
 function pararSom(){if(AC){try{AC.close();}catch(e){}AC=null;REV=null;}}
 const MUS20={};['a'].forEach(k=>fetch('m20'+k+'.mp3').then(r=>r.arrayBuffer()).then(b=>{MUS20[k]=b;}).catch(()=>{}));
 function trilha20(t,k){const b=MUS20[k];if(!b)return;AC.decodeAudioData(b.slice(0)).then(buf=>{const s=AC.createBufferSource();s.buffer=buf;const g=AC.createGain();
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.35);g.gain.setValueAtTime(.3,t+1.4);g.gain.linearRampToValueAtTime(0,t+1.95);s.connect(g).connect(AC.destination);s.start(t);s.stop(t+2.0);});}
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.35);g.gain.setValueAtTime(.3,t+1.4);g.gain.linearRampToValueAtTime(0,t+1.95);s.connect(g).connect(DEST());s.start(t);s.stop(t+2.0);});}
 let COMMUS=null;
-function sons(){pararSom();const a=ctx(),t0=a.currentTime+.02;if(COMMUS)trilha20(t0+3.3,COMMUS);
+function sons(){pararSom();const a=ctx(),t0=a.currentTime+.02;if(COMMUS)trilha20(t0+3.3,COMMUS);{const g=DEST().gain;g.setValueAtTime(2.4,t0);g.setValueAtTime(2.4,t0+2.2);g.linearRampToValueAtTime(1,t0+2.5);}
   arenaSome(t0);murmurio(t0,[.5,.82,1.14,1.46,1.78,2.1]);[.5,.82,1.14,1.46,1.78,2.1].forEach((d,k)=>desaparece(t0+d,k));
   preS(t0+2.4,1.35);sinoTorre(t0+3.75,1.5);}
 COMMUS='a';
