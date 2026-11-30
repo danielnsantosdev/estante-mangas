@@ -371,6 +371,7 @@ function clean(it) {
     nota: parseNota(it.nota),
     comentario: String(it.comentario || "").trim().slice(0, 300),
   };
+  if (it.capUrl && fixLink(it.link)) { o.capUrl = String(it.capUrl).slice(0, 600); o.capUrlN = Number(it.capUrlN) || 0; }
   if (it.capTpl && fixLink(it.link)) { o.capTpl = String(it.capTpl).slice(0, 500); o.capSep = String(it.capSep || ".").slice(0, 1); }
   if (it.capa18) o.capa18 = true;   // capa com conteúdo adulto: o mangá não pode ficar público
   for (const k of ["createdAt", "updatedAt", "lastReadAt"]) { const n = Number(it[k]); o[k] = isFinite(n) && n > 0 ? n : now; }
@@ -759,7 +760,7 @@ function cardHTML(it) {
   const avisoLink = !visit && linkComProblema(it) ? `<button type="button" class="cwarn" data-act="warnlink" title="O link deste mangá não está funcionando">⚠️</button>` : "";
   const days = it.lastReadAt ? (Date.now() - it.lastReadAt) / 86400000 : 0;
   const old = !visit && days > 60 && st !== "concluido" && st !== "fila";
-  const lkCap = lk ? (linkCapitulo(moldeDe(it), it.chapter) || lk) : "";
+  const lkCap = lk ? (linkCapitulo(moldeDe(it), it.chapter) || (it.capUrl && Number(it.capUrlN) === Number(it.chapter) ? it.capUrl : "") || lk) : "";
   const link = lk ? `<a class="mini read" data-act="read" href="${esc(lkCap)}" target="_blank" rel="noopener noreferrer" title="${lkCap !== lk ? "Abrir o capítulo " + esc(fmtCap(it.chapter)) : "Abrir site"}">Ler<span class="arr"> ↗</span></a>` : "";
   const chap = visit
     ? `<div class="chap ro"><span class="num"><small>LEU ATÉ O CAP.</small><b>${fmtCap(it.chapter)}</b></span></div>`
@@ -1185,7 +1186,7 @@ async function abrirLeitor(id, href) {
   bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>`;
   document.body.appendChild(bar); document.body.classList.add("lendo");
   const obra = fixLink(it.link);
-  const st = { id, cap: capIni, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
+  const st = { id, cap: capIni, urls: {}, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
   leitorAberto = st;
   const chip = bar.querySelector(".lcap"), nb = bar.querySelector(".lescudo i");
   const onEv = (ev) => {
@@ -1196,10 +1197,12 @@ async function abrirLeitor(id, href) {
       if (st.irCap && ev.sub === "carregou" && mesmaPagina(ev.url, obra)) { const n0 = st.irCap; st.irCap = null; executarNoLeitor(st, codigoIrCap(n0)); }
       if (mesmaPagina(ev.url, obra)) return;            // na página da obra, o título não é de capítulo
       const n = capDaUrl(ev.url, items.get(id) || it) ?? capDoTexto(ev.texto);
+      if (n != null) st.urls[n] = ev.url;
       if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); }
       return;
     }
     const n = capDaUrl(ev.url, items.get(id) || it);
+    if (n != null) st.urls[n] = ev.url;
     if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); }
   };
   if (nat) st.off = nat.ouvir(onEv);
@@ -1230,11 +1233,14 @@ async function fecharLeitor() {
   const st = fecharLeitorUI(); if (!st) return;
   try { if (st.nat) await st.nat.fechar(); else if (st.plug) await st.plug.fechar(); } catch (e) {}
   const it = items.get(st.id);
-  if (it && st.cap && st.cap !== (Number(it.chapter) || 0)) {
+  if (!it) return;
+  const urlCap = st.cap && st.urls[st.cap] && !mesmaPagina(st.urls[st.cap], fixLink(it.link)) ? st.urls[st.cap] : "";
+  const extra = urlCap && (urlCap !== it.capUrl || st.cap !== Number(it.capUrlN)) ? { capUrl: urlCap, capUrlN: st.cap } : {};
+  if (st.cap && st.cap !== (Number(it.chapter) || 0)) {
     const de = Number(it.chapter) || 0;
-    commit(st.id, { chapter: st.cap, lastReadAt: Date.now() });
+    commit(st.id, { chapter: st.cap, lastReadAt: Date.now(), ...extra });
     toast(`${it.title}: cap. ${fmtCap(de)} → ${fmtCap(st.cap)}`);
-  }
+  } else if (extra.capUrl) commit(st.id, extra);
 }
 async function leitorVoltar() {
   const st = leitorAberto; if (!st) return false;
@@ -1465,7 +1471,8 @@ function openEditor(id, opt = {}) {
       if (catId && catSel) titulo2 = nomeSecundario(catSel, title);   // nome próprio: embaixo fica o nome conhecido do catálogo
       let capTpl = String(fd.get("capTpl") || ""), capSep = String(fd.get("capSep") || "");
       if (!capTpl && it && it.capTpl && fixLink(it.link) === link) { capTpl = it.capTpl; capSep = it.capSep || "."; }
-      const data = { title, chapter, status, link, cover, catId, capTpl: link ? capTpl : "", capSep: link && capTpl ? capSep : "", titulo2: catId ? titulo2 : "", alias: catId ? alias : "",
+      const mesmoLink = !!(it && fixLink(it.link) === link);
+      const data = { title, chapter, status, link, cover, catId, capTpl: link ? capTpl : "", capSep: link && capTpl ? capSep : "", capUrl: mesmoLink ? (it.capUrl || "") : "", capUrlN: mesmoLink ? (Number(it.capUrlN) || 0) : 0, titulo2: catId ? titulo2 : "", alias: catId ? alias : "",
         nota: parseNota(fd.get("nota")), comentario: String(fd.get("comentario") || "").trim().slice(0, 300) };
       // capa nova? confere se tem conteúdo adulto (no próprio aparelho)
       let capa18 = !!(it && it.capa18 && cover === it.cover);
