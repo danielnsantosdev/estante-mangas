@@ -1225,7 +1225,7 @@ async function abrirLeitor(id, href) {
   bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>`;
   document.body.appendChild(bar); document.body.classList.add("lendo");
   const obra = fixLink(it.link);
-  const st = { id, cap: capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
+  const st = { id, cap: capIni, capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
   leitorAberto = st;
   const chip = bar.querySelector(".lcap"), nb = bar.querySelector(".lescudo i");
   const onEv = (ev) => {
@@ -1245,12 +1245,12 @@ async function abrirLeitor(id, href) {
       if (mesmaPagina(ev.url, obra)) return;            // na página da obra, o título não é de capítulo
       const n = capDaUrl(ev.url, items.get(id) || it) ?? capDoTexto(ev.texto);
       if (n != null) st.urls[n] = ev.url;
-      if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); }
+      if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); salvarLeitura(st); }
       return;
     }
     const n = capDaUrl(ev.url, items.get(id) || it);
     if (n != null) st.urls[n] = ev.url;
-    if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); }
+    if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); salvarLeitura(st); }
   };
   if (nat) st.off = nat.ouvir(onEv);
   else {
@@ -1278,18 +1278,28 @@ function fecharLeitorUI() {
   const b = $("#leitorBar"); if (b) b.remove(); document.body.classList.remove("lendo");
   return st;
 }
+// Grava o progresso enquanto lê (não espera fechar a janela), para o outro aparelho já receber.
+// Só avança: nunca grava um capítulo menor que o que já está salvo (que pode ter vindo do outro aparelho).
+function gravarLeitura(st) {
+  const it = items.get(st.id); if (!it || !st.cap) return null;
+  const atual = Number(it.chapter) || 0;
+  const url = st.urls[st.cap] && !mesmaPagina(st.urls[st.cap], fixLink(it.link)) ? st.urls[st.cap] : "";
+  if (st.cap > atual) {
+    commit(st.id, { chapter: st.cap, lastReadAt: Date.now(), ...(url ? { capUrl: url, capUrlN: st.cap } : {}) });
+    return true;
+  }
+  if (st.cap === atual && url && (url !== it.capUrl || Number(it.capUrlN) !== st.cap)) commit(st.id, { capUrl: url, capUrlN: st.cap });
+  return false;
+}
+function salvarLeitura(st) { clearTimeout(st.tSalva); st.tSalva = setTimeout(() => gravarLeitura(st), 1200); }
 async function fecharLeitor() {
   const st = fecharLeitorUI(); if (!st) return;
+  clearTimeout(st.tSalva);
   try { if (st.nat) await st.nat.fechar(); else if (st.plug) await st.plug.fechar(); } catch (e) {}
-  const it = items.get(st.id);
-  if (!it) return;
-  const urlCap = st.cap && st.urls[st.cap] && !mesmaPagina(st.urls[st.cap], fixLink(it.link)) ? st.urls[st.cap] : "";
-  const extra = urlCap && (urlCap !== it.capUrl || st.cap !== Number(it.capUrlN)) ? { capUrl: urlCap, capUrlN: st.cap } : {};
-  if (st.cap && st.cap !== (Number(it.chapter) || 0)) {
-    const de = Number(it.chapter) || 0;
-    commit(st.id, { chapter: st.cap, lastReadAt: Date.now(), ...extra });
-    toast(`${it.title}: cap. ${fmtCap(de)} → ${fmtCap(st.cap)}`);
-  } else if (extra.capUrl) commit(st.id, extra);
+  const it = items.get(st.id); if (!it) return;
+  gravarLeitura(st);
+  const fim = Number((items.get(st.id) || it).chapter) || 0;
+  if (st.capIni !== undefined && fim > st.capIni) toast(`${it.title}: cap. ${fmtCap(st.capIni)} → ${fmtCap(fim)}`);
 }
 async function leitorVoltar() {
   const st = leitorAberto; if (!st) return false;
@@ -4329,6 +4339,6 @@ $("#aparBtn").addEventListener("click", openAparencia);
 $("#bellBtn").addEventListener("click", openBell);
 $("#lupaBtn").addEventListener("click", openLupa);
 $("#visitBack").addEventListener("click", closeVisit);
-window.addEventListener("beforeunload", (e) => { if (pending.size) { for (const id of [...pending.keys()]) { clearTimeout(pending.get(id)); flush(id); } } });
-document.addEventListener("visibilitychange", () => { if (document.hidden) for (const id of [...pending.keys()]) { clearTimeout(pending.get(id)); flush(id); } else render(); });
+window.addEventListener("beforeunload", (e) => { if (leitorAberto) { clearTimeout(leitorAberto.tSalva); gravarLeitura(leitorAberto); } if (pending.size) { for (const id of [...pending.keys()]) { clearTimeout(pending.get(id)); flush(id); } } });
+document.addEventListener("visibilitychange", () => { if (document.hidden && leitorAberto) { clearTimeout(leitorAberto.tSalva); gravarLeitura(leitorAberto); } if (document.hidden) for (const id of [...pending.keys()]) { clearTimeout(pending.get(id)); flush(id); } else render(); });
 
