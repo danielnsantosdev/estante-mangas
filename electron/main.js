@@ -33,18 +33,7 @@ function createWindow() {
   });
   win.maximize();   // abre sempre ocupando a tela toda
   win.loadFile(path.join(__dirname, "..", "www", "index.html"));
-  // Escala da interface no PC: o app foi desenhado em tamanho de celular, então em tela grande tudo
-  // ficava miúdo. Agora cresce junto com a janela (1400 px de largura = tamanho normal, até 1,6×).
-  let tEsc = null;
-  const ajustarEscala = () => {
-    if (!win || win.isDestroyed()) return;
-    const [w] = win.getContentSize();
-    const f = Math.round(Math.min(1.6, Math.max(1, w / 1400)) * 20) / 20;
-    if (Math.abs((win.webContents.getZoomFactor() || 1) - f) > 0.01) { win.webContents.setZoomFactor(f); leitorPosicionar(); }
-  };
-  win.webContents.on("did-finish-load", ajustarEscala);
-  win.on("resize", () => { clearTimeout(tEsc); tEsc = setTimeout(ajustarEscala, 150); });
-  win.on("maximize", ajustarEscala); win.on("unmaximize", ajustarEscala);
+  win.webContents.on("did-finish-load", () => { try { win.webContents.setZoomFactor(1); } catch (e) {} });   // estante no tamanho normal
   // Links externos (site do mangá) abrem no navegador normal.
   win.webContents.setWindowOpenHandler(({ url }) => {
     openLink(url);
