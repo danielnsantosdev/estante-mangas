@@ -3,7 +3,7 @@
 export const SITES_LEITURA = [
   { id: "ml", nome: "Mangá Livre", url: "https://mangalivre.to", sigla: "ML", cor: "#e63946", rec: true, obs: "" },
   { id: "nx", nome: "Nexus Toons", url: "https://nexustoons.com", sigla: "NX", cor: "#141414", obs: "" },
-  { id: "md", nome: "Manga Dash", url: "https://mangadash.net", sigla: "MD", cor: "#5b3fd0", obs: "" },
+  { id: "md", nome: "Manga Dash", url: "https://mangadash.net", sigla: "MD", cor: "#5b3fd0", obs: "", busca: (q) => `/search?q=${enc(q)}` },
   { id: "mb", nome: "Mangás Brasuka", url: "https://mangasbrasuka.org", sigla: "MB", cor: "#1f8a4c", obs: "" },
 ];
 
@@ -13,9 +13,13 @@ const BUSCAS = (q) => [
   `/?s=${enc(q)}&post_type=wp-manga`,
   `/?s=${enc(q)}`,
   `/search?q=${enc(q)}`,
+  `/search?query=${enc(q)}`,
   `/busca?q=${enc(q)}`,
   `/pesquisa?q=${enc(q)}`,
+  `/mangas?search=${enc(q)}`,
 ];
+// o caminho próprio do site (quando se sabe qual é) vem primeiro
+const buscasDo = (site, q) => site.busca ? [site.busca(q), ...BUSCAS(q).filter(c => c !== site.busca(q))] : BUSCAS(q);
 // Página de obra: /manga/slug/, /obra/slug, /series/slug, /comics/slug, /titulo/slug …
 const RX_OBRA = /^\/(?:manga|mangas|obra|obras|series|serie|comics|comic|titulo|title|webtoon|manhwa)\/([^/?#]+)\/?$/i;
 const limpa = (s) => String(s || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&#8217;/g, "’").replace(/&#8211;/g, "–").replace(/\s+/g, " ").trim();
@@ -50,18 +54,21 @@ export async function buscarObra(site, nomes, fetchPage) {
   for (const n of lista0) { const k = norm(n); if (k && !vistos.has(k)) { vistos.add(k); lista.push(n); } }
   if (!lista.length) return [];
   const alvos = lista.map(norm);
-  const pont = (r) => { const t = norm(r.titulo); let m = 0; for (const a of alvos) m = Math.max(m, t === a ? 3 : t.startsWith(a) || a.startsWith(t) ? 2 : t.includes(a) || a.includes(t) ? 1 : 0); return m; };
-  let caminho = null;   // o jeito de buscar que funcionou no site (para não ficar tentando todos a cada nome)
+  // "Nano Machine" e "Nanomachine" contam como o mesmo nome
+  const junto = (x) => x.replace(/ /g, "");
+  const pont = (r) => { const t = norm(r.titulo), tj = junto(t); let m = 0; for (const a of alvos) { const aj = junto(a); m = Math.max(m, t === a || tj === aj ? 3 : tj.startsWith(aj) || aj.startsWith(tj) ? 2 : tj.includes(aj) || aj.includes(tj) ? 1 : 0); } return m; };
+  // Um caminho de busca só "funciona" se trouxer a obra procurada: alguns sites ignoram a busca
+  // e devolvem a página inicial cheia de mangás (era isso que travava o Manga Dash).
+  let mortos = new Set();
   for (const q of lista.slice(0, 6)) {
-    const caminhos = caminho ? [caminho] : BUSCAS(q).map((_, i) => i);
-    for (const i of caminhos) {
-      let html; try { html = await fetchPage(site.url + BUSCAS(q)[i]); } catch (e) { continue; }
+    const cams = buscasDo(site, q);
+    for (let i = 0; i < cams.length; i++) {
+      if (mortos.has(i)) continue;
+      let html; try { html = await fetchPage(site.url + cams[i]); } catch (e) { mortos.add(i); continue; }
       const achados = extrair(html, site.url);
-      if (!achados.length) continue;
-      if (caminho === null) caminho = i;
+      if (!achados.length) { mortos.add(i); continue; }
       const bons = achados.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
       if (bons.length) return bons.slice(0, 8);
-      break;
     }
   }
   return [];

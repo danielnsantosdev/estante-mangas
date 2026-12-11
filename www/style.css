@@ -1214,3 +1214,17 @@ body.lendo{overflow:hidden}
 .ssep{font:800 11px Inter,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:10px 2px 6px}
 
 .stx small.saviso{color:#e63946;white-space:normal;font-weight:700}
+
+/* ---------- PC: marcos e Laboratório maiores (a cena e os textos crescem com a tela) ---------- */
+@media (min-width:1100px){
+  .marco-bd{padding:32px}
+  .marco-card{max-width:min(640px, calc((100vh - 80px) * 1.25 / var(--z,1)));padding:24px 24px 22px;border-radius:20px;box-shadow:7px 7px 0 var(--ink)}
+  .marco-quadro{border-radius:6px}
+  .marco-card h4{font-size:38px;margin:18px 0 8px}
+  .marco-p1{font-size:21px;margin-bottom:8px}
+  .marco-p2{font-size:18px;margin-bottom:20px}
+  .marco-ok{font-size:18px;padding:13px 40px}
+  .lab-marcos{grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:10px}
+  .lab-m{font-size:19px;padding:14px 0}
+  .lab-frame{height:min(80vh,900px)}
+}

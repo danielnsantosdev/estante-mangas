@@ -391,6 +391,13 @@ function flush(id) {
   const nome = it ? `“${it.title}”` : "a exclusão";
   p.catch(e => {
     if (e.code === "invalid-argument" || e.code === "resource-exhausted") toast(`Não consegui salvar ${nome}: a imagem da capa é grande demais.`, 5000);
+    else if (e.code === "permission-denied" && it) {
+      // recusa por ser uma gravação velha (o outro aparelho já salvou algo mais novo): fica a do servidor, sem alarde
+      getDoc(doc(it.privado ? colPriv : col, id)).then(sv => {
+        const su = sv.exists() ? Number((sv.data() || {}).updatedAt) || 0 : 0;
+        if (!(su > (Number(it.updatedAt) || 0))) toast(`O servidor recusou salvar ${nome}. Tente de novo; se continuar, me avise.`, 5000);
+      }).catch(() => {});
+    }
     else if (e.code === "permission-denied") toast(`O servidor recusou salvar ${nome}. Tente de novo; se continuar, me avise.`, 5000);
     else toast(`Não consegui salvar ${nome}. Tente de novo.`, 4000);
   });
@@ -1780,7 +1787,8 @@ function juntarNotifs() {
   if (!forumDnd) for (const [k, v] of Object.entries(forumNovas)) por({ key: "fsala:" + k + ":" + v.desde, tipo: "fsala", sala: k, em: v.ultimo, titulo: nomeSala(k), texto: `${v.n} ${v.n === 1 ? "mensagem nova" : "mensagens novas"}` });
   { const vis = vistoLer(); for (const x of L.itens) if (x.tipo === "fsala" && !x.lida && (vis[x.sala] || 0) > (+x.key.split(":")[2] || 0)) x.lida = true; }
   // capítulo já lido: a notificação continua, mas como lida
-  for (const x of L.itens) if (x.tipo === "cap" && !x.lida) { const it = items.get(x.mid); if (!it || !unreadBadge(it)) x.lida = true; }
+  // (só depois que a estante carregou: antes disso o mangá ainda não está na lista e o aviso era marcado como lido sem ninguém ver)
+  if (loaded) for (const x of L.itens) if (x.tipo === "cap" && !x.lida) { const it = items.get(x.mid); if (it && !unreadBadge(it)) x.lida = true; }
   L.itens = L.itens.filter(x => agora - (x.em || 0) < 30 * 864e5).sort((p, q) => (q.em || 0) - (p.em || 0)).slice(0, 60);
   salvarJSON(NOTIF_KEY(), L);
   return L;
@@ -1790,8 +1798,10 @@ function updateBell() {
   if (!$("#bellBtn") || !currentUser) return;
   const n = juntarNotifs().itens.filter(x => !x.lida).length + pedidosRecebidos().length + convitesSala.length;
   $("#bellBtn").classList.remove("hidden");
-  if (bellUltimo != null && n > bellUltimo) { const b = $("#bellBtn"); b.classList.remove("toca"); void b.offsetWidth; b.classList.add("toca"); }
-  bellUltimo = n;
+  // balança quando chega notificação nova e também ao abrir o app, se já houver alguma esperando
+  if (loaded && n > 0 && (bellUltimo == null || n > bellUltimo)) { const b = $("#bellBtn"); b.classList.remove("toca"); void b.offsetWidth; b.classList.add("toca"); }
+  if (loaded) bellUltimo = n;
+  $("#bellBtn").classList.toggle("tem", n > 0);
   $("#bellCnt").textContent = n > 9 ? "9+" : String(n || "");
   $("#bellCnt").classList.toggle("hidden", !n);
 }

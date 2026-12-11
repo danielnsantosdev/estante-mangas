@@ -51,6 +51,12 @@ service cloud.firestore {
       return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN'])
         && camposManga(d);
     }
+    // Gravação atrasada (feita offline num aparelho e enviada depois) não pode desfazer uma mais nova
+    // feita em outro aparelho: só aceita se não for mais antiga que a salva (com folga de 2 min no relógio).
+    function naoAtrasada() {
+      return !('updatedAt' in resource.data) || !(resource.data.updatedAt is number)
+        || request.resource.data.updatedAt >= resource.data.updatedAt - 120000;
+    }
     function lixeiraValida() {
       let d = request.resource.data;
       return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'excluidoEm', 'privado', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN'])
@@ -123,13 +129,15 @@ service cloud.firestore {
     match /users/{uid}/mangas/{mangaId} {
       allow read: if (dono(uid) && acesso()) || (acesso() && publico(uid));
       allow delete: if dono(uid);
-      allow create, update: if dono(uid) && acesso() && mangaValido();
+      allow create: if dono(uid) && acesso() && mangaValido();
+      allow update: if dono(uid) && acesso() && mangaValido() && naoAtrasada();
     }
 
     // ---------- mangás privados: só o dono lê e escreve (visitantes e ranking nunca veem) ----------
     match /users/{uid}/privados/{mangaId} {
       allow read, delete: if dono(uid);
-      allow create, update: if dono(uid) && acesso() && mangaValido();
+      allow create: if dono(uid) && acesso() && mangaValido();
+      allow update: if dono(uid) && acesso() && mangaValido() && naoAtrasada();
     }
 
     // ---------- lixeira (só o dono vê) ----------
