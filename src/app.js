@@ -42,6 +42,16 @@ const ui = { filter: "todos", q: "", sort: savedSort, visit: null };
 let arrasto = null, arrastouAgora = false;
 const ORDENS = ["recent", "meu", "name", "stale", "nota"];
 const sortEm = () => { try { return Number(localStorage.getItem("estante-sort-em")) || 0; } catch (e) { return 0; } };
+// Primeira vez com a ordenação sincronizada: se algum aparelho já tinha montado "Minha ordem" (os cards já têm
+// posição salva), todos passam a usar "Minha ordem", e o PC fica igual ao celular.
+let cfgEstante;   // undefined = ainda não leu do servidor; null = não existe
+function espelharOrdem() {
+  if (cfgEstante !== null || !loaded || ui.visit) return;
+  const temOrdem = [...items.values()].some(it => Number.isFinite(it.ordem));
+  if (ui.sort !== "meu" && !temOrdem) return;
+  cfgEstante = { sort: "meu" };
+  salvarOrdenacao("meu"); const sel = $("#sort"); if (sel) sel.value = "meu"; render();
+}
 function salvarOrdenacao(v) {
   ui.sort = v; const em = Date.now();
   try { localStorage.setItem("estante-sort", v); localStorage.setItem("estante-sort-em", String(em)); } catch (x) {}
@@ -315,6 +325,7 @@ function startSync(uid) {
   // ordenação da estante sincronizada entre os aparelhos (ex.: "Minha ordem" montada no celular vale no PC)
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "estante"), (d) => {
     const v = d.exists() ? d.data() || {} : {};
+    if (!d.metadata.fromCache) { cfgEstante = d.exists() ? v : null; espelharOrdem(); }
     if (!ORDENS.includes(v.sort) || !(Number(v.em) > sortEm())) return;
     ui.sort = v.sort; try { localStorage.setItem("estante-sort", v.sort); localStorage.setItem("estante-sort-em", String(v.em)); } catch (e) {}
     const sel = $("#sort"); if (sel) sel.value = v.sort; render();
@@ -353,6 +364,7 @@ function startSync(uid) {
     netState = { pendingWrites: snap.metadata.hasPendingWrites, fromCache: snap.metadata.fromCache };
     if (!snap.metadata.fromCache || snap.size) { loaded = true; clearTimeout(slowT); }
     if (!snap.metadata.fromCache) setTimeout(checkNewChapters, 1500);
+    if (!snap.metadata.fromCache) espelharOrdem();
     render(); updateSync();
   }, (err) => {
     clearTimeout(slowT); loaded = true;
