@@ -156,7 +156,8 @@ ipcMain.handle("leitor-ajustar", (_e, topo) => { leitorTopo = Number(topo || 0);
 ipcMain.handle("leitor-voltar", () => {
   if (!leitor) return false;
   const wc = leitor.webContents;
-  if (wc.canGoBack()) { wc.goBack(); return true; }
+  const nh = wc.navigationHistory;
+  if (nh ? nh.canGoBack() : wc.canGoBack()) { nh ? nh.goBack() : wc.goBack(); return true; }
   return false;
 });
 ipcMain.handle("leitor-fechar", () => { leitorFechar(); return true; });
