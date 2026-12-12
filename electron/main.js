@@ -111,10 +111,14 @@ function leitorFechar() {
   leitor = null;
 }
 let leitorSessaoPronta = false;
+const limparUA = (ua) => String(ua || "").replace(/ Electron\/\S+/, "").replace(/ [^ ]*estante[^ ]*\/\S+/ig, "").replace(/\s+/g, " ").trim();
 function leitorSessao() {
   const ses = session.fromPartition("persist:leitor");
   if (!leitorSessaoPronta) {
     leitorSessaoPronta = true;
+    // A verificação anti-robô (Cloudflare) roda partes em segundo plano que usam a identidade da sessão,
+    // não a da página: a sessão inteira precisa se apresentar como um Chrome comum, senão as duas não batem.
+    try { ses.setUserAgent(limparUA(ses.getUserAgent()), "pt-BR,pt;q=0.9,en;q=0.8"); } catch (e) {}
     ses.webRequest.onBeforeRequest((det, cb) => {
       const h = hostDe(det.url);
       if (det.resourceType !== "mainFrame" && ehAnuncio(h)) { leitorContar(); return cb({ cancel: true }); }
@@ -129,11 +133,11 @@ ipcMain.handle("leitor-abrir", async (_e, o) => {
   leitorFechar();
   leitorTopo = Number((o && o.topo) || 0); leitorBloq = Array.isArray(o && o.bloquear) ? o.bloquear.map(String) : []; leitorN = 0;
   leitorBase = semWww(hostDe(url));
-  leitor = new WebContentsView({ webPreferences: { session: leitorSessao(), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  leitor = new WebContentsView({ webPreferences: { session: leitorSessao(), contextIsolation: true, nodeIntegration: false, sandbox: true, plugins: true, spellcheck: false } });
   win.contentView.addChildView(leitor);
   leitorPosicionar();
   const wc = leitor.webContents;
-  try { wc.setUserAgent(wc.getUserAgent().replace(/ Electron\/\S+/, "").replace(/ [^ ]*estante[^ ]*\/\S+/i, "")); } catch (e) {}
+  try { wc.setUserAgent(limparUA(wc.getUserAgent())); } catch (e) {}
   wc.setWindowOpenHandler(() => { leitorContar(); return { action: "deny" }; });
   wc.on("will-navigate", (e, u) => { const h = hostDe(u); if (doSite(h)) return; if (ehAnuncio(h)) { e.preventDefault(); leitorContar(); return; } leitorBase = semWww(h); });
   wc.on("did-fail-load", (_e, cod, desc, _u, main) => { if (main && cod !== -3) leitorAviso("leitor-erro", { codigo: cod, texto: desc }); });

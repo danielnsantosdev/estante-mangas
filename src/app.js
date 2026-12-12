@@ -1229,12 +1229,15 @@ async function abrirLeitor(id, href) {
   let host = ""; try { host = new URL(href).hostname.replace(/^www\./, ""); } catch (e) {}
   const capIni = Number(it.chapter) || 0;
   const bar = document.createElement("div"); bar.id = "leitorBar";
-  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>`;
+  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>${nat ? `<button type="button" class="lfora" title="Se o site travar (verificação de robô, página que não abre), abre este capítulo no seu navegador">Abrir no navegador</button>` : ""}`;
   document.body.appendChild(bar); document.body.classList.add("lendo");
   const obra = fixLink(it.link);
   const st = { id, cap: capIni, capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
   leitorAberto = st;
   const chip = bar.querySelector(".lcap"), nb = bar.querySelector(".lescudo i");
+  // PC: saída de emergência para sites que barram o navegador do app (abre no Chrome / navegador padrão)
+  const bFora = bar.querySelector(".lfora");
+  if (bFora) bFora.onclick = () => { const u = st.ultimo || href; try { window.open(u, "_blank"); } catch (e) {} };
   const onEv = (ev) => {
     if (leitorAberto !== st) return;
     if (ev.tipo === "bloqueio") { st.nNat = ev.n; nb.textContent = st.nNat + st.nJs; return; }
