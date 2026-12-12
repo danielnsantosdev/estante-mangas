@@ -18,13 +18,6 @@ contextBridge.exposeInMainWorld("estanteNative", {
       return () => { ipcRenderer.removeListener("leitor-url", fu); ipcRenderer.removeListener("leitor-bloqueio", fb); ipcRenderer.removeListener("leitor-pagina", fp); ipcRenderer.removeListener("leitor-erro", fe); };
     },
   },
-  // modo navegador: o capítulo abre no Chrome/Edge da pessoa e o app acompanha o endereço
-  navegador: {
-    disponivel: () => ipcRenderer.invoke("navegador-disponivel"),
-    abrir: (o) => ipcRenderer.invoke("navegador-abrir", o || {}),
-    fechar: () => ipcRenderer.invoke("navegador-fechar"),
-    aoFechar: (cb) => { const f = () => { try { cb(); } catch (e) {} }; ipcRenderer.on("navegador-fechou", f); return () => ipcRenderer.removeListener("navegador-fechou", f); },
-  },
   atualizar: (onProg) => {
     const f = (_e, p) => { try { if (typeof onProg === "function") onProg(p); } catch (e) {} };
     ipcRenderer.on("upd-prog", f);
