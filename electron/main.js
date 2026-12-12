@@ -163,3 +163,73 @@ ipcMain.handle("leitor-voltar", () => {
 ipcMain.handle("leitor-fechar", () => { leitorFechar(); return true; });
 ipcMain.handle("leitor-executar", async (_e, code) => { if (!leitor) return null; try { const v = await leitor.webContents.executeJavaScript(String(code || "")); return v == null ? null : JSON.stringify(v); } catch (e) { return null; } });
 app.on("browser-window-created", (_e, w) => { w.on("resize", leitorPosicionar); });
+
+// ---------- Modo navegador (PC): para sites que barram a janela de leitura do app ----------
+// Abre o capítulo numa janela limpa do Chrome ou do Edge que a pessoa já tem (nada para instalar), num perfil
+// separado só para leitura, e acompanha o endereço dessa janela para o app atualizar o capítulo sozinho.
+// O acompanhamento só lê a lista de páginas abertas (endereço e título); não mexe na página.
+let nav = null;   // { proc, dir, porta, timer, ultimo, falhas }
+function acharNavegador() {
+  const pf = process.env["ProgramFiles"] || "C:\\Program Files", pf86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)", la = process.env.LOCALAPPDATA || "";
+  const lista = [
+    path.join(pf, "Google", "Chrome", "Application", "chrome.exe"), path.join(pf86, "Google", "Chrome", "Application", "chrome.exe"),
+    la && path.join(la, "Google", "Chrome", "Application", "chrome.exe"),
+    path.join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"), path.join(pf, "Microsoft", "Edge", "Application", "msedge.exe"),
+  ].filter(Boolean);
+  return lista.find(p => { try { return fs.existsSync(p); } catch (e) { return false; } }) || null;
+}
+function navEnviar(canal, dado) { try { if (win && !win.isDestroyed()) win.webContents.send(canal, dado); } catch (e) {} }
+function navParar(avisar) {
+  const n = nav; nav = null; if (!n) return;
+  clearInterval(n.timer);
+  try { n.proc && !n.proc.killed && n.proc.kill(); } catch (e) {}
+  if (avisar) navEnviar("navegador-fechou", true);
+}
+function navLerPorta(n) {
+  try { const t = fs.readFileSync(path.join(n.dir, "DevToolsActivePort"), "utf8"); const p = parseInt(t.split(/\r?\n/)[0], 10); return p > 0 ? p : 0; } catch (e) { return 0; }
+}
+function navListar(porta) {
+  return new Promise((ok) => {
+    const req = require("http").get({ host: "127.0.0.1", port: porta, path: "/json/list", timeout: 1500 }, (res) => {
+      let d = ""; res.on("data", c => d += c); res.on("end", () => { try { ok(JSON.parse(d)); } catch (e) { ok(null); } });
+    });
+    req.on("error", () => ok(null)); req.on("timeout", () => { req.destroy(); ok(null); });
+  });
+}
+async function navOlhar() {
+  const n = nav; if (!n) return;
+  if (!n.porta) n.porta = navLerPorta(n);
+  if (!n.porta) { if (++n.falhas > 25) navParar(true); return; }
+  const lista = await navListar(n.porta);
+  if (nav !== n) return;
+  const pags = Array.isArray(lista) ? lista.filter(x => x.type === "page" && /^https?:/i.test(x.url || "")) : null;
+  if (!pags || !pags.length) { if (++n.falhas >= 3) navParar(true); return; }   // janela fechada
+  n.falhas = 0;
+  const p = pags[0], chave = p.url + "\n" + (p.title || "");
+  if (chave === n.ultimo) return;
+  n.ultimo = chave;
+  navEnviar("leitor-url", p.url);
+  navEnviar("leitor-pagina", { tipo: "carregou", url: p.url, texto: p.title || "" });
+}
+ipcMain.handle("navegador-disponivel", () => !!acharNavegador());
+ipcMain.handle("navegador-abrir", async (_e, o) => {
+  const url = String((o && o.url) || "");
+  if (!/^https?:\/\//i.test(url) || !win) return false;
+  const exe = acharNavegador(); if (!exe) return false;
+  navParar(false); leitorFechar();
+  const dir = path.join(app.getPath("userData"), "navegador-leitura");
+  try { fs.mkdirSync(dir, { recursive: true }); fs.rmSync(path.join(dir, "DevToolsActivePort"), { force: true }); } catch (e) {}
+  // a janela fica exatamente onde está a leitura no app (embaixo da barra da Estante)
+  const b = win.getContentBounds(), z = win.webContents.getZoomFactor() || 1, topo = Math.round((Number(o && o.topo) || 0) * z);
+  const args = [`--user-data-dir=${dir}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--disable-features=Translate",
+    `--window-position=${b.x},${b.y + topo}`, `--window-size=${b.width},${Math.max(300, b.height - topo)}`, `--app=${url}`];
+  let proc;
+  try { proc = spawn(exe, args, { detached: false, stdio: "ignore" }); } catch (e) { return false; }
+  nav = { proc, dir, porta: 0, timer: null, ultimo: "", falhas: 0 };
+  const meu = nav;
+  proc.on("error", () => { if (nav === meu) navParar(true); });
+  nav.timer = setInterval(navOlhar, 1200);
+  return true;
+});
+ipcMain.handle("navegador-fechar", () => { navParar(false); return true; });
+app.on("before-quit", () => navParar(false));

@@ -1231,23 +1231,52 @@ function limpa(){
  if(document.body&&getComputedStyle(document.body).overflow==='hidden'&&!document.querySelector('[class*="modal"][open]'))document.body.style.overflow='';}
 limpa();var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(limpa,250);}).observe(document.documentElement,{childList:true,subtree:true});
 return 'ok';})()`;
-async function abrirLeitor(id, href) {
+// ---------- modo navegador (PC): sites que barram a janela de leitura do app ----------
+const NAV_KEY = "estante-modo-navegador-v1";
+function sitesNavegador() { const s = lerJSON(NAV_KEY, null); return new Set(Array.isArray(s) ? s : ["mangadash.net"]); }   // o Manga Dash já vem marcado
+function marcarNavegador(h, on) { const s = sitesNavegador(); if (on) s.add(h); else s.delete(h); salvarJSON(NAV_KEY, [...s]); }
+const modoNavegador = (h) => !!h && [...sitesNavegador()].some(b => h === b || h.endsWith("." + b));
+const nomeDoSite = (h) => { const s = SITES_LEITURA.find(x => { try { const b = new URL(x.url).hostname.replace(/^www\./, ""); return h === b || h.endsWith("." + b); } catch (e) { return false; } }); return s ? s.nome : h; };
+// sinais de que a página travou na verificação anti-robô
+const RX_BLOQ = /verifica[çc][ãa]o de seguran[çc]a|confirme que voc[êe]|verify you are human|just a moment|checking your browser|attention required|um momento\.\.\./i;
+const PROBE_BLOQ = `(function(){var t=((document.body&&document.body.innerText)||'').slice(0,5000)+' '+document.title;return ${RX_BLOQ.toString()}.test(t);})()`;
+function mostrarBloqueio(st) {
+  if (!st || st.bloqAviso || st.viaNav || leitorAberto !== st) return;
+  st.bloqAviso = true;
+  try { st.nat.fechar(); } catch (e) {}
+  const host = hostSem(st.href), d = document.createElement("div");
+  d.id = "leitorBloq";
+  const bar = $("#leitorBar"); if (bar) d.style.setProperty("--lbq-top", Math.ceil(bar.getBoundingClientRect().bottom) + "px");
+  d.innerHTML = `<div class="lbq"><h3>Este site bloqueou a leitura dentro do app</h3>
+    <p>O <b>${esc(nomeDoSite(host))}</b> não deixa a janela de leitura do app passar na verificação de segurança.</p>
+    <p>No <b>modo navegador</b>, o capítulo abre numa janela do seu Chrome ou Edge, onde a verificação passa, e o capítulo continua atualizando sozinho aqui na Estante.</p>
+    <button type="button" class="btn primary" id="lbqIr">Abrir no modo navegador</button>
+    <label class="lbqs"><input type="checkbox" id="lbqSempre" checked> Sempre abrir o ${esc(nomeDoSite(host))} assim</label></div>`;
+  document.body.appendChild(d);
+  d.querySelector("#lbqIr").onclick = () => {
+    if (d.querySelector("#lbqSempre").checked) marcarNavegador(host, true);
+    fecharLeitorUI(); abrirLeitor(st.id, st.href, { nav: true }).then(ok => { if (!ok) window.open(st.href, "_blank"); });
+  };
+}
+async function abrirLeitor(id, href, opt = {}) {
   const it = items.get(id); if (!it) return false;
   const nat = window.estanteNative && window.estanteNative.leitor, plug = nat ? null : plugLeitor();
   if (!nat && !plug) return false;
   fecharLeitorUI();
   let host = ""; try { host = new URL(href).hostname.replace(/^www\./, ""); } catch (e) {}
+  const navN = nat && window.estanteNative.navegador;
+  const viaNav = !!(navN && (opt.nav || modoNavegador(host)));
   const capIni = Number(it.chapter) || 0;
   const bar = document.createElement("div"); bar.id = "leitorBar";
-  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>${nat ? `<button type="button" class="lfora" title="Se o site travar (verificação de robô, página que não abre), abre este capítulo no seu navegador">Abrir no navegador</button>` : ""}`;
+  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span>${viaNav ? `<span class="lnav">Lendo no navegador · feche a janela dele para voltar</span>` : `<span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>${nat && navN ? `<button type="button" class="lfora" title="Se o site travar (verificação de robô, página que não abre), abre este capítulo no modo navegador">Modo navegador</button>` : ""}`}`;
   document.body.appendChild(bar); document.body.classList.add("lendo");
   const obra = fixLink(it.link);
-  const st = { id, cap: capIni, capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
+  const st = { id, cap: capIni, capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, href, viaNav, navN, irCap: viaNav ? null : (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
   leitorAberto = st;
   const chip = bar.querySelector(".lcap"), nb = bar.querySelector(".lescudo i");
-  // PC: saída de emergência para sites que barram o navegador do app (abre no Chrome / navegador padrão)
+  // PC: troca na hora para o modo navegador (o capítulo segue atualizando)
   const bFora = bar.querySelector(".lfora");
-  if (bFora) bFora.onclick = () => { const u = st.ultimo || href; try { window.open(u, "_blank"); } catch (e) {} };
+  if (bFora) bFora.onclick = () => { const u = st.ultimo && hostSem(st.ultimo) === hostSem(href) && !/^\/?$/.test(new URL(st.ultimo).pathname) ? st.ultimo : href; fecharLeitorUI(); abrirLeitor(id, u, { nav: true }).then(ok => { if (!ok) window.open(u, "_blank"); }); };
   const onEv = (ev) => {
     if (leitorAberto !== st) return;
     if (ev.tipo === "bloqueio") { st.nNat = ev.n; nb.textContent = st.nNat + st.nJs; return; }
@@ -1255,9 +1284,19 @@ async function abrirLeitor(id, href) {
       // depois que a página abriu, um salto para outro site (propaganda que troca a página) é desfeito
       const h = hostSem(ev.url);
       if (!st.pronto) { if (h) st.hosts.add(h); }
-      else if (h && !hostOk(st, h)) { st.nJs++; nb.textContent = st.nNat + st.nJs; if (st.ultimo) executarNoLeitor(st, `location.replace(${JSON.stringify(st.ultimo)})`); return; }
+      else if (h && !hostOk(st, h)) { if (st.viaNav) return; st.nJs++; nb.textContent = st.nNat + st.nJs; if (st.ultimo) executarNoLeitor(st, `location.replace(${JSON.stringify(st.ultimo)})`); return; }
       if (h && hostOk(st, h)) st.ultimo = ev.url;
-      if (ev.tipo === "pagina" && ev.sub === "carregou") { st.pronto = true; executarNoLeitor(st, LIMPA_JS); }
+      if (ev.tipo === "pagina" && ev.sub === "carregou" && !st.viaNav) {
+        // a verificação reprovou e o site jogou para a página inicial: mostra a saída
+        if (st.bloqVisto && h === hostSem(href) && /^\/?$/.test(new URL(ev.url).pathname) && !/^\/?$/.test(new URL(href).pathname)) { mostrarBloqueio(st); return; }
+        if (RX_BLOQ.test(ev.texto || "")) st.bloqVisto = true;
+        st.pronto = true; executarNoLeitor(st, LIMPA_JS);
+        // a página ainda está presa na verificação depois de alguns segundos? (só no PC, onde existe o modo navegador)
+        if (nat && navN) {
+          const conferir = async (ult) => { if (leitorAberto !== st || st.bloqAviso) return; let v = null; try { v = await nat.executar(PROBE_BLOQ); } catch (e) {} if (v === "true") { st.bloqVisto = true; if (ult) mostrarBloqueio(st); } };
+          setTimeout(() => conferir(false), 3000); setTimeout(() => conferir(true), 10000);
+        }
+      }
     }
     if (ev.tipo === "erro") { const sm = bar.querySelector(".ltit small"); if (sm) sm.textContent = `${host} · não carregou (${ev.texto || ev.codigo})`; return; }
     if (ev.tipo === "pagina") {
@@ -1272,7 +1311,7 @@ async function abrirLeitor(id, href) {
     if (n != null) st.urls[n] = ev.url;
     if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); salvarLeitura(st); }
   };
-  if (nat) st.off = nat.ouvir(onEv);
+  if (nat) { st.off = nat.ouvir(onEv); if (viaNav) st.offNav = navN.aoFechar(() => { if (leitorAberto === st) fecharLeitor(); }); }
   else {
     const h1 = await plug.addListener("url", (d) => onEv({ tipo: "url", url: d.url }));
     const h2 = await plug.addListener("bloqueio", (d) => onEv({ tipo: "bloqueio", n: d.n }));
@@ -1282,7 +1321,10 @@ async function abrirLeitor(id, href) {
   }
   bar.querySelector(".lvolta").onclick = () => fecharLeitor();
   const topo = Math.ceil(bar.getBoundingClientRect().bottom);
-  try { if (nat) await nat.abrir({ url: href, topo, bloquear: ANUNCIOS }); else await plug.abrir({ url: href, topo, bloquear: ANUNCIOS }); }
+  try {
+    if (viaNav) { if (!(await navN.abrir({ url: href, topo }))) { fecharLeitorUI(); toast("Não achei o Chrome nem o Edge neste computador."); return false; } }
+    else if (nat) await nat.abrir({ url: href, topo, bloquear: ANUNCIOS }); else await plug.abrir({ url: href, topo, bloquear: ANUNCIOS });
+  }
   catch (e) { fecharLeitorUI(); return false; }
   markSeen(id);
   return true;
@@ -1295,7 +1337,9 @@ function executarNoLeitor(st, code) {
 function fecharLeitorUI() {
   const st = leitorAberto; leitorAberto = null;
   if (st && st.off) try { st.off(); } catch (e) {}
+  if (st && st.offNav) try { st.offNav(); } catch (e) {}
   const b = $("#leitorBar"); if (b) b.remove(); document.body.classList.remove("lendo");
+  const bq = $("#leitorBloq"); if (bq) bq.remove();
   return st;
 }
 // Grava o progresso enquanto lê (não espera fechar a janela), para o outro aparelho já receber.
@@ -1315,7 +1359,7 @@ function salvarLeitura(st) { clearTimeout(st.tSalva); st.tSalva = setTimeout(() 
 async function fecharLeitor() {
   const st = fecharLeitorUI(); if (!st) return;
   clearTimeout(st.tSalva);
-  try { if (st.nat) await st.nat.fechar(); else if (st.plug) await st.plug.fechar(); } catch (e) {}
+  try { if (st.viaNav) await st.navN.fechar(); else if (st.nat) await st.nat.fechar(); else if (st.plug) await st.plug.fechar(); } catch (e) {}
   const it = items.get(st.id); if (!it) return;
   gravarLeitura(st);
   const fim = Number((items.get(st.id) || it).chapter) || 0;
@@ -1324,6 +1368,7 @@ async function fecharLeitor() {
 async function leitorVoltar() {
   const st = leitorAberto; if (!st) return false;
   let voltou = false;
+  if (st.viaNav) { fecharLeitor(); return true; }
   try { voltou = st.nat ? await st.nat.voltar() : !!(await st.plug.voltar()).voltou; } catch (e) {}
   if (!voltou) fecharLeitor();
   return true;
