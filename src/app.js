@@ -39,7 +39,14 @@ const movendo = new Map();   // mangás trocando entre visível e privado: ficam
 let netState = { pendingWrites: false, fromCache: true };
 let savedSort = "recent"; try { savedSort = localStorage.getItem("estante-sort") || "recent"; } catch (e) {}
 const ui = { filter: "todos", q: "", sort: savedSort, visit: null };
-let arrasto = null, arrastouAgora = false;   // arrastar cards para ordenar (ver "arrastar para ordenar")   // visit = estante de outra pessoa aberta
+let arrasto = null, arrastouAgora = false;
+const ORDENS = ["recent", "meu", "name", "stale", "nota"];
+const sortEm = () => { try { return Number(localStorage.getItem("estante-sort-em")) || 0; } catch (e) { return 0; } };
+function salvarOrdenacao(v) {
+  ui.sort = v; const em = Date.now();
+  try { localStorage.setItem("estante-sort", v); localStorage.setItem("estante-sort-em", String(em)); } catch (x) {}
+  if (currentUser && !ui.visit) setDoc(doc(db, "users", currentUser.uid, "config", "estante"), { sort: v, em }).catch(() => {});
+}   // arrastar cards para ordenar (ver "arrastar para ordenar")   // visit = estante de outra pessoa aberta
 let myProfile = null;            // { apelido, publico }
 let myAvisos = [], forumDnd = false;
 let amizades = [], minhasSalas = [], convitesSala = [];   // amigos e salas privadas
@@ -304,6 +311,13 @@ function startSync(uid) {
   }, () => {}));
   extraUnsubs.push(onSnapshot(query(collection(db, "salas"), where("convidados", "array-contains", uid)), (snap) => {
     convitesSala = snap.docs.map(d => ({ id: d.id, ...d.data() })); updateBell(); avisaSocial();
+  }, () => {}));
+  // ordenação da estante sincronizada entre os aparelhos (ex.: "Minha ordem" montada no celular vale no PC)
+  extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "estante"), (d) => {
+    const v = d.exists() ? d.data() || {} : {};
+    if (!ORDENS.includes(v.sort) || !(Number(v.em) > sortEm())) return;
+    ui.sort = v.sort; try { localStorage.setItem("estante-sort", v.sort); localStorage.setItem("estante-sort-em", String(v.em)); } catch (e) {}
+    const sel = $("#sort"); if (sel) sel.value = v.sort; render();
   }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "forum"), (d) => { forumDnd = !!(d.exists() && (d.data() || {}).dnd); updateBell(); }, () => {}));
   try { if (!localStorage.getItem(AVAL_KEY)) localStorage.setItem(AVAL_KEY, String(Date.now())); } catch (e) {}
@@ -4385,7 +4399,7 @@ function arrastoSoltar() {
   // grava a posição de todos (de 1000 em 1000) e passa a estante para "Minha ordem"
   const agora = Date.now();
   ids.forEach((id, i) => { const it = items.get(id), o = (i + 1) * 1000; if (it && it.ordem !== o) { items.set(id, { ...it, ordem: o, updatedAt: agora }); scheduleWrite(id); } });
-  ui.sort = "meu"; $("#sort").value = "meu"; try { localStorage.setItem("estante-sort", "meu"); } catch (x) {}
+  salvarOrdenacao("meu"); $("#sort").value = "meu";
   render();
 }
 $("#grid").addEventListener("pointerdown", (e) => {
@@ -4409,7 +4423,7 @@ $("#grid").addEventListener("click", (e) => { if (arrastouAgora) { e.preventDefa
 $("#grid").addEventListener("contextmenu", (e) => { if (e.target.closest(".cover") && (arrasto || e.pointerType !== "mouse")) e.preventDefault(); });
 $("#chips").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; ui.filter = b.dataset.f; render(); });
 $("#q").addEventListener("input", (e) => { ui.q = e.target.value; render(); });
-$("#sort").addEventListener("change", (e) => { ui.sort = e.target.value; try { localStorage.setItem("estante-sort", ui.sort); } catch (x) {} render(); });
+$("#sort").addEventListener("change", (e) => { salvarOrdenacao(e.target.value); render(); });
 $("#addBtn").addEventListener("click", () => openEditor(null));
 $("#empty").addEventListener("click", (e) => { if (e.target.id === "emptyAdd") openEditor(null); });
 $("#menuBtn").addEventListener("click", openMenu);
