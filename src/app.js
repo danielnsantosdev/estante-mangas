@@ -38,7 +38,8 @@ let snapPub = new Map(), snapPriv = new Map();
 const movendo = new Map();   // mangás trocando entre visível e privado: ficam na tela até o servidor confirmar
 let netState = { pendingWrites: false, fromCache: true };
 let savedSort = "recent"; try { savedSort = localStorage.getItem("estante-sort") || "recent"; } catch (e) {}
-const ui = { filter: "todos", q: "", sort: savedSort, visit: null };   // visit = estante de outra pessoa aberta
+const ui = { filter: "todos", q: "", sort: savedSort, visit: null };
+let arrasto = null, arrastouAgora = false;   // arrastar cards para ordenar (ver "arrastar para ordenar")   // visit = estante de outra pessoa aberta
 let myProfile = null;            // { apelido, publico }
 let myAvisos = [], forumDnd = false;
 let amizades = [], minhasSalas = [], convitesSala = [];   // amigos e salas privadas
@@ -373,6 +374,7 @@ function clean(it) {
   };
   if (it.capUrl && fixLink(it.link)) { o.capUrl = String(it.capUrl).slice(0, 600); o.capUrlN = Number(it.capUrlN) || 0; }
   if (it.capTpl && fixLink(it.link)) { o.capTpl = String(it.capTpl).slice(0, 500); o.capSep = String(it.capSep || ".").slice(0, 1); }
+  if (Number.isFinite(Number(it.ordem)) && it.ordem !== "" && it.ordem != null) o.ordem = Number(it.ordem);   // posição escolhida arrastando ("Minha ordem")
   if (it.capa18) o.capa18 = true;   // capa com conteúdo adulto: o mangá não pode ficar público
   for (const k of ["createdAt", "updatedAt", "lastReadAt"]) { const n = Number(it[k]); o[k] = isFinite(n) && n > 0 ? n : now; }
   return o;
@@ -739,6 +741,13 @@ function filtered() {
   const arr = [...source().values()].filter(it => (ui.filter === "todos" || stOf(it) === ui.filter) && (!q || norm(`${it.title} | ${it.titulo2 || ""} | ${it.alias || ""}`).includes(q)));
   if (ui.sort === "name") arr.sort((a, b) => norm(a.title).localeCompare(norm(b.title)));
   else if (ui.sort === "stale") arr.sort((a, b) => (a.lastReadAt || 0) - (b.lastReadAt || 0));
+  // "Minha ordem": a ordem que a pessoa montou arrastando; mangá novo (ainda sem posição) entra no topo
+  else if (ui.sort === "meu") arr.sort((a, b) => {
+    const oa = Number.isFinite(a.ordem) ? a.ordem : null, ob = Number.isFinite(b.ordem) ? b.ordem : null;
+    if (oa == null && ob == null) return (b.createdAt || 0) - (a.createdAt || 0);
+    if (oa == null) return -1; if (ob == null) return 1;
+    return oa - ob || String(a.id).localeCompare(String(b.id));
+  });
   else if (ui.sort === "nota") arr.sort((a, b) => (parseNota(b.nota) || 0) - (parseNota(a.nota) || 0) || norm(a.title).localeCompare(norm(b.title)));
   // "Mais recentes" = ordem em que foi adicionado: mexer no card (capítulo, privado, editar) não muda a posição
   else arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || String(a.id).localeCompare(String(b.id)));
@@ -884,6 +893,7 @@ function rolarNumero(b, de, para, dir) {
   setTimeout(() => { if (b.isConnected) { b.classList.remove("placar"); b.textContent = para; } }, 380);
 }
 function render() {
+  if (arrasto) { arrasto.adiado = true; return; }   // não redesenha a estante no meio de um arraste
   if (!currentUser) return;
   renderChips();
   $("#visitBar").classList.toggle("hidden", !ui.visit);
@@ -4274,6 +4284,84 @@ $("#grid").addEventListener("click", (e) => {
   else if (act === "goto") openGoto(id);
   else if (act === "edit") openEditor(id);
 });
+// ---------- arrastar para ordenar: segurar a capa (clique seguro no PC, toque longo no celular) ----------
+// Só em "Todos" e sem busca; os filtros seguem a mesma ordem. Ao soltar, a estante passa para "Minha ordem".
+const podeArrastar = () => !ui.visit && ui.filter === "todos" && !ui.q.trim() && loaded;
+function flipCards(grid, mover) {
+  const cards = [...grid.children], antes = new Map(cards.map(c => [c, c.getBoundingClientRect()]));
+  mover();
+  for (const c of cards) {
+    if (c === arrasto.card) continue;
+    const a = antes.get(c), b = c.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+    if (!dx && !dy) continue;
+    c.style.transition = "none"; c.style.transform = `translate(${dx}px,${dy}px)`;
+    requestAnimationFrame(() => { c.style.transition = "transform .18s ease"; c.style.transform = ""; });
+  }
+}
+function arrastoMover(x, y) {
+  const A = arrasto; if (!A) return;
+  A.x = x; A.y = y;
+  A.clone.style.transform = `translate(${x - A.dx}px,${y - A.dy}px) scale(1.06) rotate(-1.2deg)`;
+  const alvo = document.elementFromPoint(x, y), card = alvo && alvo.closest("#grid > .card");
+  if (!card || card === A.card) return;
+  const grid = $("#grid"), lista = [...grid.children], iA = lista.indexOf(A.card), iB = lista.indexOf(card);
+  const r = card.getBoundingClientRect(), depois = iA < iB ? (x > r.left + r.width * 0.35 || y > r.bottom - r.height * 0.3) : !(x < r.left + r.width * 0.65 || y < r.top + r.height * 0.3);
+  flipCards(grid, () => grid.insertBefore(A.card, depois ? card.nextSibling : card));
+}
+function arrastoRolar() {
+  const A = arrasto; if (!A) return;
+  const m = 70, h = window.innerHeight; let v = 0;
+  if (A.y < m) v = -Math.ceil((m - A.y) / 5); else if (A.y > h - m) v = Math.ceil((A.y - (h - m)) / 5);
+  if (v) { window.scrollBy(0, v); arrastoMover(A.x, A.y); }
+  A.raf = requestAnimationFrame(arrastoRolar);
+}
+function arrastoIniciar(card, x, y) {
+  const r = card.getBoundingClientRect(), clone = card.cloneNode(true);
+  clone.classList.add("card-voando"); clone.classList.remove("entra");
+  clone.style.width = r.width + "px"; clone.style.height = r.height + "px"; clone.style.left = "0px"; clone.style.top = "0px";
+  document.body.appendChild(clone);
+  card.classList.add("card-vaga");
+  const antes = [...$("#grid").children].map(c => c.dataset.id);
+  arrasto = { card, clone, dx: x - r.left, dy: y - r.top, x, y, antes, adiado: false, raf: 0 };
+  document.body.classList.add("arrastando");
+  try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+  arrastoMover(x, y); arrasto.raf = requestAnimationFrame(arrastoRolar);
+}
+function arrastoSoltar() {
+  const A = arrasto; if (!A) return;
+  cancelAnimationFrame(A.raf);
+  const r = A.card.getBoundingClientRect();
+  A.clone.style.transition = "transform .16s ease"; A.clone.style.transform = `translate(${r.left}px,${r.top}px)`;
+  setTimeout(() => { A.clone.remove(); A.card.classList.remove("card-vaga"); }, 170);
+  document.body.classList.remove("arrastando");
+  arrasto = null; arrastouAgora = true; setTimeout(() => { arrastouAgora = false; }, 400);
+  const ids = [...$("#grid").children].map(c => c.dataset.id);
+  if (ids.join("|") === A.antes.join("|")) { if (A.adiado) render(); return; }
+  // grava a posição de todos (de 1000 em 1000) e passa a estante para "Minha ordem"
+  const agora = Date.now();
+  ids.forEach((id, i) => { const it = items.get(id), o = (i + 1) * 1000; if (it && it.ordem !== o) { items.set(id, { ...it, ordem: o, updatedAt: agora }); scheduleWrite(id); } });
+  ui.sort = "meu"; $("#sort").value = "meu"; try { localStorage.setItem("estante-sort", "meu"); } catch (x) {}
+  render();
+}
+$("#grid").addEventListener("pointerdown", (e) => {
+  if (arrasto || !podeArrastar() || (e.pointerType === "mouse" && e.button !== 0)) return;
+  if (e.target.closest("button, a")) return;
+  const cv = e.target.closest(".cover"), card = cv && cv.closest("#grid > .card");
+  if (!card || card.classList.contains("esq")) return;
+  const x0 = e.clientX, y0 = e.clientY; let x = x0, y = y0;
+  const timer = setTimeout(() => { fim(); if (podeArrastar()) { arrastoIniciar(card, x, y); ligar(); } }, e.pointerType === "mouse" ? 300 : 420);
+  const pre = (ev) => { x = ev.clientX; y = ev.clientY; if (Math.hypot(x - x0, y - y0) > 8) fim(); };
+  const fim = () => { clearTimeout(timer); window.removeEventListener("pointermove", pre); window.removeEventListener("pointerup", fim); window.removeEventListener("pointercancel", fim); };
+  window.addEventListener("pointermove", pre); window.addEventListener("pointerup", fim); window.addEventListener("pointercancel", fim);
+  // durante o arraste: segue o dedo/mouse e trava a rolagem da página pelo toque
+  const mover = (ev) => arrastoMover(ev.clientX, ev.clientY);
+  const travaToque = (ev) => { if (arrasto) ev.preventDefault(); };
+  const soltar = () => { window.removeEventListener("pointermove", mover); window.removeEventListener("pointerup", soltar); window.removeEventListener("pointercancel", soltar); window.removeEventListener("touchmove", travaToque); arrastoSoltar(); };
+  const ligar = () => { window.addEventListener("pointermove", mover); window.addEventListener("pointerup", soltar); window.addEventListener("pointercancel", soltar); window.addEventListener("touchmove", travaToque, { passive: false }); };
+});
+// o clique que termina um arraste não abre o editor
+$("#grid").addEventListener("click", (e) => { if (arrastouAgora) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+$("#grid").addEventListener("contextmenu", (e) => { if (e.target.closest(".cover") && (arrasto || e.pointerType !== "mouse")) e.preventDefault(); });
 $("#chips").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; ui.filter = b.dataset.f; render(); });
 $("#q").addEventListener("input", (e) => { ui.q = e.target.value; render(); });
 $("#sort").addEventListener("change", (e) => { ui.sort = e.target.value; try { localStorage.setItem("estante-sort", ui.sort); } catch (x) {} render(); });
