@@ -1237,3 +1237,11 @@ body.lendo{overflow:hidden}
 .card-voando{position:fixed;z-index:400;margin:0;pointer-events:none;will-change:transform;box-shadow:10px 14px 0 rgba(0,0,0,.35),0 18px 40px rgba(0,0,0,.35)!important;transform-origin:30% 20%}
 body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 body.arrastando #grid{touch-action:none}
+
+/* ---------- selo "Amigos" ao lado do nome na vitrine (preto, estilo formal) ---------- */
+.vtnl{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.vtnl b{min-width:0}
+.vtselo:empty{display:none}
+.amselo{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:var(--card);border:1.5px solid var(--ink);border-radius:999px;padding:4px 11px 4px 9px;font:700 12px/1 Inter,sans-serif;white-space:nowrap}
+.amselo svg{width:13px;height:13px}
+@media (min-width:1100px){ .vitrine .amselo{font-size:15px;padding:6px 14px 6px 11px;gap:7px} .vitrine .amselo svg{width:16px;height:16px} }

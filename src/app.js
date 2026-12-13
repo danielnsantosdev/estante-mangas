@@ -1022,6 +1022,8 @@ $("#bd").addEventListener("click", (e) => { if (e.target.id === "bd") closeModal
 function voltarEtapa() {
   if (leitorAberto) { leitorVoltar(); return true; }
   if ($("#marcoBd")) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return true; }
+  if (document.querySelector(".tut-bal")) { const tb = document.querySelector('.tut-bal [data-t="volta"]'); if (tb) tb.click(); return true; }   // tutorial: passo anterior
+  { const v = document.querySelector(".sitesvela"); if (v) { v.classList.remove("on"); setTimeout(() => v.remove(), 260); return true; } }   // lista de sites
   if (document.querySelector(".rkfolha")) { fecharFolha(); return true; }
   if ($("#bd").classList.contains("open")) { voltarModal(); return true; }
   if (ui.visit) { closeVisit(); return true; }
@@ -1032,7 +1034,13 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#mar
   const C = window.Capacitor;
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
   const A = capPlugin("App");
-  if (A && A.addListener) try { A.addListener("backButton", () => { if (!voltarEtapa()) A.exitApp(); }); } catch (e) {}
+  // na estante, sem nada aberto: o primeiro voltar só avisa; o segundo (em até 2 s) fecha o app
+  let saida = 0;
+  if (A && A.addListener) try { A.addListener("backButton", () => {
+    if (voltarEtapa()) return;
+    if (Date.now() - saida < 2000) { A.exitApp(); return; }
+    saida = Date.now(); toast("Toque de novo para sair", 2000);
+  }); } catch (e) {}
 })();
 
 async function imageToCover(blob) {
@@ -2851,9 +2859,11 @@ async function desfazerAmizade(z, msg) {
 function pintarAmigoVisita() {
   const el = document.querySelector("#vtAmigo"); if (!el || !ui.visit || !currentUser) return;
   const uid = ui.visit.uid, ap = ui.visit.apelido, z = amizadeCom(uid);
+  const selo = document.querySelector("#vtSelo");
+  if (selo) selo.innerHTML = uid !== currentUser.uid && z && z.status === "aceita" ? `<span class="amselo"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>Amigos</span>` : "";
   if (uid === currentUser.uid) { el.innerHTML = ""; return; }
   el.innerHTML = !z ? `<button type="button" class="btn primary" data-am="pedir">Adicionar amigo</button>`
-    : z.status === "aceita" ? `<span class="amok">Amigos ✓</span>`
+    : z.status === "aceita" ? ``
     : z.de === currentUser.uid ? `<button type="button" class="btn" data-am="cancelar">Pedido enviado · cancelar</button>`
     : `<button type="button" class="btn primary" data-am="aceitar">Aceitar pedido</button>`;
   el.onclick = async (e) => {
@@ -3322,6 +3332,25 @@ function checarMarco(antes, id) {
   marcosGravar();
   setTimeout(() => mostrarMarco(novos[novos.length - 1].n), 1300);   // depois do reflexo na capa; passou de vários de uma vez: mostra o maior
 }
+// Toda janela aberta por cima de outra (ou outra aba da mesma janela) guarda a anterior na pilha,
+// para o voltar do celular, o Esc do PC e o "‹ Voltar" sempre voltarem uma etapa, e não para a estante.
+function janela(fn) {
+  const w = function (...args) {
+    const chave = JSON.stringify(args.map(a => (a && typeof a === "object") ? null : a));
+    const mesma = navAtual && navAtual.w === w && navAtual.chave === chave;   // a mesma janela se redesenhando
+    if ($("#bd").classList.contains("open") && !navManter && navAtual && !mesma) { navPilha.push(navAtual); navManter = true; }
+    else if (mesma && !navManter) navManter = true;
+    const re = () => w(...args); re.w = w; re.chave = chave;
+    navProx = re;
+    return fn.apply(this, args);
+  };
+  return w;
+}
+openAdmin = janela(openAdmin); openAparencia = janela(openAparencia); openBell = janela(openBell); openCreditos = janela(openCreditos);
+openDenuncia = janela(openDenuncia); openDenuncias = janela(openDenuncias); openEditor = janela(openEditor); openExcluirConta = janela(openExcluirConta);
+openFotoEdit = janela(openFotoEdit); openGoto = janela(openGoto); openGuia = janela(openGuia); openInfo = janela(openInfo); openLab = janela(openLab);
+openLabCorte = janela(openLabCorte); openLixeira = janela(openLixeira); openLupa = janela(openLupa); openMarcos = janela(openMarcos); openMenu = janela(openMenu);
+openPeople = janela(openPeople); openReports = janela(openReports); openSenha = janela(openSenha); openSupport = janela(openSupport); openVitrineEdit = janela(openVitrineEdit);
 async function mostrarMarco(n) {
   const m = MARCOS.find(x => x.n === n), c = m && cenaMarco(n); if (!c) return;
   await prepararMarco(n);
@@ -3680,7 +3709,7 @@ function vitrineHTML(p, its, visita) {
   <div class="vt" style="--vt:${cor}">
     <div class="vtban">${bn ? midiaBanner(bn, p.bannerPos) : ""}</div>
     <div class="vtin">
-      <div class="vthead">${avatarHTML(p.foto, p.apelido, "vtav")}<div class="vtname"><b>@${esc(p.apelido || "")}</b>${p.membroDesde ? `<small>Membro desde ${mesAno(p.membroDesde)}</small>` : ""}</div>${visita ? `<span class="vtamigo" id="vtAmigo"></span>` : ""}</div>
+      <div class="vthead">${avatarHTML(p.foto, p.apelido, "vtav")}<div class="vtname"><span class="vtnl"><b>@${esc(p.apelido || "")}</b>${visita ? `<span class="vtselo" id="vtSelo"></span>` : ""}</span>${p.membroDesde ? `<small>Membro desde ${mesAno(p.membroDesde)}</small>` : ""}</div>${visita ? `<span class="vtamigo" id="vtAmigo"></span>` : ""}</div>
       ${p.bio ? `<p class="vtbio">${esc(p.bio)}</p>` : ""}
       <div class="vtcnt"><span><i style="background:var(--c-lendo)"></i>${cnt.lendo} lendo</span><span><i style="background:var(--c-fila)"></i>${cnt.fila} na fila</span><span><i style="background:var(--c-pausa)"></i>${plural(cnt.pausado, "pausado", "pausados")}</span><span><i style="background:var(--c-fim)"></i>${plural(cnt.concluido, "concluído", "concluídos")}</span></div>
       ${favs.length ? `<div class="vtsec">Mangás favoritos</div><div class="vtfavs">${favs.map(it => `<button type="button" class="vtfav" data-mid="${esc(it.id)}">${capaMini(it, "vtfc")}<span>${esc(it.title)}</span></button>`).join("")}</div>` : ""}
