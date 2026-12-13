@@ -23,7 +23,14 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 
 /**
  * Janela de leitura: um WebView do próprio app, aberto por cima da tela, logo abaixo da barra
@@ -216,6 +223,127 @@ public class LeitorPlugin extends Plugin {
         }
     }
 
+    // ---------- Pesquisa por uma janela invisível do Chrome ----------
+    // Alguns sites recusam o acesso "direto" do Android, mas respondem ao Chrome normalmente.
+    // Para eles, o app abre o site numa janela escondida e faz a mesma pesquisa que a caixa de
+    // busca do site faria. Uma janela por site, reaproveitada; fecha sozinha depois de 90 s parada.
+    private final Map<String, WebView> ocultos = new HashMap<>();
+    private final Map<String, Boolean> prontos = new HashMap<>();
+    private final Map<String, List<Runnable>> fila = new HashMap<>();
+    private final Map<String, Runnable> fechamentos = new HashMap<>();
+    private final Handler mao = new Handler(Looper.getMainLooper());
+    private int seq = 0;
+
+    @PluginMethod
+    public void buscar(PluginCall call) {
+        final String origem = call.getString("origem", "");
+        final String script = call.getString("script", "");
+        final int limite = call.getInt("limite", 15000);
+        Uri o;
+        try { o = Uri.parse(origem); } catch (Exception e) { call.reject("endereço inválido"); return; }
+        if (o == null || o.getHost() == null || !("https".equals(o.getScheme()) || "http".equals(o.getScheme()))) { call.reject("endereço inválido"); return; }
+        final String host = semWww(o.getHost());
+        getActivity().runOnUiThread(() -> {
+            WebView w = ocultos.get(host);
+            if (w == null) {
+                w = new WebView(getContext());
+                WebSettings s = w.getSettings();
+                s.setJavaScriptEnabled(true);
+                s.setDomStorageEnabled(true);
+                s.setBlockNetworkImage(true);                 // só a pesquisa importa: sem imagens, mais rápido
+                s.setSupportMultipleWindows(false);
+                s.setJavaScriptCanOpenWindowsAutomatically(false);
+                s.setMediaPlaybackRequiresUserGesture(true);
+                CookieManager.getInstance().setAcceptCookie(true);
+                String ua = s.getUserAgentString();
+                if (ua != null) s.setUserAgentString(ua.replace("; wv)", ")").replaceAll("Version/\\d+\\.\\d+ ", ""));
+                w.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                        Uri u = req.getUrl();
+                        if (!"http".equals(u.getScheme()) && !"https".equals(u.getScheme())) return true;
+                        String hh = semWww(u.getHost());
+                        return !(hh.equals(host) || hh.endsWith("." + host));   // não sai do site
+                    }
+                    @Override
+                    public void onPageFinished(WebView view, String u) { marcarPronto(host); }
+                    @Override
+                    public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+                        if (req.isForMainFrame()) marcarPronto(host);
+                    }
+                });
+                w.setAlpha(0f);
+                w.setVisibility(View.INVISIBLE);
+                ViewGroup raiz = getActivity().findViewById(android.R.id.content);
+                raiz.addView(w, new FrameLayout.LayoutParams(1, 1));
+                ocultos.put(host, w);
+                prontos.put(host, false);
+                fila.put(host, new ArrayList<>());
+                w.loadUrl(origem);
+            }
+            final WebView alvo = w;
+            Runnable rodar = () -> rodarOculto(alvo, script, limite, call);
+            if (Boolean.TRUE.equals(prontos.get(host))) rodar.run(); else fila.get(host).add(rodar);
+            agendarFechamento(host);
+        });
+    }
+
+    private void marcarPronto(String host) {
+        if (Boolean.TRUE.equals(prontos.get(host))) return;
+        prontos.put(host, true);
+        List<Runnable> f = fila.get(host);
+        if (f != null) { List<Runnable> c = new ArrayList<>(f); f.clear(); for (Runnable r : c) r.run(); }
+    }
+
+    private void agendarFechamento(String host) {
+        Runnable antigo = fechamentos.get(host);
+        if (antigo != null) mao.removeCallbacks(antigo);
+        Runnable r = () -> fecharOculto(host);
+        fechamentos.put(host, r);
+        mao.postDelayed(r, 90000);
+    }
+
+    private void fecharOculto(String host) {
+        WebView w = ocultos.remove(host);
+        prontos.remove(host); fila.remove(host); fechamentos.remove(host);
+        if (w != null) {
+            try { ViewGroup p = (ViewGroup) w.getParent(); if (p != null) p.removeView(w); w.stopLoading(); w.destroy(); } catch (Exception e) { }
+        }
+    }
+
+    // Roda o script (uma Promise que devolve texto) e espera a resposta guardada na página.
+    private void rodarOculto(WebView w, String script, int limite, PluginCall call) {
+        final String id = "e" + (++seq);
+        String js = "(function(){window.__er=window.__er||{};var id='" + id + "';window.__er[id]=null;"
+            + "Promise.resolve().then(function(){return (" + script + ");})"
+            + ".then(function(v){window.__er[id]={ok:true,v:String(v)};},function(e){window.__er[id]={ok:false,v:String((e&&e.message)||e)};});return 1;})()";
+        w.evaluateJavascript(js, null);
+        final long fim = System.currentTimeMillis() + limite;
+        final Runnable[] checar = new Runnable[1];
+        checar[0] = () -> {
+            if (w.getParent() == null) { call.reject("janela fechada"); return; }
+            w.evaluateJavascript("(function(){var r=window.__er&&window.__er['" + id + "'];if(r)delete window.__er['" + id + "'];return r?JSON.stringify(r):null;})()", v -> {
+                try {
+                    Object val = (v == null || "null".equals(v)) ? null : new JSONTokener(v).nextValue();
+                    if (val instanceof String) {
+                        JSONObject r = new JSONObject((String) val);
+                        JSObject out = new JSObject();
+                        out.put("ok", r.optBoolean("ok"));
+                        out.put("valor", r.optString("v"));
+                        call.resolve(out);
+                        return;
+                    }
+                } catch (Exception e) { call.reject("resposta inválida"); return; }
+                if (System.currentTimeMillis() > fim) { call.reject("tempo"); return; }
+                mao.postDelayed(checar[0], 250);
+            });
+        };
+        mao.postDelayed(checar[0], 200);
+    }
+
     @Override
-    protected void handleOnDestroy() { removerInterno(); }
+    protected void handleOnDestroy() {
+        removerInterno();
+        for (String h : new ArrayList<>(ocultos.keySet())) fecharOculto(h);
+    }
 }

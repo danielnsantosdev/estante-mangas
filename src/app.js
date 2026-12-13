@@ -514,9 +514,9 @@ async function checkNewChapters() {
       try {
         const stApi = SITES_LEITURA.find(x => x.api && fixLink(it.link).startsWith(x.url));
         let n;
-        if (stApi) n = await ultimoCapApi(fixLink(it.link), httpReq);   // site com busca própria: o último capítulo vem dela
+        if (stApi) n = await ultimoCapApi(fixLink(it.link), httpSite);   // site com busca própria: o último capítulo vem dela
         else {
-        const html = await fetchPage(fixLink(it.link));
+        const html = await fetchSite(fixLink(it.link));
         n = latestFromHtml(html);
         if (!it.capTpl) { const m = moldeCapitulo(html, fixLink(it.link)); const c0 = chk[it.id] || {}; if (m) { c0.tpl = m.t; c0.sep = m.s; c0.tplLink = fixLink(it.link); delete c0.semTpl; } else c0.semTpl = fixLink(it.link); chk[it.id] = c0; saveChk(); render(); }
         }
@@ -561,6 +561,39 @@ async function httpReq(url, { method = "GET", headers = {}, body } = {}) {
   return r.text();
 }
 const httpJSON = async (url, opt) => JSON.parse(await httpReq(url, opt));
+
+// ---------- Celular: sites que recusam o acesso direto do Android ----------
+// Alguns sites respondem ao Chrome, mas não ao acesso "direto" do Android. Para eles, a consulta passa
+// por uma janela invisível do Chrome aberta no próprio site (o mesmo pedido que a busca do site faz).
+// O app lembra quais sites precisam disso. No PC nada muda.
+const ehAndroidApp = () => !window.estanteNative && !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const NAV_KEY = "estante-sites-nav";
+let sitesNav; try { sitesNav = new Set(JSON.parse(localStorage.getItem(NAV_KEY) || "[]")); } catch (e) { sitesNav = new Set(); }
+async function viaNavegador(url, { method = "GET", headers = {}, body } = {}) {
+  const p = plugLeitor(); if (!p) throw new Error("sem navegador");
+  const u = new URL(url); const h = { ...headers };
+  ["User-Agent", "Origin", "Referer", "Accept-Language"].forEach(k => delete h[k]);
+  const script = `fetch(${JSON.stringify(u.pathname + u.search)},{method:${JSON.stringify(method)},headers:${JSON.stringify(h)},credentials:"include"${body != null ? `,body:${JSON.stringify(body)}` : ""}}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.text();})`;
+  const r = await p.buscar({ origem: u.origin + "/", script, limite: 15000 });
+  if (!r || !r.ok) throw new Error((r && r.valor) || "falhou");
+  return r.valor;
+}
+function comNavegador(fn) {
+  return async (url, opt) => {
+    if (!ehAndroidApp()) return fn(url, opt);
+    let o; try { o = new URL(url).origin; } catch (e) { return fn(url, opt); }
+    if (sitesNav.has(o)) return viaNavegador(url, opt);
+    try { return await fn(url, opt); }
+    catch (e) {
+      if (/http 404|http 410/.test(String(e && e.message))) throw e;   // página que não existe: não é recusa
+      const r = await viaNavegador(url, opt).catch(() => { throw e; });
+      sitesNav.add(o); try { localStorage.setItem(NAV_KEY, JSON.stringify([...sitesNav])); } catch (e2) { }
+      return r;
+    }
+  };
+}
+const fetchSite = comNavegador((url) => fetchPage(url));
+const httpSite = comNavegador((url, opt) => httpReq(url, opt));
 // Gêneros sempre em português (o que não estiver na lista não aparece)
 const GENEROS = {
   "Action": "Ação", "Adventure": "Aventura", "Comedy": "Comédia", "Drama": "Drama", "Ecchi": "Ecchi", "Fantasy": "Fantasia",
@@ -1109,7 +1142,7 @@ function montarSites(root, titulo) {
     inp.value = href; inp.dispatchEvent(new Event("input", { bubbles: true })); mostrar();
     hT.value = ""; hS.value = "";
     const md = moldeDireto(href); if (md) { hT.value = md.t; hS.value = md.s; return; }
-    if (canFetchSites()) fetchPage(href).then(html => { const m = moldeCapitulo(html, href); if (m && inp.value === href) { hT.value = m.t; hS.value = m.s; } }).catch(() => {});
+    if (canFetchSites()) fetchSite(href).then(html => { const m = moldeCapitulo(html, href); if (m && inp.value === href) { hT.value = m.t; hS.value = m.s; } }).catch(() => {});
   };
   bt.onclick = () => abrirFolhaSites(titulo(), aplicar, () => inp.focus());
   mostrar();
@@ -1132,7 +1165,7 @@ function abrirFolhaSites(titulo, aplicar, manual) {
   const buscarTodos = () => {
     if (buscando || !nome || !canFetchSites()) return; buscando = true;
     SITES_LEITURA.forEach(st => {
-      buscarObra(st, nomes, fetchPage, httpReq).catch(() => []).then(r => { achados[st.id] = r || []; if (document.body.contains(vela) && corpo.dataset.tela === "lista") lista(); });
+      buscarObra(st, nomes, fetchSite, httpSite).catch(() => []).then(r => { achados[st.id] = r || []; if (document.body.contains(vela) && corpo.dataset.tela === "lista") lista(); });
     });
   };
   const fav = (st) => `<span class="sfav" style="background:${st.cor}">${esc(st.sigla)}</span>`;
@@ -1192,7 +1225,7 @@ function abrirFolhaSites(titulo, aplicar, manual) {
     corpo.dataset.tela = "busca";
     corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><div class="sbusca"><span class="sgira"></span>Procurando “${esc(nome)}”…</div>`;
     let cancel = false; corpo.querySelector(".svolta").onclick = () => { cancel = true; lista(); };
-    let res = achados[st.id]; if (!res) { try { res = await buscarObra(st, nomes, fetchPage, httpReq); } catch (e) { res = []; } achados[st.id] = res; }
+    let res = achados[st.id]; if (!res) { try { res = await buscarObra(st, nomes, fetchSite, httpSite); } catch (e) { res = []; } achados[st.id] = res; }
     if (cancel || !document.body.contains(vela)) return;
     if (!res.length && res.falhou) { delete achados[st.id]; return naoAchou(st, `O ${esc(st.nome)} não respondeu agora. Tente de novo daqui a pouco.`); }
     if (!res.length) return naoAchou(st, `Não achei “${esc(nome)}” no ${esc(st.nome)}${nomes.length > 1 ? " (procurei também pelos outros nomes da obra)" : ""}.`);
