@@ -5,7 +5,21 @@ export const SITES_LEITURA = [
   { id: "nx", nome: "Nexus Toons", url: "https://nexustoons.com", sigla: "NX", cor: "#141414", obs: "" },
   { id: "md", nome: "Manga Dash", url: "https://mangadash.net", sigla: "MD", cor: "#5b3fd0", obs: "", busca: (q) => `/search?q=${enc(q)}` },
   { id: "mb", nome: "Mangás Brasuka", url: "https://mangasbrasuka.org", sigla: "MB", cor: "#1f8a4c", obs: "" },
+  // semBusca: o app não procura dentro do site (a busca deles não funciona por fora) → a pessoa abre o site e cola o link.
+  // capDireto: o capítulo é só o número depois da obra (…/series/obra/104), sem a palavra "capítulo".
+  { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "Manhwas em português. Capítulos novos saem antes para quem é VIP do site.", semBusca: true, capDireto: true },
+  { id: "sk", nome: "Sakura Mangás", url: "https://sakuramangas.org", sigla: "SK", cor: "#d6457e", obs: "Mangás japoneses em português. Os nomes costumam estar em japonês (ex.: Sangatsu no Lion).", semBusca: true, capDireto: true },
 ];
+
+// Site cadastrado a partir de um link
+export function siteDe(url) { try { const h = new URL(url).hostname.replace(/^www\./, ""); return SITES_LEITURA.find(x => new URL(x.url).hostname.replace(/^www\./, "") === h) || null; } catch (e) { return null; } }
+// Molde de capítulo para sites "capDireto": página da obra + "/{n}". Só vale para esses sites.
+export function moldeDireto(obraUrl) {
+  const st = siteDe(obraUrl); if (!st || !st.capDireto) return null;
+  try { const u = new URL(obraUrl); const p = u.pathname.replace(/\/$/, "");
+    if (!RX_OBRA.test(p)) return null;
+    return { t: u.origin + p + "/{n}", s: "." }; } catch (e) { return null; }
+}
 
 const enc = (s) => encodeURIComponent(s).replace(/%20/g, "+");
 // Caminhos de busca mais comuns nesses sites (WordPress de mangá e afins). Tenta um por um, com calma.
@@ -52,7 +66,7 @@ export async function buscarObra(site, nomes, fetchPage) {
   const lista0 = (Array.isArray(nomes) ? nomes : [nomes]).map(x => String(x || "").trim()).filter(x => x.length >= 2);
   const vistos = new Set(), lista = [];
   for (const n of lista0) { const k = norm(n); if (k && !vistos.has(k)) { vistos.add(k); lista.push(n); } }
-  if (!lista.length) return [];
+  if (!lista.length || site.semBusca) return [];
   const alvos = lista.map(norm);
   // "Nano Machine" e "Nanomachine" contam como o mesmo nome
   const junto = (x) => x.replace(/ /g, "");
@@ -78,6 +92,7 @@ export async function buscarObra(site, nomes, fetchPage) {
 // Ex.: .../manga/black-clover/capitulo-389/  →  { t: ".../manga/black-clover/capitulo-{n}/", s: "-" }
 export function moldeCapitulo(html, obraUrl) {
   let base; try { base = new URL(obraUrl); } catch (e) { return null; }
+  const direto = moldeDireto(obraUrl); if (direto) return direto;
   const cont = new Map(); let sep = "";
   // só vale capítulo com número no endereço e dentro da página da obra (sites como o Nexus usam códigos: aí não há molde)
   const rx = /^(.*?(?:^|[/_-])(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch|episodio|ep)[-_/.]?)(\d{1,5})(?:([-._])(\d{1,2}))?(\/?)$/i;
