@@ -1257,3 +1257,4 @@ body.arrastando #grid{touch-action:none}
 #leitorBar .ltrad{min-width:128px;text-align:center}
 #leitorBar .ltradmsg{flex:0 1 auto;min-width:0;max-width:340px;font:600 11.5px Inter,sans-serif;color:#c0392b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #leitorBar .ltradmsg:empty{display:none}
+#leitorBar .ltradmsg.ok{color:var(--muted)}

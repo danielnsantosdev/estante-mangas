@@ -47,7 +47,7 @@ async function lerPagina(dataUrl) {
   const { data } = await w.recognize(dataUrl);
   const caixas = [];
   for (const p of paragrafos(data)) {
-    const txt = limpar(p.text); if (!pareceTexto(txt) || (p.confidence || 0) < 55) continue;
+    const txt = limpar(p.text); if (!pareceTexto(txt) || (p.confidence || 0) < 35) continue;
     const b = p.bbox; if (!b) continue;
     caixas.push({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0, en: txt });
   }
@@ -100,17 +100,27 @@ const PAGINA_JS = `(function(){
 })()`;
 
 const LISTA_JS = `(function(){
-  var vistos = {}, out = [];
+  // As páginas do capítulo ficam todas na mesma pasta do site (ex.: .../black_clover_369/black_clover_369_1.jpg).
+  // Pega TODAS as imagens (até as que ainda não carregaram) e fica com a pasta que tem mais imagens:
+  // assim capas de outros mangás, banners e anúncios ficam de fora.
+  var vistos = {}, todas = [];
   Array.prototype.forEach.call(document.images, function(im){
-    var src = im.getAttribute('data-src') || im.getAttribute('data-lazy-src') || im.currentSrc || im.src || '';
-    if (!/^https?:/i.test(src) || vistos[src]) return;
+    var src = im.getAttribute('data-src') || im.getAttribute('data-original') || im.getAttribute('data-lazy-src') || im.getAttribute('data-url') || im.currentSrc || im.src || '';
+    if (!/^https?:/i.test(src)) { try { src = new URL(src, location.href).href; } catch(e) { return; } }
+    if (vistos[src] || /logo|avatar|icon|sprite|loading|placeholder/i.test(src)) return;
+    vistos[src] = 1;
     var r = im.getBoundingClientRect();
-    var grande = (im.naturalWidth >= 400 && im.naturalHeight >= 300) || r.width >= 300;
-    if (!grande || /logo|avatar|banner|icon|ads?[\\/_-]/i.test(src)) return;
-    vistos[src] = 1; out.push({ src: src, nw: im.naturalWidth || 0, nh: im.naturalHeight || 0, topo: r.top + window.scrollY });
+    var u; try { u = new URL(src); } catch(e) { return; }
+    var pasta = u.host + u.pathname.replace(/[^\\/]*$/, '');
+    todas.push({ src: src, pasta: pasta, nw: im.naturalWidth || 0, nh: im.naturalHeight || 0, larg: r.width, topo: r.top + window.scrollY });
   });
+  var conta = {}; todas.forEach(function(x){ conta[x.pasta] = (conta[x.pasta] || 0) + 1; });
+  var melhor = null; for (var p in conta) if (!melhor || conta[p] > conta[melhor]) melhor = p;
+  var out;
+  if (melhor && conta[melhor] >= 3) out = todas.filter(function(x){ return x.pasta === melhor; });
+  else out = todas.filter(function(x){ return (x.nw >= 400 && x.nh >= 300) || x.larg >= 300; });
   out.sort(function(a,b){ return a.topo - b.topo; });
-  return { url: location.href, imgs: out };
+  return { url: location.href, imgs: out.map(function(x){ return { src: x.src, nw: x.nw, nh: x.nh }; }) };
 })()`;
 
 // ---------- o trabalho completo de um capítulo ----------

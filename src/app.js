@@ -1338,7 +1338,7 @@ async function abrirLeitor(id, href, alt = null) {
   const execPag = async (code) => { const v = await nat.executar(code); try { return v ? JSON.parse(v) : null; } catch (e) { return null; } };
   const rotulo = (t) => { if (bTrad) bTrad.textContent = t; };
   // no PC a janela do site fica por cima do app: o aviso de erro aparece aqui na barra, ao lado do botão
-  const avisoBarra = (t, ms = 12000) => { const m = bar.querySelector(".ltradmsg"); if (!m) return; m.textContent = t; m.title = t; clearTimeout(m._t); if (t) m._t = setTimeout(() => { m.textContent = ""; }, ms); };
+  const avisoBarra = (t, ms = 12000, ok = false) => { const m = bar.querySelector(".ltradmsg"); if (!m) return; m.classList.toggle("ok", !!ok); m.textContent = t; m.title = t; clearTimeout(m._t); if (t) m._t = setTimeout(() => { m.textContent = ""; }, ms); };
   st.traduzirAgora = async () => {
     if (!bTrad || st.trad.rodando || leitorAberto !== st) return;
     const pag = st.ultimo || href;
@@ -1353,6 +1353,7 @@ async function abrirLeitor(id, href, alt = null) {
       });
       st.trad.feito = pag;
       rotulo(r.baloes ? "Ver original" : "Sem balões");
+      avisoBarra(`${r.total} páginas · ${r.baloes} balões${r.falhas ? ` · ${r.falhas} sem baixar` : ""}`, 20000, true);
     } catch (e) {
       rotulo("Traduzir"); st.trad.on = false;
       const msg = String((e && e.message) || e);
