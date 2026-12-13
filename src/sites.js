@@ -59,6 +59,18 @@ function extrair(html, base) {
   return [...achados.values()];
 }
 
+// Versões curtas de um nome para a busca do site: a 1ª palavra que importa (sem artigos)
+// e, se o nome for uma palavra só e comprida, o começo dela.
+const MIUDAS = new Set("o a os as um uma the an of and de da do das dos e em no na nos nas to in on my meu minha i is el la los las un una del y le les du des et".split(" "));
+function curtosDe(nome) {
+  const ws = norm(nome).split(" ").filter(w => /^[a-z0-9]+$/.test(w));
+  const out = [];
+  const forte = ws.find(w => w.length >= 3 && !MIUDAS.has(w) && !/^\d+$/.test(w));
+  if (forte && ws.length > 1) out.push(forte);
+  if (ws.length === 1 && ws[0].length >= 8) out.push(ws[0].slice(0, 4));
+  return out;
+}
+
 // Procura a obra no site por todos os nomes dela (o do card e os do catálogo: inglês, japonês, português…).
 // Devolve [{href, titulo, capa}] com os mais parecidos primeiro.
 export async function buscarObra(site, nomes, fetchPage, http) {
@@ -71,9 +83,14 @@ export async function buscarObra(site, nomes, fetchPage, http) {
   const junto = (x) => x.replace(/ /g, "");
   const pont1 = (tt) => { const t = norm(tt), tj = junto(t); if (!t) return 0; let m = 0; for (const a of alvos) { const aj = junto(a); m = Math.max(m, t === a || tj === aj ? 3 : tj.startsWith(aj) || aj.startsWith(tj) ? 2 : tj.includes(aj) || aj.includes(tj) ? 1 : 0); } return m; };
   const pont = (r) => Math.max(pont1(r.titulo), pont1(r.alt));
+  // 1º os nomes inteiros (todas as línguas); se nada bater, versões curtas de cada nome
+  // ("Nanomachine" → "nano", "Trash of the Count's Family" → "trash", "O Lixo da Família do Conde" → "lixo").
+  const cheios = lista.slice(0, 10);
+  const curtos = [...new Set(lista.flatMap(curtosDe))].filter(c => !cheios.some(n => norm(n) === c)).slice(0, 8);
+  const consultas = [...cheios, ...curtos];
   if (site.api) {
     if (!http) return [];
-    for (const q of lista.slice(0, 6)) {
+    for (const q of consultas) {
       let achados; try { achados = await buscaApi(site, q, http); } catch (e) { continue; }
       const bons = achados.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
       if (bons.length) return bons.slice(0, 8);
@@ -83,7 +100,7 @@ export async function buscarObra(site, nomes, fetchPage, http) {
   // Um caminho de busca só "funciona" se trouxer a obra procurada: alguns sites ignoram a busca
   // e devolvem a página inicial cheia de mangás (era isso que travava o Manga Dash).
   let mortos = new Set();
-  for (const q of lista.slice(0, 6)) {
+  for (const q of consultas) {
     const cams = buscasDo(site, q);
     for (let i = 0; i < cams.length; i++) {
       if (mortos.has(i)) continue;
