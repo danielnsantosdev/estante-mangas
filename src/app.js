@@ -1323,7 +1323,7 @@ async function abrirLeitor(id, href, alt = null) {
   // tradução por IA: por enquanto só no PC e só nos sites em inglês
   const podeTraduzir = !!(nat && window.estanteNative && window.estanteNative.fetchBin && SITES_LEITURA.some(x => x.ingles && href.startsWith(x.url)));
   const bar = document.createElement("div"); bar.id = "leitorBar";
-  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}${alt ? " · no lugar do " + esc(alt.de) : ""}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>${nat ? `<button type="button" class="lfora" title="Se o site travar (verificação de robô, página que não abre), abre este capítulo no seu navegador">Abrir no navegador</button>` : ""}${podeTraduzir ? `<button type="button" class="lfora ltrad" title="Traduz os balões para o português">Traduzir</button>` : ""}`;
+  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}${alt ? " · no lugar do " + esc(alt.de) : ""}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>${nat ? `<button type="button" class="lfora" title="Se o site travar (verificação de robô, página que não abre), abre este capítulo no seu navegador">Abrir no navegador</button>` : ""}${podeTraduzir ? `<button type="button" class="lfora ltrad" title="Traduz os balões para o português">Traduzir</button><span class="ltradmsg"></span>` : ""}`;
   document.body.appendChild(bar); document.body.classList.add("lendo");
   const obra = fixLink(it.link);
   const st = { id, alt: !!alt, cap: capIni, capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
@@ -1337,10 +1337,12 @@ async function abrirLeitor(id, href, alt = null) {
   st.trad = { on: false, rodando: false, mostrando: true, feito: "" };
   const execPag = async (code) => { const v = await nat.executar(code); try { return v ? JSON.parse(v) : null; } catch (e) { return null; } };
   const rotulo = (t) => { if (bTrad) bTrad.textContent = t; };
+  // no PC a janela do site fica por cima do app: o aviso de erro aparece aqui na barra, ao lado do botão
+  const avisoBarra = (t, ms = 12000) => { const m = bar.querySelector(".ltradmsg"); if (!m) return; m.textContent = t; m.title = t; clearTimeout(m._t); if (t) m._t = setTimeout(() => { m.textContent = ""; }, ms); };
   st.traduzirAgora = async () => {
     if (!bTrad || st.trad.rodando || leitorAberto !== st) return;
     const pag = st.ultimo || href;
-    st.trad.rodando = true; st.trad.mostrando = true; rotulo("Traduzindo…");
+    st.trad.rodando = true; st.trad.mostrando = true; rotulo("Traduzindo…"); avisoBarra("");
     try {
       const r = await traduzirCapitulo({
         executar: execPag,
@@ -1353,7 +1355,8 @@ async function abrirLeitor(id, href, alt = null) {
       rotulo(r.baloes ? "Ver original" : "Sem balões");
     } catch (e) {
       rotulo("Traduzir"); st.trad.on = false;
-      toast(String((e && e.message) || e) === "login" ? "Entre na sua conta para traduzir." : "Não consegui traduzir: " + String((e && e.message) || e), 4500);
+      const msg = String((e && e.message) || e);
+      avisoBarra(msg === "login" ? "Entre na sua conta para traduzir." : "Não consegui traduzir: " + msg);
     } finally { st.trad.rodando = false; }
   };
   if (bTrad) bTrad.onclick = async () => {

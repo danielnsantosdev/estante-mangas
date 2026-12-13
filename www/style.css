@@ -1253,3 +1253,7 @@ body.arrastando #grid{touch-action:none}
 
 /* PC: a janela "Onde você vai ler?" no mesmo tamanho das outras janelas do PC */
 @media (min-width:1100px){.sitesfolha{zoom:1.3;max-width:560px;max-height:calc((100vh - 40px)/1.3/var(--z,1))}}
+/* tradução: botão com largura fixa (não faz a janela do site tremer) e aviso de erro na barra */
+#leitorBar .ltrad{min-width:128px;text-align:center}
+#leitorBar .ltradmsg{flex:0 1 auto;min-width:0;max-width:340px;font:600 11.5px Inter,sans-serif;color:#c0392b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#leitorBar .ltradmsg:empty{display:none}
