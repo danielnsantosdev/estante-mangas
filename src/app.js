@@ -1181,7 +1181,7 @@ function abrirFolhaSites(titulo, aplicar, manual) {
       : !pode ? "Escolha o site para abrir e procurar a obra."
       : pend.length ? `Procurando “${esc(nome)}” e os outros nomes da obra nos sites…`
       : `Achei em ${ok.length} de ${total} sites. Toque no site para escolher.`;
-    const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}<span class="sinfo" data-i="${st.id}" title="Observações">i</span></button>`; };
+    const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${st.ingles ? `<span class="sling"><b>Site em inglês</b><small>${TRADUCAO_PRONTA ? "Traduzido por IA" : "Tradução por IA em breve"}</small></span>` : ""}${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}<span class="sinfo" data-i="${st.id}" title="Observações">i</span></button>`; };
     const linhaPend = (st) => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span>${pode ? `<span class="sest"><span class="sgira mini"></span>procurando</span>` : `<span class="sinfo" data-i="${st.id}" title="Observações">i</span>`}</button>`;
     const linhaNao = (st) => achados[st.id].falhou
       ? `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>sem resposta · tentar novamente</small>${achados[st.id].erro ? `<small class="serro">${esc(achados[st.id].erro)}</small>` : ""}</span><span class="sest">↻</span></button>`
@@ -1384,6 +1384,8 @@ function fecharLeitorUI() {
 // mesma obra em outro site cadastrado, já no capítulo do card. O card continua com o Manga Dash (no celular
 // ele funciona). O site achado fica guardado neste computador para as próximas vezes.
 const BARRAM_NO_PC = ["md"];
+// Liga quando a tradução por IA dos sites em inglês estiver funcionando: a etiqueta passa a dizer "Traduzido por IA"
+const TRADUCAO_PRONTA = false;
 async function lerEmOutroSite(it) {
   if (!(window.estanteNative && window.estanteNative.leitor)) return null;
   const lk = fixLink(it.link); if (!lk) return null;

@@ -52,7 +52,8 @@ function extrair(html, base) {
     const titAttr = (attrs.match(/title\s*=\s*["']([^"']+)["']/i) || [])[1];
     const img = (m[4].match(/<img[^>]+(?:data-src|data-lazy-src|src)\s*=\s*["']([^"']+)["']/i) || [])[1];
     const alt = (m[4].match(/<img[^>]+alt\s*=\s*["']([^"']+)["']/i) || [])[1];
-    const titulo = limpa(titAttr || m[4]) || limpa(alt) || mm[1].replace(/[-_]+/g, " ");
+    const doEndereco = mm[1].replace(/^\d+[-_]+/, "").replace(/[-_]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    const titulo = limpa(titAttr || m[4]) || limpa(alt) || doEndereco;
     const chave = href.replace(/\/$/, "");
     const v = achados.get(chave) || { href, titulo: "", capa: "" };
     if (titulo.length > v.titulo.length && titulo.length < 140) v.titulo = titulo;
@@ -114,7 +115,7 @@ export async function buscarObra(site, nomes, fetchPage, http) {
       const achados = extrair(html, site.url);
       if (!achados.length) { mortos.add(i); continue; }
       const bons = achados.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
-      if (bons.length) return bons.slice(0, 8);
+      if (bons.length) { await capaDaObra(bons[0], fetchPage); return bons.slice(0, 8); }
     }
   }
   return semResposta();
@@ -203,4 +204,16 @@ export async function ultimoCapApi(obraUrl, http) {
   const r = await buscaApi(site, q, http);
   const x = r.find(o => o.href.replace(/\/$/, "").endsWith("/" + slug));
   return x ? x.ultimo : null;
+}
+
+// Capa pela página da obra (imagem de compartilhamento), para sites que não mostram capa na busca
+async function capaDaObra(r, fetchPage) {
+  if (!r || r.capa || !fetchPage) return;
+  try {
+    const html = await fetchPage(r.href);
+    const m = html.match(/<meta[^>]+(?:property|name)\s*=\s*["'](?:og:image|twitter:image)["'][^>]*content\s*=\s*["']([^"']+)["']/i)
+      || html.match(/<meta[^>]+content\s*=\s*["']([^"']+)["'][^>]*(?:property|name)\s*=\s*["'](?:og:image|twitter:image)["']/i);
+    if (m) r.capa = new URL(m[1].replace(/&amp;/g, "&"), r.href).href;
+    if (/^\d+\s/.test(r.titulo)) { const t = html.match(/<meta[^>]+property\s*=\s*["']og:title["'][^>]*content\s*=\s*["']([^"']+)["']/i); if (t) r.titulo = limpa(t[1]).replace(/\s*[-|–].*$/, "") || r.titulo; }
+  } catch (e) { }
 }

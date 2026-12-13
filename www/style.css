@@ -1246,3 +1246,7 @@ body.arrastando #grid{touch-action:none}
 .amselo svg{width:13px;height:13px}
 @media (min-width:1100px){ .vitrine .amselo{font-size:15px;padding:6px 14px 6px 11px;gap:7px} .vitrine .amselo svg{width:16px;height:16px} }
 .ssite .serro{display:block;font-size:10px;opacity:.7;word-break:break-all;margin-top:2px}
+.sling{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;margin-left:auto;padding:4px 8px;border:1.5px solid #5b3fd0;border-radius:8px;text-align:center;line-height:1.25;white-space:nowrap}
+.sling b{font-size:11px;color:#5b3fd0}.sling small{font-size:10px;color:var(--ink);opacity:.75}
+.sling + .sthumb{margin-left:8px}
+.ssite .stx{min-width:0}
