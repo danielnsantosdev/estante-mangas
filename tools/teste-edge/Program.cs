@@ -12,7 +12,7 @@ static class Programa
     static void Main()
     {
         Application.EnableVisualStyles();
-        var janela = new Form { Text = "Teste — Manga Dash no Edge do Windows", Width = 1200, Height = 860, StartPosition = FormStartPosition.CenterScreen };
+        var janela = new Form { Text = "Teste 2 — Manga Dash no Edge do Windows", Width = 1200, Height = 860, StartPosition = FormStartPosition.CenterScreen };
         var web = new WebView2 { Dock = DockStyle.Fill };
         web.CreationProperties = new CoreWebView2CreationProperties
         {
@@ -25,6 +25,15 @@ static class Programa
             {
                 await web.EnsureCoreWebView2Async();
                 web.CoreWebView2.NewWindowRequested += (o, a) => { a.Handled = true; };   // pop-ups de anúncio não abrem
+                // a janela não sai do Manga Dash: anúncio que tenta levar para outro site é barrado
+                web.CoreWebView2.NavigationStarting += (o, a) =>
+                {
+                    Uri u;
+                    if (!Uri.TryCreate(a.Uri, UriKind.Absolute, out u)) { a.Cancel = true; return; }
+                    string h = u.Host.ToLowerInvariant();
+                    bool ok = h == "mangadash.net" || h.EndsWith(".mangadash.net") || h.EndsWith("challenges.cloudflare.com");
+                    if (!ok) a.Cancel = true;
+                };
                 web.CoreWebView2.DocumentTitleChanged += (o, a) => { janela.Text = "Teste Edge — " + web.CoreWebView2.DocumentTitle; };
                 web.CoreWebView2.Navigate("https://mangadash.net/");
             }
