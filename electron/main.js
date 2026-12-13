@@ -54,6 +54,19 @@ ipcMain.handle("fetch-text", async (_e, url) => {
     return txt.slice(0, 3 * 1024 * 1024);
   } finally { clearTimeout(t); }
 });
+// Tradução: baixa a imagem de uma página do capítulo (até 15 MB, 20 s) para o leitor de balões.
+ipcMain.handle("fetch-bin", async (_e, req) => {
+  const { url, referer } = req || {};
+  if (!/^https?:\/\//i.test(String(url || ""))) throw new Error("url");
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const r = await net.fetch(url, { signal: ctrl.signal, headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", Accept: "image/avif,image/webp,image/*,*/*;q=0.8", ...(referer ? { Referer: String(referer) } : {}) } });
+    if (!r.ok) throw new Error("http " + r.status);
+    const ab = await r.arrayBuffer();
+    if (ab.byteLength > 15 * 1024 * 1024) throw new Error("imagem grande demais");
+    return { tipo: r.headers.get("content-type") || "image/jpeg", b64: Buffer.from(ab).toString("base64") };
+  } finally { clearTimeout(t); }
+});
 // Consultas ao catálogo (AniList, MyAnimeList, MangaDex) e ao tradutor. Só esses endereços são permitidos.
 const API_OK = ["graphql.anilist.co", "api.jikan.moe", "api.mangadex.org", "api.mymemory.translated.net", "api.giphy.com", "api.klipy.com", "kitsu.app", "kitsu.io", "wallhaven.cc", "lycantoons.com"];
 ipcMain.handle("http", async (_e, req) => {

@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("estanteNative", {
   fetchText: (url) => ipcRenderer.invoke("fetch-text", String(url || "")),
   http: (req) => ipcRenderer.invoke("http", req || {}),
+  fetchBin: (url, referer) => ipcRenderer.invoke("fetch-bin", { url: String(url || ""), referer: String(referer || "") }),
   leitor: {
     abrir: (o) => ipcRenderer.invoke("leitor-abrir", o || {}),
     ajustar: (topo) => ipcRenderer.invoke("leitor-ajustar", topo),

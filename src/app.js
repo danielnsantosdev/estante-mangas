@@ -18,6 +18,7 @@ import { MARCOS, cenaMarco } from "./marcos.js";
 import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido, ehPaginaDeObra, moldeDireto, ultimoCapApi } from "./sites.js";
 import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_MUSICA } from "./som.js";
 import { registerPlugin } from "@capacitor/core";
+import { traduzirCapitulo, mostrarTraducao } from "./traducao.js";
 import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
 
 const STATUS = {
@@ -1319,8 +1320,10 @@ async function abrirLeitor(id, href, alt = null) {
   fecharLeitorUI();
   let host = ""; try { host = new URL(href).hostname.replace(/^www\./, ""); } catch (e) {}
   const capIni = Number(it.chapter) || 0;
+  // tradução por IA: por enquanto só no PC e só nos sites em inglês
+  const podeTraduzir = !!(nat && window.estanteNative && window.estanteNative.fetchBin && SITES_LEITURA.some(x => x.ingles && href.startsWith(x.url)));
   const bar = document.createElement("div"); bar.id = "leitorBar";
-  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}${alt ? " · no lugar do " + esc(alt.de) : ""}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>${nat ? `<button type="button" class="lfora" title="Se o site travar (verificação de robô, página que não abre), abre este capítulo no seu navegador">Abrir no navegador</button>` : ""}`;
+  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}${alt ? " · no lugar do " + esc(alt.de) : ""}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>${nat ? `<button type="button" class="lfora" title="Se o site travar (verificação de robô, página que não abre), abre este capítulo no seu navegador">Abrir no navegador</button>` : ""}${podeTraduzir ? `<button type="button" class="lfora ltrad" title="Traduz os balões para o português">Traduzir</button>` : ""}`;
   document.body.appendChild(bar); document.body.classList.add("lendo");
   const obra = fixLink(it.link);
   const st = { id, alt: !!alt, cap: capIni, capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
@@ -1329,6 +1332,37 @@ async function abrirLeitor(id, href, alt = null) {
   // PC: saída de emergência para sites que barram o navegador do app (abre no Chrome / navegador padrão)
   const bFora = bar.querySelector(".lfora");
   if (bFora) bFora.onclick = () => { const u = st.ultimo || href; try { window.open(u, "_blank"); } catch (e) {} };
+  // ---------- tradução ----------
+  const bTrad = bar.querySelector(".ltrad");
+  st.trad = { on: false, rodando: false, mostrando: true, feito: "" };
+  const execPag = async (code) => { const v = await nat.executar(code); try { return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+  const rotulo = (t) => { if (bTrad) bTrad.textContent = t; };
+  st.traduzirAgora = async () => {
+    if (!bTrad || st.trad.rodando || leitorAberto !== st) return;
+    const pag = st.ultimo || href;
+    st.trad.rodando = true; st.trad.mostrando = true; rotulo("Traduzindo…");
+    try {
+      const r = await traduzirCapitulo({
+        executar: execPag,
+        baixarImagem: (src, ref) => window.estanteNative.fetchBin(src, ref),
+        token: () => currentUser.getIdToken(),
+        progresso: (f, n) => rotulo(`Traduzindo ${f}/${n}`),
+        cancelado: () => leitorAberto !== st || (st.ultimo && st.ultimo !== pag),
+      });
+      st.trad.feito = pag;
+      rotulo(r.baloes ? "Ver original" : "Sem balões");
+    } catch (e) {
+      rotulo("Traduzir"); st.trad.on = false;
+      toast(String((e && e.message) || e) === "login" ? "Entre na sua conta para traduzir." : "Não consegui traduzir: " + String((e && e.message) || e), 4500);
+    } finally { st.trad.rodando = false; }
+  };
+  if (bTrad) bTrad.onclick = async () => {
+    if (st.trad.rodando) return;
+    if (!st.trad.on || st.trad.feito !== (st.ultimo || href)) { st.trad.on = true; return st.traduzirAgora(); }
+    st.trad.mostrando = !st.trad.mostrando;
+    await mostrarTraducao(execPag, st.trad.mostrando);
+    rotulo(st.trad.mostrando ? "Ver original" : "Ver tradução");
+  };
   const onEv = (ev) => {
     if (leitorAberto !== st) return;
     if (ev.tipo === "bloqueio") { st.nNat = ev.n; nb.textContent = st.nNat + st.nJs; return; }
@@ -1338,7 +1372,7 @@ async function abrirLeitor(id, href, alt = null) {
       if (!st.pronto) { if (h) st.hosts.add(h); }
       else if (h && !hostOk(st, h)) { st.nJs++; nb.textContent = st.nNat + st.nJs; if (st.ultimo) executarNoLeitor(st, `location.replace(${JSON.stringify(st.ultimo)})`); return; }
       if (h && hostOk(st, h)) st.ultimo = ev.url;
-      if (ev.tipo === "pagina" && ev.sub === "carregou") { st.pronto = true; executarNoLeitor(st, LIMPA_JS); }
+      if (ev.tipo === "pagina" && ev.sub === "carregou") { st.pronto = true; executarNoLeitor(st, LIMPA_JS); if (st.trad && st.trad.on && st.traduzirAgora && st.trad.feito !== ev.url) setTimeout(() => st.traduzirAgora(), 1500); }
     }
     if (ev.tipo === "erro") { const sm = bar.querySelector(".ltit small"); if (sm) sm.textContent = `${host} · não carregou (${ev.texto || ev.codigo})`; return; }
     if (ev.tipo === "pagina") {
