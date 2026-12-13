@@ -495,6 +495,7 @@ function latestFromHtml(html) {
   const add = (n) => { n = parseFloat(String(n).replace(",", ".")); if (isFinite(n) && n > 0 && n < 100000 && (max === null || n > max)) max = n; };
   for (const m of html.matchAll(/href\s*=\s*["'][^"']*?[/_-](?:cap(?:itulo)?|chapter|chap)[-_/.]?(\d{1,5})(?:[-.](\d{1,2}))?(?=[/"'?#]|$)/gi)) add(m[2] ? m[1] + "." + m[2] : m[1]);
   for (const m of html.matchAll(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,2})?)/gi)) add(m[1]);
+  for (const m of html.matchAll(/href\s*=\s*["'][^"']*\/Read\d_[^"'\/]*_(\d{1,5})(?:[.](\d{1,2}))?["']/gi)) add(m[2] ? m[1] + "." + m[2] : m[1]);   // MangaFreak
   return max;
 }
 // molde do link de capítulo: o salvo no mangá (vale em todos os aparelhos) ou o que este aparelho descobriu
@@ -1393,7 +1394,7 @@ async function lerEmOutroSite(it) {
     toast(`O ${meu.nome} não abre no PC. Procurando a obra em outro site…`, 4000);
     const nomes = [it.title, it.titulo2, ...String(it.alias || "").split("|")].map(x => String(x || "").trim()).filter(Boolean);
     alt = null;
-    for (const st of SITES_LEITURA.filter(x => !BARRAM_NO_PC.includes(x.id))) {
+    for (const st of SITES_LEITURA.filter(x => !BARRAM_NO_PC.includes(x.id) && !x.ingles)) {   // só sites em português
       let r; try { r = await buscarObra(st, nomes, fetchSite, httpSite); } catch (e) { continue; }
       if (!r || !r.length) continue;
       const obra = r[0].href;

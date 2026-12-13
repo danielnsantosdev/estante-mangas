@@ -7,6 +7,8 @@ export const SITES_LEITURA = [
   { id: "mb", nome: "Mangás Brasuka", url: "https://mangasbrasuka.org", sigla: "MB", cor: "#1f8a4c", obs: "" },
   // api: o site tem busca própria (a mesma que o site usa) → o app procura por ela.
   // capDireto: o capítulo é só o número depois da obra (…/series/obra/104), sem a palavra "capítulo".
+  // molde "freak": capítulo = /Read1_<Obra>_<número> (o nome da obra vem da página /Manga/<Obra>)
+  { id: "mf", nome: "MangaFreak", url: "https://ww3.mangafreak.me", sigla: "MF", cor: "#0f5c8c", obs: "Em inglês. Catálogo grande e capítulos novos rápidos.", busca: (q) => `/Find/${enc(q)}`, molde: "freak", ingles: true },
   { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "Manhwas em português. Capítulos novos saem antes para quem é VIP do site.", api: "lycan", capDireto: true },
 ];
 
@@ -14,9 +16,10 @@ export const SITES_LEITURA = [
 export function siteDe(url) { try { const h = new URL(url).hostname.replace(/^www\./, ""); return SITES_LEITURA.find(x => new URL(x.url).hostname.replace(/^www\./, "") === h) || null; } catch (e) { return null; } }
 // Molde de capítulo para sites "capDireto": página da obra + "/{n}". Só vale para esses sites.
 export function moldeDireto(obraUrl) {
-  const st = siteDe(obraUrl); if (!st || !st.capDireto) return null;
+  const st = siteDe(obraUrl); if (!st || !(st.capDireto || st.molde)) return null;
   try { const u = new URL(obraUrl); const p = u.pathname.replace(/\/$/, "");
     if (!RX_OBRA.test(p)) return null;
+    if (st.molde === "freak") { const nome = p.split("/").pop(); return nome ? { t: u.origin + "/Read1_" + nome + "_{n}", s: "." } : null; }
     return { t: u.origin + p + "/{n}", s: "." }; } catch (e) { return null; }
 }
 
@@ -164,7 +167,10 @@ export function linkCapitulo(molde, n) {
 export function moldeValido(molde, obraUrl) {
   if (!ehPaginaDeObra(obraUrl)) return false;
   try { const t = new URL(molde.t.replace("{n}", "1")), o = new URL(obraUrl);
-    return t.hostname === o.hostname && t.pathname.startsWith(o.pathname.replace(/\/$/, "") + "/"); } catch (e) { return false; }
+    if (t.hostname !== o.hostname) return false;
+    // MangaFreak: o capítulo fica fora da pasta da obra, mas é exatamente o molde que o próprio app monta
+    const st = siteDe(obraUrl); if (st && st.molde === "freak") { const d = moldeDireto(obraUrl); return !!d && d.t === molde.t; }
+    return t.pathname.startsWith(o.pathname.replace(/\/$/, "") + "/"); } catch (e) { return false; }
 }
 
 // Página de uma obra de verdade (e não a busca ou a página inicial do site)
