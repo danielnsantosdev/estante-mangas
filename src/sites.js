@@ -5,11 +5,9 @@ export const SITES_LEITURA = [
   { id: "nx", nome: "Nexus Toons", url: "https://nexustoons.com", sigla: "NX", cor: "#141414", obs: "" },
   { id: "md", nome: "Manga Dash", url: "https://mangadash.net", sigla: "MD", cor: "#5b3fd0", obs: "", busca: (q) => `/search?q=${enc(q)}` },
   { id: "mb", nome: "Mangás Brasuka", url: "https://mangasbrasuka.org", sigla: "MB", cor: "#1f8a4c", obs: "" },
-  // semBusca: o app não procura dentro do site (a busca deles não funciona por fora) → a pessoa abre o site e cola o link.
+  // api: o site tem busca própria (a mesma que o site usa) → o app procura por ela.
   // capDireto: o capítulo é só o número depois da obra (…/series/obra/104), sem a palavra "capítulo".
-  // EM TESTE (fora da lista até achar a obra sozinho):
-  // { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "Manhwas em português. Capítulos novos saem antes para quem é VIP do site.", semBusca: true, capDireto: true },
-  // { id: "sk", nome: "Sakura Mangás", url: "https://sakuramangas.org", sigla: "SK", cor: "#d6457e", obs: "Mangás japoneses em português. Os nomes costumam estar em japonês (ex.: Sangatsu no Lion).", semBusca: true, capDireto: true },
+  { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "Manhwas em português. Capítulos novos saem antes para quem é VIP do site.", api: "lycan", capDireto: true },
 ];
 
 // Site cadastrado a partir de um link
@@ -63,15 +61,25 @@ function extrair(html, base) {
 
 // Procura a obra no site por todos os nomes dela (o do card e os do catálogo: inglês, japonês, português…).
 // Devolve [{href, titulo, capa}] com os mais parecidos primeiro.
-export async function buscarObra(site, nomes, fetchPage) {
+export async function buscarObra(site, nomes, fetchPage, http) {
   const lista0 = (Array.isArray(nomes) ? nomes : [nomes]).map(x => String(x || "").trim()).filter(x => x.length >= 2);
   const vistos = new Set(), lista = [];
   for (const n of lista0) { const k = norm(n); if (k && !vistos.has(k)) { vistos.add(k); lista.push(n); } }
-  if (!lista.length || site.semBusca) return [];
+  if (!lista.length) return [];
   const alvos = lista.map(norm);
   // "Nano Machine" e "Nanomachine" contam como o mesmo nome
   const junto = (x) => x.replace(/ /g, "");
-  const pont = (r) => { const t = norm(r.titulo), tj = junto(t); let m = 0; for (const a of alvos) { const aj = junto(a); m = Math.max(m, t === a || tj === aj ? 3 : tj.startsWith(aj) || aj.startsWith(tj) ? 2 : tj.includes(aj) || aj.includes(tj) ? 1 : 0); } return m; };
+  const pont1 = (tt) => { const t = norm(tt), tj = junto(t); if (!t) return 0; let m = 0; for (const a of alvos) { const aj = junto(a); m = Math.max(m, t === a || tj === aj ? 3 : tj.startsWith(aj) || aj.startsWith(tj) ? 2 : tj.includes(aj) || aj.includes(tj) ? 1 : 0); } return m; };
+  const pont = (r) => Math.max(pont1(r.titulo), pont1(r.alt));
+  if (site.api) {
+    if (!http) return [];
+    for (const q of lista.slice(0, 6)) {
+      let achados; try { achados = await buscaApi(site, q, http); } catch (e) { continue; }
+      const bons = achados.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
+      if (bons.length) return bons.slice(0, 8);
+    }
+    return [];
+  }
   // Um caminho de busca só "funciona" se trouxer a obra procurada: alguns sites ignoram a busca
   // e devolvem a página inicial cheia de mangás (era isso que travava o Manga Dash).
   let mortos = new Set();
@@ -134,4 +142,27 @@ export function ehPaginaDeObra(url) {
     if (/[?&](s|q|search|busca|pesquisa)=/i.test(u.search)) return false;
     if (/\/(search|busca|pesquisa|procurar)(\/|$)/i.test(p)) return false;
     return true; } catch (e) { return false; }
+}
+
+// ---------- sites com busca própria ----------
+const UA_PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
+// Faz a mesma consulta que a caixa de busca do site faz. Devolve [{href, titulo, alt, capa, ultimo}]
+async function buscaApi(site, q, http) {
+  if (site.api === "lycan") {
+    const txt = await http(site.url + "/api/series", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", "User-Agent": UA_PC, Referer: site.url + "/" }, body: JSON.stringify({ search: q, limit: 12 }) });
+    const d = JSON.parse(txt); const lista = (d && d.series) || [];
+    return lista.filter(x => x && x.slug).map(x => ({ href: site.url + "/series/" + x.slug, titulo: limpa(x.title || x.original_title || x.slug), alt: limpa(x.original_title || ""), capa: x.coverUrl || "", ultimo: capDoNome((x.last_chapters || [])[0]) }));
+  }
+  return [];
+}
+const capDoNome = (t) => { const m = String(t || "").match(/(\d{1,5}(?:[.,]\d{1,2})?)/); return m ? parseFloat(m[1].replace(",", ".")) : null; };
+// Último capítulo da obra pela busca própria do site (para o aviso de capítulo novo). null se não der.
+export async function ultimoCapApi(obraUrl, http) {
+  const site = siteDe(obraUrl); if (!site || !site.api || !http) return null;
+  let slug = ""; try { slug = new URL(obraUrl).pathname.replace(/\/$/, "").split("/").pop(); } catch (e) { return null; }
+  if (!slug) return null;
+  const q = slug.replace(/-\d{6,}$/, "").replace(/-/g, " ");
+  const r = await buscaApi(site, q, http);
+  const x = r.find(o => o.href.replace(/\/$/, "").endsWith("/" + slug));
+  return x ? x.ultimo : null;
 }
