@@ -81,21 +81,24 @@ export async function buscarObra(site, nomes, fetchPage, http) {
   const alvos = lista.map(norm);
   // "Nano Machine" e "Nanomachine" contam como o mesmo nome
   const junto = (x) => x.replace(/ /g, "");
-  const pont1 = (tt) => { const t = norm(tt), tj = junto(t); if (!t) return 0; let m = 0; for (const a of alvos) { const aj = junto(a); m = Math.max(m, t === a || tj === aj ? 3 : tj.startsWith(aj) || aj.startsWith(tj) ? 2 : tj.includes(aj) || aj.includes(tj) ? 1 : 0); } return m; };
+  // quase igual (1–2 letras de diferença: "Nano Machine" ≈ "Nano Mashin") também vale
+  const pont1 = (tt) => { const t = norm(tt), tj = junto(t); if (!t) return 0; let m = 0; for (const a of alvos) { const aj = junto(a); m = Math.max(m, t === a || tj === aj ? 3 : quaseIgual(tj, aj) || tj.startsWith(aj) || aj.startsWith(tj) ? 2 : tj.includes(aj) || aj.includes(tj) ? 1 : 0); } return m; };
   const pont = (r) => Math.max(pont1(r.titulo), pont1(r.alt));
   // 1º os nomes inteiros (todas as línguas); se nada bater, versões curtas de cada nome
   // ("Nanomachine" → "nano", "Trash of the Count's Family" → "trash", "O Lixo da Família do Conde" → "lixo").
   const cheios = lista.slice(0, 10);
   const curtos = [...new Set(lista.flatMap(curtosDe))].filter(c => !cheios.some(n => norm(n) === c)).slice(0, 8);
   const consultas = [...cheios, ...curtos];
+  let respondeu = false;
+  const semResposta = () => { const r = []; if (!respondeu) r.falhou = true; return r; };
   if (site.api) {
-    if (!http) return [];
+    if (!http) return semResposta();
     for (const q of consultas) {
-      let achados; try { achados = await buscaApi(site, q, http); } catch (e) { continue; }
+      let achados; try { achados = await buscaApi(site, q, http); respondeu = true; } catch (e) { continue; }
       const bons = achados.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
       if (bons.length) return bons.slice(0, 8);
     }
-    return [];
+    return semResposta();
   }
   // Um caminho de busca só "funciona" se trouxer a obra procurada: alguns sites ignoram a busca
   // e devolvem a página inicial cheia de mangás (era isso que travava o Manga Dash).
@@ -104,14 +107,26 @@ export async function buscarObra(site, nomes, fetchPage, http) {
     const cams = buscasDo(site, q);
     for (let i = 0; i < cams.length; i++) {
       if (mortos.has(i)) continue;
-      let html; try { html = await fetchPage(site.url + cams[i]); } catch (e) { mortos.add(i); continue; }
+      let html; try { html = await fetchPage(site.url + cams[i]); respondeu = true; } catch (e) { mortos.add(i); continue; }
       const achados = extrair(html, site.url);
       if (!achados.length) { mortos.add(i); continue; }
       const bons = achados.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
       if (bons.length) return bons.slice(0, 8);
     }
   }
-  return [];
+  return semResposta();
+}
+// Dois nomes (já sem espaços) quase iguais: nomes de 6+ letras com até 1 letra diferente a cada 6 (arredondado para cima).
+function quaseIgual(a, b) {
+  if (a.length < 6 || b.length < 6 || Math.abs(a.length - b.length) > 2) return false;
+  const lim = Math.ceil(Math.max(a.length, b.length) / 6);
+  let ant = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let menor = i;
+    for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(ant[j] + 1, cur[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < menor) menor = cur[j]; }
+    if (menor > lim) return false; ant = cur;
+  }
+  return ant[b.length] <= lim;
 }
 
 // A partir da página da obra, descobre o "molde" do link de capítulo.

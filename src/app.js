@@ -1149,7 +1149,9 @@ function abrirFolhaSites(titulo, aplicar, manual) {
       : `Achei em ${ok.length} de ${total} sites. Toque no site para escolher.`;
     const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}<span class="sinfo" data-i="${st.id}" title="Observações">i</span></button>`; };
     const linhaPend = (st) => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span>${pode ? `<span class="sest"><span class="sgira mini"></span>procurando</span>` : `<span class="sinfo" data-i="${st.id}" title="Observações">i</span>`}</button>`;
-    const linhaNao = (st) => `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>não tem esta obra</small></span><span class="sest">✕</span></button>`;
+    const linhaNao = (st) => achados[st.id].falhou
+      ? `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>o site não respondeu · toque para tentar de novo</small></span><span class="sest">↻</span></button>`
+      : `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>não tem esta obra</small></span><span class="sest">✕</span></button>`;
     corpo.innerHTML = `<h3>Onde você vai ler?</h3><p class="ssub">${sub}</p>
       ${ok.map(linhaOk).join("")}${pend.map(linhaPend).join("")}
       ${nao.length ? `<div class="ssep">Não encontrado</div>${nao.map(linhaNao).join("")}` : ""}
@@ -1158,6 +1160,7 @@ function abrirFolhaSites(titulo, aplicar, manual) {
     corpo.querySelectorAll(".sinfo").forEach(i => i.onclick = (e) => { e.stopPropagation(); const st = SITES_LEITURA.find(x => x.id === i.dataset.i); toast(st && st.obs ? st.obs : "Sem observações sobre este site por enquanto."); });
     corpo.querySelectorAll(".ssite").forEach(b => b.onclick = () => {
       const st = SITES_LEITURA.find(x => x.id === b.dataset.s), r = achados[st.id];
+      if (r && r.falhou) { delete achados[st.id]; return procurar(st); }
       if (r && r.length === 1) { aplicar(r[0].href); fechar(); return; }
       if (r && r.length > 1) return mostrar(st, r);
       if (r && !r.length) return naoAchou(st, `Não achei “${esc(nome)}” no ${esc(st.nome)}${nomes.length > 1 ? " (procurei também pelos outros nomes da obra)" : ""}.`);
@@ -1191,6 +1194,7 @@ function abrirFolhaSites(titulo, aplicar, manual) {
     let cancel = false; corpo.querySelector(".svolta").onclick = () => { cancel = true; lista(); };
     let res = achados[st.id]; if (!res) { try { res = await buscarObra(st, nomes, fetchPage, httpReq); } catch (e) { res = []; } achados[st.id] = res; }
     if (cancel || !document.body.contains(vela)) return;
+    if (!res.length && res.falhou) { delete achados[st.id]; return naoAchou(st, `O ${esc(st.nome)} não respondeu agora. Tente de novo daqui a pouco.`); }
     if (!res.length) return naoAchou(st, `Não achei “${esc(nome)}” no ${esc(st.nome)}${nomes.length > 1 ? " (procurei também pelos outros nomes da obra)" : ""}.`);
     if (res.length === 1) { aplicar(res[0].href); fechar(); return; }
     mostrar(st, res);
