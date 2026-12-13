@@ -1309,18 +1309,20 @@ function limpa(){
  if(document.body&&getComputedStyle(document.body).overflow==='hidden'&&!document.querySelector('[class*="modal"][open]'))document.body.style.overflow='';}
 limpa();var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(limpa,250);}).observe(document.documentElement,{childList:true,subtree:true});
 return 'ok';})()`;
-async function abrirLeitor(id, href) {
-  const it = items.get(id); if (!it) return false;
+async function abrirLeitor(id, href, alt = null) {
+  const it0 = items.get(id); if (!it0) return false;
+  // alt: lendo a mesma obra em outro site (PC, quando o site do card barra o app). O card continua com o site dele.
+  const it = alt ? { ...it0, link: alt.link, capTpl: alt.t || "", capSep: alt.s || ".", capUrl: "", capUrlN: 0 } : it0;
   const nat = window.estanteNative && window.estanteNative.leitor, plug = nat ? null : plugLeitor();
   if (!nat && !plug) return false;
   fecharLeitorUI();
   let host = ""; try { host = new URL(href).hostname.replace(/^www\./, ""); } catch (e) {}
   const capIni = Number(it.chapter) || 0;
   const bar = document.createElement("div"); bar.id = "leitorBar";
-  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>${nat ? `<button type="button" class="lfora" title="Se o site travar (verificação de robô, página que não abre), abre este capítulo no seu navegador">Abrir no navegador</button>` : ""}`;
+  bar.innerHTML = `<button type="button" class="lvolta">‹ Estante</button><span class="ltit"><b>${esc(it.title)}</b><small>${esc(host)}${alt ? " · no lugar do " + esc(alt.de) : ""}</small></span><span class="lcap">${capIni ? "Cap. " + esc(fmtCap(capIni)) : "Lendo"}</span><span class="lescudo" title="Pop-ups e anúncios bloqueados">🛡️<i>0</i></span>${nat ? `<button type="button" class="lfora" title="Se o site travar (verificação de robô, página que não abre), abre este capítulo no seu navegador">Abrir no navegador</button>` : ""}`;
   document.body.appendChild(bar); document.body.classList.add("lendo");
   const obra = fixLink(it.link);
-  const st = { id, cap: capIni, capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
+  const st = { id, alt: !!alt, cap: capIni, capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
   leitorAberto = st;
   const chip = bar.querySelector(".lcap"), nb = bar.querySelector(".lescudo i");
   // PC: saída de emergência para sites que barram o navegador do app (abre no Chrome / navegador padrão)
@@ -1341,12 +1343,12 @@ async function abrirLeitor(id, href) {
     if (ev.tipo === "pagina") {
       if (st.irCap && ev.sub === "carregou" && mesmaPagina(ev.url, obra)) { const n0 = st.irCap; st.irCap = null; executarNoLeitor(st, codigoIrCap(n0)); }
       if (mesmaPagina(ev.url, obra)) return;            // na página da obra, o título não é de capítulo
-      const n = capDaUrl(ev.url, items.get(id) || it) ?? capDoTexto(ev.texto);
+      const n = capDaUrl(ev.url, alt ? it : (items.get(id) || it)) ?? capDoTexto(ev.texto);
       if (n != null) st.urls[n] = ev.url;
       if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); salvarLeitura(st); }
       return;
     }
-    const n = capDaUrl(ev.url, items.get(id) || it);
+    const n = capDaUrl(ev.url, alt ? it : (items.get(id) || it));
     if (n != null) st.urls[n] = ev.url;
     if (n != null && n !== st.cap) { st.cap = n; chip.textContent = "Cap. " + fmtCap(n); chip.classList.remove("pula"); void chip.offsetWidth; chip.classList.add("pula"); salvarLeitura(st); }
   };
@@ -1376,12 +1378,46 @@ function fecharLeitorUI() {
   const b = $("#leitorBar"); if (b) b.remove(); document.body.classList.remove("lendo");
   return st;
 }
+// ---------- PC: sites que barram a janela de leitura do app (Manga Dash) ----------
+// No PC, o Manga Dash não abre na janela de leitura (verificação de robô). Em vez de travar, o "Ler" abre a
+// mesma obra em outro site cadastrado, já no capítulo do card. O card continua com o Manga Dash (no celular
+// ele funciona). O site achado fica guardado neste computador para as próximas vezes.
+const BARRAM_NO_PC = ["md"];
+async function lerEmOutroSite(it) {
+  if (!(window.estanteNative && window.estanteNative.leitor)) return null;
+  const lk = fixLink(it.link); if (!lk) return null;
+  const meu = SITES_LEITURA.find(x => lk.startsWith(x.url)); if (!meu || !BARRAM_NO_PC.includes(meu.id)) return null;
+  const chave = "estante-alt-" + it.id;
+  let alt = null; try { alt = JSON.parse(localStorage.getItem(chave) || "null"); } catch (e) { }
+  if (!alt || alt.para !== lk) {
+    toast(`O ${meu.nome} não abre no PC. Procurando a obra em outro site…`, 4000);
+    const nomes = [it.title, it.titulo2, ...String(it.alias || "").split("|")].map(x => String(x || "").trim()).filter(Boolean);
+    alt = null;
+    for (const st of SITES_LEITURA.filter(x => !BARRAM_NO_PC.includes(x.id))) {
+      let r; try { r = await buscarObra(st, nomes, fetchSite, httpSite); } catch (e) { continue; }
+      if (!r || !r.length) continue;
+      const obra = r[0].href;
+      let m = moldeDireto(obra);
+      if (!m) { try { m = moldeCapitulo(await fetchSite(obra), obra); } catch (e) { m = null; } }
+      if (m && !moldeValido(m, obra)) m = null;
+      alt = { para: lk, link: obra, t: m ? m.t : "", s: m ? m.s : ".", nome: st.nome };
+      break;
+    }
+    if (!alt) { toast(`Não achei esta obra em outro site. Abrindo no ${meu.nome}.`, 3500); return null; }
+    try { localStorage.setItem(chave, JSON.stringify(alt)); } catch (e) { }
+  }
+  const cap = Number(it.chapter) || 0;
+  const href = (alt.t && cap > 0 && linkCapitulo({ t: alt.t, s: alt.s }, cap)) || alt.link;
+  toast(`Abrindo no ${alt.nome} (o ${meu.nome} não abre no PC).`, 3000);
+  return { href, alt: { link: alt.link, t: alt.t, s: alt.s, de: meu.nome } };
+}
+
 // Grava o progresso enquanto lê (não espera fechar a janela), para o outro aparelho já receber.
 // Só avança: nunca grava um capítulo menor que o que já está salvo (que pode ter vindo do outro aparelho).
 function gravarLeitura(st) {
   const it = items.get(st.id); if (!it || !st.cap) return null;
   const atual = Number(it.chapter) || 0;
-  const url = st.urls[st.cap] && !mesmaPagina(st.urls[st.cap], fixLink(it.link)) ? st.urls[st.cap] : "";
+  const url = !st.alt && st.urls[st.cap] && !mesmaPagina(st.urls[st.cap], fixLink(it.link)) ? st.urls[st.cap] : "";   // lendo em outro site: o card guarda só o capítulo
   if (st.cap > atual) {
     commit(st.id, { chapter: st.cap, lastReadAt: Date.now(), ...(url ? { capUrl: url, capUrlN: st.cap } : {}) });
     return true;
@@ -4374,7 +4410,18 @@ $("#grid").addEventListener("click", (e) => {
   }
   const it = items.get(id); if (!it) return;
   const c = Number(it.chapter) || 0;
-  if (act === "read") { if (leitorDisponivel()) { e.preventDefault(); const href = btn.getAttribute("href"); abrirLeitor(id, href).then(ok => { if (!ok) window.open(href, "_blank"); }); return; } markSeen(id); return; }
+  if (act === "read") {
+    if (leitorDisponivel()) {
+      e.preventDefault(); const href = btn.getAttribute("href");
+      (async () => {
+        const outro = await lerEmOutroSite(it).catch(() => null);
+        const ok = outro ? await abrirLeitor(id, outro.href, outro.alt) : await abrirLeitor(id, href);
+        if (!ok) window.open(outro ? outro.href : href, "_blank");
+      })();
+      return;
+    }
+    markSeen(id); return;
+  }
   if (act === "info") { e.preventDefault(); openInfo(id); return; }
   if (act === "warnimg" || act === "warnlink") { e.preventDefault(); e.stopPropagation(); avisoCard(id, act); return; }
   if (act === "vis") { e.preventDefault(); trocarPrivado(id, !it.privado); return; }
