@@ -1,0 +1,33 @@
+# Publica o servidor intermediário da tradução na Cloudflare (plano grátis) e confere se está no ar.
+name: Servidor da tradução (Cloudflare)
+on:
+  workflow_dispatch:
+  push:
+    paths: ["cloudflare/traducao/**", ".github/workflows/servidor-traducao.yml"]
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Publicar
+        working-directory: cloudflare/traducao
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
+      - name: Guardar a chave do DeepL no servidor
+        working-directory: cloudflare/traducao
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEEPL_KEY: ${{ secrets.DEEPL_KEY }}
+        run: printf '%s' "$DEEPL_KEY" | npx --yes wrangler@4 secret put DEEPL_KEY
+      - name: Conferir
+        run: |
+          sleep 8
+          curl -s https://estante-traducao.danielnsantos99.workers.dev/saude
+          echo
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://estante-traducao.danielnsantos99.workers.dev/traduzir -H 'Content-Type: application/json' -d '{"textos":["hello"]}')
+          echo "Sem login: $code (tem que ser 401)"
