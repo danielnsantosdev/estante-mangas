@@ -586,7 +586,7 @@ function comNavegador(fn) {
     try { return await fn(url, opt); }
     catch (e) {
       if (/http 404|http 410/.test(String(e && e.message))) throw e;   // página que não existe: não é recusa
-      const r = await viaNavegador(url, opt).catch(() => { throw e; });
+      const r = await viaNavegador(url, opt).catch((e2) => { throw new Error(`${(e && e.message) || e} | janela: ${(e2 && e2.message) || e2}`); });
       sitesNav.add(o); try { localStorage.setItem(NAV_KEY, JSON.stringify([...sitesNav])); } catch (e2) { }
       return r;
     }
@@ -1183,7 +1183,7 @@ function abrirFolhaSites(titulo, aplicar, manual) {
     const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}<span class="sinfo" data-i="${st.id}" title="Observações">i</span></button>`; };
     const linhaPend = (st) => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span>${pode ? `<span class="sest"><span class="sgira mini"></span>procurando</span>` : `<span class="sinfo" data-i="${st.id}" title="Observações">i</span>`}</button>`;
     const linhaNao = (st) => achados[st.id].falhou
-      ? `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>sem resposta · tentar novamente</small></span><span class="sest">↻</span></button>`
+      ? `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>sem resposta · tentar novamente</small>${achados[st.id].erro ? `<small class="serro">${esc(achados[st.id].erro)}</small>` : ""}</span><span class="sest">↻</span></button>`
       : `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>não tem esta obra</small></span><span class="sest">✕</span></button>`;
     corpo.innerHTML = `<h3>Onde você vai ler?</h3><p class="ssub">${sub}</p>
       ${ok.map(linhaOk).join("")}${pend.map(linhaPend).join("")}

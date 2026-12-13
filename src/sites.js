@@ -89,12 +89,12 @@ export async function buscarObra(site, nomes, fetchPage, http) {
   const cheios = lista.slice(0, 10);
   const curtos = [...new Set(lista.flatMap(curtosDe))].filter(c => !cheios.some(n => norm(n) === c)).slice(0, 8);
   const consultas = [...cheios, ...curtos];
-  let respondeu = false;
-  const semResposta = () => { const r = []; if (!respondeu) r.falhou = true; return r; };
+  let respondeu = false, ultimoErro = "";
+  const semResposta = () => { const r = []; if (!respondeu) { r.falhou = true; r.erro = ultimoErro; } return r; };
   if (site.api) {
     if (!http) return semResposta();
     for (const q of consultas) {
-      let achados; try { achados = await buscaApi(site, q, http); respondeu = true; } catch (e) { continue; }
+      let achados; try { achados = await buscaApi(site, q, http); respondeu = true; } catch (e) { ultimoErro = String((e && e.message) || e).slice(0, 120); continue; }
       const bons = achados.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
       if (bons.length) return bons.slice(0, 8);
     }
@@ -107,7 +107,7 @@ export async function buscarObra(site, nomes, fetchPage, http) {
     const cams = buscasDo(site, q);
     for (let i = 0; i < cams.length; i++) {
       if (mortos.has(i)) continue;
-      let html; try { html = await fetchPage(site.url + cams[i]); respondeu = true; } catch (e) { mortos.add(i); continue; }
+      let html; try { html = await fetchPage(site.url + cams[i]); respondeu = true; } catch (e) { ultimoErro = String((e && e.message) || e).slice(0, 120); mortos.add(i); continue; }
       const achados = extrair(html, site.url);
       if (!achados.length) { mortos.add(i); continue; }
       const bons = achados.filter(r => pont(r) > 0).sort((a, b) => pont(b) - pont(a) || a.titulo.length - b.titulo.length);
