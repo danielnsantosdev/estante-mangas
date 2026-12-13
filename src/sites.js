@@ -181,7 +181,7 @@ const UA_PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHT
 // Faz a mesma consulta que a caixa de busca do site faz. Devolve [{href, titulo, alt, capa, ultimo}]
 async function buscaApi(site, q, http) {
   if (site.api === "lycan") {
-    const txt = await http(site.url + "/api/series", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", "User-Agent": UA_PC, Referer: site.url + "/" }, body: JSON.stringify({ search: q, limit: 12 }) });
+    const txt = await http(site.url + "/api/series", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/plain, */*", "Accept-Language": "pt-BR,pt;q=0.9", "User-Agent": UA_PC, Origin: site.url, Referer: site.url + "/" }, body: JSON.stringify({ search: q, limit: 12 }) });
     const d = JSON.parse(txt); const lista = (d && d.series) || [];
     return lista.filter(x => x && x.slug).map(x => ({ href: site.url + "/series/" + x.slug, titulo: limpa(x.title || x.original_title || x.slug), alt: limpa(x.original_title || ""), capa: x.coverUrl || "", ultimo: capDoNome((x.last_chapters || [])[0]) }));
   }
