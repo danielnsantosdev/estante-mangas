@@ -7,8 +7,9 @@ export const SITES_LEITURA = [
   { id: "mb", nome: "Mangás Brasuka", url: "https://mangasbrasuka.org", sigla: "MB", cor: "#1f8a4c", obs: "" },
   // semBusca: o app não procura dentro do site (a busca deles não funciona por fora) → a pessoa abre o site e cola o link.
   // capDireto: o capítulo é só o número depois da obra (…/series/obra/104), sem a palavra "capítulo".
-  { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "Manhwas em português. Capítulos novos saem antes para quem é VIP do site.", semBusca: true, capDireto: true },
-  { id: "sk", nome: "Sakura Mangás", url: "https://sakuramangas.org", sigla: "SK", cor: "#d6457e", obs: "Mangás japoneses em português. Os nomes costumam estar em japonês (ex.: Sangatsu no Lion).", semBusca: true, capDireto: true },
+  // EM TESTE (fora da lista até achar a obra sozinho):
+  // { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "Manhwas em português. Capítulos novos saem antes para quem é VIP do site.", semBusca: true, capDireto: true },
+  // { id: "sk", nome: "Sakura Mangás", url: "https://sakuramangas.org", sigla: "SK", cor: "#d6457e", obs: "Mangás japoneses em português. Os nomes costumam estar em japonês (ex.: Sangatsu no Lion).", semBusca: true, capDireto: true },
 ];
 
 // Site cadastrado a partir de um link
