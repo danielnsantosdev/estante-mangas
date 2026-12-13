@@ -120,14 +120,16 @@ export async function traduzirCapitulo({ executar, baixarImagem, token, progress
   const lista = await executar(LISTA_JS);
   const imgs = (lista && lista.imgs) || [];
   if (!imgs.length) throw new Error("não achei as páginas do capítulo");
-  let feitas = 0, baloes = 0;
+  let feitas = 0, baloes = 0, falhas = 0, ultimoErro = "";
   progresso && progresso(0, imgs.length);
   for (const im of imgs) {
     if (cancelado && cancelado()) return { feitas, total: imgs.length, baloes };
     let pagina = null;
     try { pagina = JSON.parse(localStorage.getItem(CACHE + im.src) || "null"); } catch (e) { }
     if (!pagina) {
-      const bin = await baixarImagem(im.src, lista.url);
+      let bin;
+      try { bin = await baixarImagem(im.src, lista.url); }
+      catch (e) { falhas++; ultimoErro = String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); progresso && progresso(++feitas, imgs.length); continue; }   // pula só esta imagem
       const dataUrl = `data:${bin.tipo || "image/jpeg"};base64,${bin.b64}`;
       const dim = await new Promise((ok) => { const i = new Image(); i.onload = () => ok({ nw: i.naturalWidth, nh: i.naturalHeight }); i.onerror = () => ok({ nw: im.nw, nh: im.nh }); i.src = dataUrl; });
       const caixas = await lerPagina(dataUrl);
@@ -140,6 +142,7 @@ export async function traduzirCapitulo({ executar, baixarImagem, token, progress
     await executar(`window.__estTrad && window.__estTrad.por(${JSON.stringify(im.src)}, ${pagina.nw}, ${pagina.nh}, ${JSON.stringify(pagina.caixas)})`);
     feitas++; progresso && progresso(feitas, imgs.length);
   }
-  return { feitas, total: imgs.length, baloes };
+  if (falhas && falhas === imgs.length) throw new Error("não consegui baixar as páginas — " + ultimoErro);
+  return { feitas, total: imgs.length, baloes, falhas };
 }
 export const mostrarTraducao = (executar, ligado) => executar(`window.__estTrad ? window.__estTrad.ligar(${ligado ? "true" : "false"}) : false`);
