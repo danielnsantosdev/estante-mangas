@@ -401,7 +401,7 @@ a.btn{color:inherit;text-decoration:none}
   .vitrine .vtin{grid-area:in;padding:0 28px 26px}
   .vitrine .vthead{margin-top:-64px;gap:18px}
   .vitrine .vthead .vtav{width:130px;height:130px;font-size:48px;border-width:5px;outline-width:3px}
-  .vitrine .vtname b{font-size:32px}
+  .vitrine .vtname b{font-size:26px}
   .vitrine .vtname small{font-size:16px}
   .vitrine .vtbio{font-size:18px;margin-top:14px}
   .vitrine .vtcnt{font-size:15px;gap:8px 18px}
@@ -1305,3 +1305,14 @@ html.dens-alta .cnota{font-size:9px;padding:2px 4px}
 .cimop small{position:absolute;top:8px;left:8px;background:var(--ink);color:var(--card);font-size:9.5px;font-weight:800;border-radius:5px;padding:2px 5px}
 .cimop.on{outline:3px solid var(--c-lendo);outline-offset:1px}
 .cimbts{display:flex;gap:8px}.cimbts .btn{flex:1}
+
+/* selo "Membro fundador": vidro fosco, borda preta, letras pretas que acendem uma por uma (sem sombra) */
+.vfund{display:block;line-height:0}
+.vfund:empty{display:none}
+.selo-fund{display:inline-flex;align-items:center;margin:5px 0 3px;padding:5px 13px 4px;border:1.5px solid #111;border-radius:7px;background:linear-gradient(180deg,rgba(255,255,255,.85) 0%,rgba(255,255,255,.45) 48%,rgba(235,232,244,.55) 52%,rgba(255,255,255,.7) 100%);-webkit-backdrop-filter:blur(8px) saturate(1.4);backdrop-filter:blur(8px) saturate(1.4);font:700 10.5px Cinzel,serif;letter-spacing:2.4px;line-height:1.35;text-transform:uppercase;white-space:nowrap}
+.selo-fund i{font-style:normal;color:#111016;animation:fundLetra 6s ease-in-out infinite;animation-delay:calc(var(--i) * .11s)}
+@keyframes fundLetra{0%,100%{color:#111016}5%{color:#8d89a0}8%{color:#c9c4da}11%{color:#8d89a0}16%{color:#111016}}
+@media (prefers-reduced-motion:reduce){.selo-fund i{animation:none}}
+/* administrador: botão do selo */
+.mini.fundbt{font-size:11px;font-weight:800;padding:0 8px}
+.mini.fundbt.on{background:#111;color:#fff}

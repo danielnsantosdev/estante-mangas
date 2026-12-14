@@ -974,7 +974,7 @@ function render() {
   $("#addBtn").classList.toggle("hidden", !!ui.visit);
   const vt = $("#vitrine"), vkey = ui.visit && !ui.visit.loading ? ui.visit.uid : "";
   vt.classList.toggle("hidden", !vkey);
-  if (vkey && vt.dataset.uid !== vkey) { vt.dataset.uid = vkey; vt.innerHTML = vitrineHTML(ui.visit.perfil || { apelido: ui.visit.apelido }, ui.visit.items, true); ligarVitrine(vt, ui.visit.items); pintarAmigoVisita(); }
+  if (vkey && vt.dataset.uid !== vkey) { vt.dataset.uid = vkey; vt.innerHTML = vitrineHTML(ui.visit.perfil || { apelido: ui.visit.apelido }, ui.visit.items, true, vkey); ligarVitrine(vt, ui.visit.items); pintarFundador(vt); pintarAmigoVisita(); }
   if (!vkey) { vt.dataset.uid = ""; vt.innerHTML = ""; }
   updateBell();
   const grid = $("#grid"), empty = $("#empty");
@@ -1910,6 +1910,15 @@ function inviteText(email) {
     `2) Abra, toque em "Primeiro acesso" e use o e-mail ${email}\n` +
     `3) Confirme o e-mail pelo link que chegar e pronto!`;
 }
+async function alternarFundador(uid, nome, bt) {
+  const era = await eFundador(uid);
+  try {
+    if (era) await deleteDoc(doc(db, "fundadores", uid));
+    else await setDoc(doc(db, "fundadores", uid), { desde: Date.now(), nome: String(nome || "").slice(0, 60) });
+    fundCache[uid] = !era; if (bt) bt.classList.toggle("on", !era);
+    toast(era ? "Selo de membro fundador retirado." : "Agora é membro fundador!", 2500);
+  } catch (e) { toast("Não foi possível agora (sem internet ou sem permissão)."); }
+}
 function openAdmin() {
   let unsubInv = null;
   openModal(`
@@ -1921,7 +1930,8 @@ function openAdmin() {
         <label class="f">Nome <span style="font-weight:500;color:var(--muted)">(opcional)</span><input name="nome" maxlength="60" placeholder="Ex.: João"></label>
         <button class="btn primary" type="submit">+ Liberar acesso</button>
       </form>
-      <div style="font-size:13px;font-weight:800;margin-top:6px">Pessoas liberadas</div>
+      <div class="acct" style="justify-content:space-between"><div><b>Você</b><small>Selo de membro fundador na sua vitrine</small></div><button class="mini fundbt" id="fundEu" title="Membro fundador">Fundador</button></div>
+      <div style="font-size:13px;font-weight:800;margin-top:6px">Pessoas liberadas <span style="font-weight:600;color:var(--muted)">· toque em "Fundador" para dar ou tirar o selo</span></div>
       <div id="invList" class="menu-list"><div class="hint">Carregando…</div></div>
       <button class="btn" id="copyLink">🔗 Copiar link de download</button>
     </div>`, (root) => {
@@ -1933,14 +1943,18 @@ function openAdmin() {
         <div class="acct" style="justify-content:space-between" data-email="${esc(d.id)}">
           <div><b>${esc(v.nome || d.id)}</b><small>${esc(d.id)}</small></div>
           <div style="display:flex;gap:6px;flex:none">
+            ${v.uid ? `<button class="mini fundbt" data-inv="fund" data-uid="${esc(v.uid)}" data-nome="${esc(v.nome || d.id)}" title="Membro fundador">Fundador</button>` : ""}
             <button class="mini" data-inv="copy" title="Copiar convite">📋</button>
             <button class="mini" data-inv="del" title="Remover acesso" style="color:var(--red)">✕</button>
           </div>
         </div>`; }).join("");
+      list.querySelectorAll(".fundbt").forEach(bt => { delete fundCache[bt.dataset.uid]; eFundador(bt.dataset.uid).then(sim => bt.classList.toggle("on", sim)); });
     }, () => { list.innerHTML = `<div class="err">Sem permissão. Confira se seu e-mail está certo nas regras do servidor.</div>`; });
+    { const eu = root.querySelector("#fundEu"); if (eu) { eFundador(currentUser.uid).then(sim => eu.classList.toggle("on", sim)); eu.onclick = () => alternarFundador(currentUser.uid, "Você", eu); } }
     list.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-inv]"); if (!b) return;
       const email = b.closest("[data-email]").dataset.email;
+      if (b.dataset.inv === "fund") { await alternarFundador(b.dataset.uid, b.dataset.nome, b); return; }
       if (b.dataset.inv === "copy") { toast(await copyText(inviteText(email)) ? "Convite copiado! Cole no WhatsApp." : "Não consegui copiar."); return; }
       if (b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Remover?"; b.style.background = "var(--red)"; b.style.color = "#fff"; return; }
       try {
@@ -2507,7 +2521,7 @@ function openPeople(tab = "perfil", o = {}) {
   const tabs = `<div class="ctabs">${[["perfil", "Meu perfil"], ["pessoas", "Comunidade"], ["ranking", "Ranking"], ["forum", "Fórum"]].map(([k, l]) => `<button type="button" class="chip ${tab === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>`;
   let corpo = "";
   if (tab === "perfil") corpo = `
-      ${p.apelido ? `<div class="vitrine mine">${vitrineHTML(p, soVisiveis(), false)}</div>
+      ${p.apelido ? `<div class="vitrine mine">${vitrineHTML(p, soVisiveis(), false, currentUser.uid)}</div>
       <button type="button" class="btn primary" id="vtEdit" style="width:100%">✏️ Editar vitrine</button>
       <p class="hint" style="margin-top:-4px">É assim que as pessoas veem o seu perfil.</p>` : ""}
       <div class="sect">
@@ -2542,7 +2556,7 @@ function openPeople(tab = "perfil", o = {}) {
     if (tab !== "perfil") return;
     montarAmigos(root);
     const vtm = root.querySelector(".vitrine.mine");
-    if (vtm) ligarVitrine(vtm, soVisiveis(), true);
+    if (vtm) { ligarVitrine(vtm, soVisiveis(), true); pintarFundador(vtm); }
     const ve = root.querySelector("#vtEdit"); if (ve) ve.onclick = () => abrirFilho(openVitrineEdit);
     const fb = root.querySelector("#fotoBtn");
     if (fb) fb.onclick = () => abrirFilho(openFotoEdit);
@@ -3924,7 +3938,19 @@ function capaMini(it, cls) {
   const cv = safeCover(it.cover);
   return cv ? `<img class="${cls}" src="${esc(cv)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="${cls} vph">${esc((it.title || "?").slice(0, 1).toUpperCase())}</span>`;
 }
-function vitrineHTML(p, its, visita) {
+// ---------- selo "Membro fundador" (o administrador escolhe quem recebe) ----------
+const fundCache = {};
+const seloFundador = () => `<span class="selo-fund" title="Membro fundador"><span class="tx">${[..."Membro fundador"].map((c, i) => `<i style="--i:${i}">${c === " " ? "&nbsp;" : c}</i>`).join("")}</span></span>`;
+async function eFundador(uid) {
+  if (!uid) return false;
+  if (uid in fundCache) return fundCache[uid];
+  try { fundCache[uid] = (await getDoc(doc(db, "fundadores", uid))).exists(); } catch (e) { fundCache[uid] = false; }
+  return fundCache[uid];
+}
+function pintarFundador(root) {
+  (root || document).querySelectorAll("[data-fund]").forEach(el => eFundador(el.dataset.fund).then(sim => { if (el.isConnected) el.innerHTML = sim ? seloFundador() : ""; }));
+}
+function vitrineHTML(p, its, visita, uid) {
   const cor = CORES[p.cor] || CORES.roxo, bn = safeBanner(p.banner);
   const todos = [...its.values()];
   const cnt = { lendo: 0, fila: 0, pausado: 0, concluido: 0 }; todos.forEach(it => { cnt[stOf(it)] = (cnt[stOf(it)] || 0) + 1; });
@@ -3937,7 +3963,7 @@ function vitrineHTML(p, its, visita) {
   <div class="vt" style="--vt:${cor}">
     <div class="vtban">${bn ? midiaBanner(bn, p.bannerPos) : ""}</div>
     <div class="vtin">
-      <div class="vthead">${avatarHTML(p.foto, p.apelido, "vtav")}<div class="vtname"><span class="vtnl"><b>@${esc(p.apelido || "")}</b>${visita ? `<span class="vtselo" id="vtSelo"></span>` : ""}</span>${p.membroDesde ? `<small>Membro desde ${mesAno(p.membroDesde)}</small>` : ""}</div>${visita ? `<span class="vtamigo" id="vtAmigo"></span>` : ""}</div>
+      <div class="vthead">${avatarHTML(p.foto, p.apelido, "vtav")}<div class="vtname"><span class="vtnl"><b>@${esc(p.apelido || "")}</b>${visita ? `<span class="vtselo" id="vtSelo"></span>` : ""}</span>${uid ? `<span class="vfund" data-fund="${esc(uid)}"></span>` : ""}${p.membroDesde ? `<small>Membro desde ${mesAno(p.membroDesde)}</small>` : ""}</div>${visita ? `<span class="vtamigo" id="vtAmigo"></span>` : ""}</div>
       ${p.bio ? `<p class="vtbio">${esc(p.bio)}</p>` : ""}
       <div class="vtcnt"><span><i style="background:var(--c-lendo)"></i>${cnt.lendo} lendo</span><span><i style="background:var(--c-fila)"></i>${cnt.fila} na fila</span><span><i style="background:var(--c-pausa)"></i>${plural(cnt.pausado, "pausado", "pausados")}</span><span><i style="background:var(--c-fim)"></i>${plural(cnt.concluido, "concluído", "concluídos")}</span></div>
       ${favs.length ? `<div class="vtsec">Mangás favoritos</div><div class="vtfavs">${favs.map(it => `<button type="button" class="vtfav" data-mid="${esc(it.id)}">${capaMini(it, "vtfc")}<span>${esc(it.title)}</span></button>`).join("")}</div>` : ""}
