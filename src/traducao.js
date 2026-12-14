@@ -7,7 +7,7 @@
 
 const SERVIDOR = "https://estante-traducao.danielnsantos99.workers.dev";
 const TESS_JS = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
-const VERSAO = "v4:";   // trocar apaga o cache antigo (leituras feitas com o método anterior)
+const VERSAO = "v5:";   // trocar apaga o cache antigo (leituras feitas com o método anterior)
 
 let tessWorker = null, tessCarregando = null;
 async function leitorDeTexto() {
@@ -156,8 +156,9 @@ export function limparPixels(px, w, h) {
   let x0 = w, x1 = 0, y0 = h, y1 = 0, letras = 0;
   for (let i = 0, q = 0; i < n; i++, q += 4) {
     if (balao[i] || !fora[i]) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (!balao[i] && !fora[i]) { px[q] = px[q + 1] = px[q + 2] = 255; letras++; }
-    else if (balao[i]) { px[q] = px[q + 1] = px[q + 2] = 255; }   // interior do balão branco limpo (some o "fantasma" das letras)
+    if (!balao[i] && !fora[i]) { px[q] = px[q + 1] = px[q + 2] = 255; px[q + 3] = 255; letras++; }
+    else if (balao[i]) { px[q] = px[q + 1] = px[q + 2] = 255; px[q + 3] = 255; }
+    else px[q + 3] = 0;   // fora do balão: transparente, o desenho original aparece por baixo   // interior do balão branco limpo (some o "fantasma" das letras)
   }
   // área livre para o texto: retângulo que cabe dentro do balão (linhas do meio, do lado mais estreito)
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1, ya = Math.round(y0 + bh * 0.14), yb = Math.round(y1 - bh * 0.14);
@@ -184,7 +185,7 @@ function balaoLimpo(im, b) {
   const d = g.getImageData(0, 0, w, h);
   const r = limparPixels(d.data, w, h); if (!r || !r.letras) return null;
   g.putImageData(d, 0, 0);
-  const img = w * h < 90000 ? cv.toDataURL("image/png") : cv.toDataURL("image/jpeg", 0.93);
+  const img = cv.toDataURL("image/png");   // png: precisa da transparência
   return { x, y, w, h, img, tx: x + r.texto.x, ty: y + r.texto.y, tw: r.texto.w, th: r.texto.h };
 }
 
@@ -248,10 +249,12 @@ async function traduzirTextos(textos, token, contexto) {
 // ---------- desenhando por cima das páginas (código que roda dentro da página do site) ----------
 const PAGINA_JS = `(function(){
   if (window.__estTrad) return true;
-  try { var st = document.createElement('style'); st.textContent = "@font-face{font-family:'EstanteLetreiro';src:url('https://cdn.jsdelivr.net/fontsource/fonts/comic-neue@latest/latin-700-normal.woff2') format('woff2');font-weight:700}.est-trad .est-b{position:absolute;pointer-events:auto;cursor:pointer}.est-trad .est-b img{position:absolute;inset:0;width:100%;height:100%;display:block}.est-trad .est-t{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}.est-trad .est-t span{font-family:'EstanteLetreiro','Comic Neue','Comic Sans MS','Arial Narrow',Arial,sans-serif;font-weight:700;color:#111;line-height:1.1;word-break:normal;overflow-wrap:normal;hyphens:none;white-space:normal}.est-trad .est-b.en .est-t span{font-style:italic;color:#333}"; document.head.appendChild(st); } catch(e) {}
+  try { var st = document.createElement('style'); st.textContent = "@font-face{font-family:'EstanteLetreiro';src:url('https://cdn.jsdelivr.net/fontsource/fonts/comic-neue@latest/latin-700-normal.woff2') format('woff2');font-weight:700}.est-trad .est-b{position:absolute;pointer-events:auto;cursor:pointer}.est-trad .est-b img{position:absolute;inset:0;width:100%;height:100%;display:block}.est-trad .est-t{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}.est-trad .est-t span{font-family:'EstanteLetreiro','Comic Neue','Comic Sans MS','Arial Narrow',Arial,sans-serif;font-weight:700;color:#111;line-height:1.1;word-break:normal;overflow-wrap:normal;hyphens:none;white-space:normal;display:block;max-width:100%;margin:0;padding:0;letter-spacing:normal;text-transform:none;text-shadow:none}.est-trad .est-b.en .est-t span{font-style:italic;color:#333}"; document.head.appendChild(st); } catch(e) {}
   var dados = {}, ligado = true;
   function acha(src){ var L = document.images; for (var i=0;i<L.length;i++){ var im=L[i]; var s=im.currentSrc||im.src||''; if (s===src||im.getAttribute('data-src')===src||im.getAttribute('data-lazy-src')===src||im.getAttribute('data-original')===src) return im; } return null; }
-  function cabe(sp, box){ var f = parseFloat(sp.style.fontSize); var n=0; while ((sp.scrollHeight > box.clientHeight + 1 || sp.scrollWidth > box.clientWidth + 1) && f > 7 && n < 60){ f -= 0.5; sp.style.fontSize = f + 'px'; n++; } }
+  function grande(sp, box){ var a = sp.getBoundingClientRect(), b = box.getBoundingClientRect(); return a.height > b.height + 1 || sp.scrollWidth > box.clientWidth + 1 || a.width > b.width + 1; }
+  function cabe(sp, box){ var f = parseFloat(sp.style.fontSize); var n=0; while (grande(sp, box) && f > 6 && n < 80){ f -= 0.5; sp.style.fontSize = f + 'px'; n++; } }
+  var esperandoFonte = false;
   function desenha(src){
     var d = dados[src]; if (!d) return; var im = acha(src); if (!im) return;
     if (d.camada && d.camada.parentNode) d.camada.parentNode.removeChild(d.camada);
@@ -281,6 +284,7 @@ const PAGINA_JS = `(function(){
     });
     pai.appendChild(c); d.camada = c;
     c.querySelectorAll('.est-t').forEach(function(t){ cabe(t.firstChild, t); });
+    if (!esperandoFonte && document.fonts && document.fonts.status !== 'loaded') { esperandoFonte = true; document.fonts.ready.then(function(){ esperandoFonte = false; depois(); }); }
   }
   function tudo(){ for (var s in dados) desenha(s); }
   var tm = null; function depois(){ clearTimeout(tm); tm = setTimeout(tudo, 250); }
