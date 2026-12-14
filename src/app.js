@@ -2298,7 +2298,10 @@ function openInfo(mid) {
           : `<div class="urlrow"><select id="myNota" class="f-sel"><option value="">Escolha…</option>${NOTAS.map(n => `<option value="${n}" ${minha && parseNota(minha.nota) === n ? "selected" : ""}>⭐ ${fmtNota(n)}</option>`).join("")}</select><button class="btn primary" id="saveNota">${minha ? "Atualizar" : "Avaliar"}</button></div>
              ${minha ? `<button class="btn ghost" id="rmNota">Remover minha nota</button>` : ""}`}
       </div>
-      <button class="btn ${jaTenho ? "" : "primary"}" id="copyShelf" ${jaTenho ? "disabled" : ""}>${jaTenho ? "✓ Já está na sua estante" : "＋ Adicionar à minha estante (Na fila)"}</button>
+      ${jaTenho ? `<div class="jatem"><span class="jatemok">✓ Já está na sua estante</span><button type="button" class="btn" id="substShelf">Substituir pela versão de @${esc(ui.visit.apelido || "")}</button>
+        <div class="substconf hidden" id="substConf"><b>Substituir a sua versão?</b><ul><li>Vem: nome, capa, catálogo e site de leitura</li><li>Seu capítulo, nota e comentário são apagados</li><li>Volta para "Na fila", no mesmo lugar da estante</li></ul>
+        <div class="substbts"><button type="button" class="btn" id="substNao">Cancelar</button><button type="button" class="btn danger" id="substSim">Substituir</button></div></div></div>`
+        : `<button class="btn primary" id="copyShelf">＋ Adicionar à minha estante (Na fila)</button>`}
       <button class="btn ghost denbtn" id="denIt">🚩 Denunciar</button>`
       : `<div class="visrow"><button type="button" class="mini ic vis ${it.privado ? "priv" : ""}" id="visInfo">${icoVis(it.privado)}</button><span><b>${it.privado ? "Privado" : "Visível"}</b><small>${it.privado ? "Só você vê. Fica fora da estante pública, da vitrine e do ranking." : "Aparece para quem visita sua estante (se o seu perfil for público)."}</small></span></div>
       ${marcoDoItem(mid) ? `<button class="btn ghost" id="reverMarco">Rever a animação do marco ${marcoDoItem(mid)}</button>` : ""}
@@ -2341,14 +2344,33 @@ function openInfo(mid) {
       try { await updateDoc(doc(db, "users", visit.uid, "avaliacoes", mid), { [`notas.${me}`]: deleteField() }); deleteDoc(doc(db, "users", me, "minhasNotas", visit.uid + "_" + mid)).catch(() => {}); await refreshVisitAval(mid); toast("Sua nota foi removida."); openInfo(mid); }
       catch (e) { toast("Não foi possível remover."); }
     };
+    // vai o card completo (nome, capa, catálogo, site e o jeito de abrir o capítulo), mas zerado: cap. 0, sem nota, sem comentário, Na fila
+    const copia = () => ({ title: it.title, titulo2: it.titulo2 || "", alias: it.alias || "", catId: it.catId || "", cover: safeCover(it.cover), link: fixLink(it.link),
+      ...(it.capTpl && fixLink(it.link) ? { capTpl: String(it.capTpl), capSep: String(it.capSep || ".") } : {}), ...(it.capa18 ? { capa18: true } : {}),
+      status: "fila", chapter: 0, nota: null, comentario: "" });
     const cp = root.querySelector("#copyShelf");
-    if (cp && !jaTenho) cp.onclick = () => {
-      // vai o card completo (nome, capa, catálogo, site e o jeito de abrir o capítulo), mas zerado: cap. 0, sem nota, sem comentário, Na fila
-      create({ title: it.title, titulo2: it.titulo2 || "", alias: it.alias || "", catId: it.catId || "", cover: safeCover(it.cover), link: fixLink(it.link),
-        ...(it.capTpl && fixLink(it.link) ? { capTpl: String(it.capTpl), capSep: String(it.capSep || ".") } : {}), ...(it.capa18 ? { capa18: true } : {}),
-        status: "fila", chapter: 0, nota: null, comentario: "" });
-      toast("Adicionado à sua estante em Na fila!"); openInfo(mid);
-    };
+    if (cp) cp.onclick = () => { create(copia()); toast("Adicionado à sua estante em Na fila!"); openInfo(mid); };
+    // já tem a obra: substituir a sua pela desta estante (a sua deixa de existir, sem ir para a lixeira)
+    const sb = root.querySelector("#substShelf"), sc = root.querySelector("#substConf");
+    if (sb && sc) {
+      sb.onclick = () => { sb.classList.add("hidden"); sc.classList.remove("hidden"); };
+      root.querySelector("#substNao").onclick = () => { sc.classList.add("hidden"); sb.classList.remove("hidden"); };
+      root.querySelector("#substSim").onclick = async (ev) => {
+        const minha = [...items.values()].find(x => (it.catId && x.catId === it.catId) || norm(x.title) === norm(it.title));
+        if (!minha) { openInfo(mid); return; }
+        ev.currentTarget.disabled = true;
+        try {
+          clearTimeout(pending.get(minha.id)); pending.delete(minha.id);
+          await deleteDoc(doc(minha.privado ? colPriv : col, minha.id));
+          deleteDoc(doc(db, "users", currentUser.uid, "avaliacoes", minha.id)).catch(() => {});
+          items.delete(minha.id);
+          // mesmo lugar da estante: herda a posição e a data de quando foi adicionada
+          const pos = {}; for (const k of ["ordem", "createdAt"]) if (minha[k] != null) pos[k] = minha[k];
+          create({ ...copia(), ...pos, ...(minha.privado ? { privado: true } : {}) });
+          toast("Substituído! Agora está igual à versão de @" + (ui.visit ? ui.visit.apelido : "") + ".", 3500); openInfo(mid);
+        } catch (e2) { ev.currentTarget.disabled = false; toast("Não foi possível agora. Verifique a internet."); }
+      };
+    }
   }, { reabrir: () => openInfo(mid), chave: "info:" + mid });
 }
 

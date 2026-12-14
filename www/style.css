@@ -1277,3 +1277,11 @@ html.dens-alta .cnota{font-size:9px;padding:2px 4px}
 
 #appScreen header .logo.logo-inicio{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
 #appScreen header .logo.logo-inicio:active{transform:scale(.97)}
+
+/* já tem a obra: substituir pela versão da outra estante */
+.jatem{display:flex;flex-direction:column;gap:8px}
+.jatemok{font-size:13px;font-weight:700;color:var(--c-lendo);text-align:center}
+.substconf{border-top:1.5px dashed var(--soft);padding-top:10px;font-size:13px;line-height:1.5}
+.substconf ul{margin:4px 0 10px;padding-left:18px}
+.substbts{display:flex;gap:8px}.substbts .btn{flex:1}
+.btn.danger{background:var(--red);color:#fff}
