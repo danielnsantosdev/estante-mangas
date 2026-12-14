@@ -1914,9 +1914,9 @@ async function alternarFundador(uid, nome, bt) {
   const era = await eFundador(uid);
   try {
     if (era) await deleteDoc(doc(db, "fundadores", uid));
-    else await setDoc(doc(db, "fundadores", uid), { desde: Date.now(), nome: String(nome || "").slice(0, 60) });
-    fundCache[uid] = !era; if (bt) bt.classList.toggle("on", !era);
-    toast(era ? "Selo de membro fundador retirado." : "Agora é membro fundador!", 2500);
+    else await setDoc(doc(db, "fundadores", uid), { desde: Date.now(), nome: String(nome || "").slice(0, 60), titulo: uid === currentUser.uid ? "Fundador" : "Membro fundador" });
+    fundCache[uid] = era ? false : (uid === currentUser.uid ? "Fundador" : "Membro fundador"); if (bt) bt.classList.toggle("on", !era);
+    toast(era ? "Selo retirado." : (uid === currentUser.uid ? "Selo Fundador na sua vitrine!" : "Agora é membro fundador!"), 2500);
   } catch (e) { toast("Não foi possível agora (sem internet ou sem permissão)."); }
 }
 function openAdmin() {
@@ -1930,7 +1930,7 @@ function openAdmin() {
         <label class="f">Nome <span style="font-weight:500;color:var(--muted)">(opcional)</span><input name="nome" maxlength="60" placeholder="Ex.: João"></label>
         <button class="btn primary" type="submit">+ Liberar acesso</button>
       </form>
-      <div class="acct" style="justify-content:space-between"><div><b>Você</b><small>Selo de membro fundador na sua vitrine</small></div><button class="mini fundbt" id="fundEu" title="Membro fundador">Fundador</button></div>
+      <div class="acct" style="justify-content:space-between"><div><b>Você</b><small>Selo "Fundador" na sua vitrine</small></div><button class="mini fundbt" id="fundEu" title="Membro fundador">Fundador</button></div>
       <div style="font-size:13px;font-weight:800;margin-top:6px">Pessoas liberadas <span style="font-weight:600;color:var(--muted)">· toque em "Fundador" para dar ou tirar o selo</span></div>
       <div id="invList" class="menu-list"><div class="hint">Carregando…</div></div>
       <button class="btn" id="copyLink">🔗 Copiar link de download</button>
@@ -1948,9 +1948,9 @@ function openAdmin() {
             <button class="mini" data-inv="del" title="Remover acesso" style="color:var(--red)">✕</button>
           </div>
         </div>`; }).join("");
-      list.querySelectorAll(".fundbt").forEach(bt => { delete fundCache[bt.dataset.uid]; eFundador(bt.dataset.uid).then(sim => bt.classList.toggle("on", sim)); });
+      list.querySelectorAll(".fundbt").forEach(bt => { delete fundCache[bt.dataset.uid]; eFundador(bt.dataset.uid).then(sim => bt.classList.toggle("on", !!sim)); });
     }, () => { list.innerHTML = `<div class="err">Sem permissão. Confira se seu e-mail está certo nas regras do servidor.</div>`; });
-    { const eu = root.querySelector("#fundEu"); if (eu) { eFundador(currentUser.uid).then(sim => eu.classList.toggle("on", sim)); eu.onclick = () => alternarFundador(currentUser.uid, "Você", eu); } }
+    { const eu = root.querySelector("#fundEu"); if (eu) { eFundador(currentUser.uid).then(sim => eu.classList.toggle("on", !!sim)); eu.onclick = () => alternarFundador(currentUser.uid, "Você", eu); } }
     list.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-inv]"); if (!b) return;
       const email = b.closest("[data-email]").dataset.email;
@@ -3940,15 +3940,16 @@ function capaMini(it, cls) {
 }
 // ---------- selo "Membro fundador" (o administrador escolhe quem recebe) ----------
 const fundCache = {};
-const seloFundador = () => `<span class="selo-fund" title="Membro fundador"><span class="tx">${[..."Membro fundador"].map((c, i) => `<i style="--i:${i}">${c === " " ? "&nbsp;" : c}</i>`).join("")}</span></span>`;
+// você (administrador) = "Fundador"; quem você marcar = "Membro fundador"
+const seloFundador = (titulo) => `<span class="selo-fund" title="${esc(titulo)}"><span class="tx">${[...titulo].map((c, i) => `<i style="--i:${i}">${c === " " ? "&nbsp;" : c}</i>`).join("")}</span></span>`;
 async function eFundador(uid) {
   if (!uid) return false;
   if (uid in fundCache) return fundCache[uid];
-  try { fundCache[uid] = (await getDoc(doc(db, "fundadores", uid))).exists(); } catch (e) { fundCache[uid] = false; }
+  try { const d = await getDoc(doc(db, "fundadores", uid)); fundCache[uid] = d.exists() ? ((d.data() || {}).titulo === "Fundador" ? "Fundador" : "Membro fundador") : false; } catch (e) { fundCache[uid] = false; }
   return fundCache[uid];
 }
 function pintarFundador(root) {
-  (root || document).querySelectorAll("[data-fund]").forEach(el => eFundador(el.dataset.fund).then(sim => { if (el.isConnected) el.innerHTML = sim ? seloFundador() : ""; }));
+  (root || document).querySelectorAll("[data-fund]").forEach(el => eFundador(el.dataset.fund).then(sim => { if (el.isConnected) el.innerHTML = sim ? seloFundador(sim) : ""; }));
 }
 function vitrineHTML(p, its, visita, uid) {
   const cor = CORES[p.cor] || CORES.roxo, bn = safeBanner(p.banner);

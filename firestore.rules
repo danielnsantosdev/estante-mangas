@@ -103,7 +103,7 @@ service cloud.firestore {
     // ---------- membros fundadores: o administrador decide quem é ----------
     match /fundadores/{uid} {
       allow read: if acesso();
-      allow create, update: if admin() && request.resource.data.keys().hasOnly(['desde', 'nome']) && request.resource.data.desde is number && texto(request.resource.data, 'nome', 60);
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['desde', 'nome', 'titulo']) && request.resource.data.desde is number && texto(request.resource.data, 'nome', 60) && (!('titulo' in request.resource.data) || request.resource.data.titulo in ['Fundador', 'Membro fundador']);
       allow delete: if admin();
     }
 
