@@ -7,7 +7,7 @@
 
 const SERVIDOR = "https://estante-traducao.danielnsantos99.workers.dev";
 const TESS_JS = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
-const VERSAO = "v3:";   // trocar apaga o cache antigo (leituras feitas com o método anterior)
+const VERSAO = "v4:";   // trocar apaga o cache antigo (leituras feitas com o método anterior)
 
 let tessWorker = null, tessCarregando = null;
 async function leitorDeTexto() {
@@ -160,15 +160,18 @@ export function limparPixels(px, w, h) {
     else if (balao[i]) { px[q] = px[q + 1] = px[q + 2] = 255; }   // interior do balão branco limpo (some o "fantasma" das letras)
   }
   // área livre para o texto: retângulo que cabe dentro do balão (linhas do meio, do lado mais estreito)
-  const bh = y1 - y0 + 1, ya = Math.round(y0 + bh * 0.16), yb = Math.round(y1 - bh * 0.16);
-  let L = 0, R = w;
-  for (let y = ya; y <= yb; y++) {
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, ya = Math.round(y0 + bh * 0.14), yb = Math.round(y1 - bh * 0.14);
+  // largura útil: média das linhas do meio (35%–65% da altura), onde o balão é mais largo
+  let somaL = 0, somaR = 0, nl = 0;
+  for (let y = Math.round(y0 + bh * 0.35); y <= Math.round(y0 + bh * 0.65); y++) {
     let a = -1, b = -1;
     for (let x = 0; x < w; x++) { const i = y * w + x; if (balao[i] || !fora[i]) { if (a < 0) a = x; b = x; } }
-    if (a >= 0) { L = Math.max(L, a); R = Math.min(R, b); }
+    if (a >= 0) { somaL += a; somaR += b; nl++; }
   }
-  if (R - L < 12) { L = x0 + (x1 - x0) * 0.15; R = x1 - (x1 - x0) * 0.15; }
-  const folga = Math.max(2, (R - L) * 0.05);
+  let L = nl ? somaL / nl : x0, R = nl ? somaR / nl : x1;
+  const larg = R - L, minimo = bw * 0.6;
+  if (larg < minimo) { const c = (L + R) / 2; L = c - minimo / 2; R = c + minimo / 2; }
+  const folga = Math.max(2, (R - L) * 0.1);
   return { letras, texto: { x: L + folga, y: ya, w: Math.max(10, R - L - 2 * folga), h: Math.max(10, yb - ya) } };
 }
 function balaoLimpo(im, b) {
@@ -245,7 +248,7 @@ async function traduzirTextos(textos, token, contexto) {
 // ---------- desenhando por cima das páginas (código que roda dentro da página do site) ----------
 const PAGINA_JS = `(function(){
   if (window.__estTrad) return true;
-  try { var st = document.createElement('style'); st.textContent = "@font-face{font-family:'EstanteLetreiro';src:url('https://cdn.jsdelivr.net/fontsource/fonts/comic-neue@latest/latin-700-normal.woff2') format('woff2');font-weight:700}.est-trad .est-b{position:absolute;pointer-events:auto;cursor:pointer}.est-trad .est-b img{position:absolute;inset:0;width:100%;height:100%;display:block}.est-trad .est-t{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}.est-trad .est-t span{font-family:'EstanteLetreiro','Comic Neue','Comic Sans MS','Arial Narrow',Arial,sans-serif;font-weight:700;color:#111;line-height:1.1;word-break:break-word;hyphens:auto}.est-trad .est-b.en .est-t span{font-style:italic;color:#333}"; document.head.appendChild(st); } catch(e) {}
+  try { var st = document.createElement('style'); st.textContent = "@font-face{font-family:'EstanteLetreiro';src:url('https://cdn.jsdelivr.net/fontsource/fonts/comic-neue@latest/latin-700-normal.woff2') format('woff2');font-weight:700}.est-trad .est-b{position:absolute;pointer-events:auto;cursor:pointer}.est-trad .est-b img{position:absolute;inset:0;width:100%;height:100%;display:block}.est-trad .est-t{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}.est-trad .est-t span{font-family:'EstanteLetreiro','Comic Neue','Comic Sans MS','Arial Narrow',Arial,sans-serif;font-weight:700;color:#111;line-height:1.1;word-break:normal;overflow-wrap:normal;hyphens:none;white-space:normal}.est-trad .est-b.en .est-t span{font-style:italic;color:#333}"; document.head.appendChild(st); } catch(e) {}
   var dados = {}, ligado = true;
   function acha(src){ var L = document.images; for (var i=0;i<L.length;i++){ var im=L[i]; var s=im.currentSrc||im.src||''; if (s===src||im.getAttribute('data-src')===src||im.getAttribute('data-lazy-src')===src||im.getAttribute('data-original')===src) return im; } return null; }
   function cabe(sp, box){ var f = parseFloat(sp.style.fontSize); var n=0; while ((sp.scrollHeight > box.clientHeight + 1 || sp.scrollWidth > box.clientWidth + 1) && f > 7 && n < 60){ f -= 0.5; sp.style.fontSize = f + 'px'; n++; } }
@@ -255,7 +258,13 @@ const PAGINA_JS = `(function(){
     var r = im.getBoundingClientRect(); if (r.width < 50) return;
     var e = r.width / d.nw;
     var c = document.createElement('div'); c.className = 'est-trad';
-    c.style.cssText = 'position:absolute;left:'+(r.left+window.scrollX)+'px;top:'+(r.top+window.scrollY)+'px;width:'+r.width+'px;height:'+r.height+'px;pointer-events:none;z-index:2147483000;display:'+(ligado?'block':'none');
+    // presa no mesmo "pai" da imagem, na mesma posição dela: rola junto com a página
+    var pai = im.offsetParent || document.body;
+    var pr = pai.getBoundingClientRect();
+    var esq = r.left - pr.left + pai.scrollLeft - (pai.clientLeft || 0), topo = r.top - pr.top + pai.scrollTop - (pai.clientTop || 0);
+    if (pai === document.body || pai === document.documentElement) { esq = r.left + window.scrollX; topo = r.top + window.scrollY; }
+    else if (getComputedStyle(pai).position === 'static') pai.style.position = 'relative';
+    c.style.cssText = 'position:absolute;left:'+esq+'px;top:'+topo+'px;width:'+r.width+'px;height:'+r.height+'px;pointer-events:none;z-index:2147483000;display:'+(ligado?'block':'none');
     d.caixas.forEach(function(b){
       if (!b.pt) return;
       var bx = document.createElement('div'); bx.className = 'est-b';
@@ -270,7 +279,7 @@ const PAGINA_JS = `(function(){
       bx.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); var en = bx.classList.toggle('en'); sp.textContent = en ? b.en : b.pt.toUpperCase(); sp.style.fontSize = Math.max(9, Math.min(24, b.th*e/2.6)) + 'px'; cabe(sp, t); });
       c.appendChild(bx);
     });
-    document.body.appendChild(c); d.camada = c;
+    pai.appendChild(c); d.camada = c;
     c.querySelectorAll('.est-t').forEach(function(t){ cabe(t.firstChild, t); });
   }
   function tudo(){ for (var s in dados) desenha(s); }
