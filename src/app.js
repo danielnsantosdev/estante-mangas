@@ -1682,7 +1682,7 @@ function openEditor(id, opt = {}) {
     root.querySelector("#useUrl").onclick = useUrl;
     root.querySelector("#imgBusca").onclick = () => {
       const pn = root.querySelector("#imgPainel");
-      pn.innerHTML = `<div class="sect" style="margin-top:10px"><p class="hint">Capas e imagens de AniList, MyAnimeList, Kitsu e Wallhaven. Toque em uma para usar.</p>
+      pn.innerHTML = `<div class="sect" style="margin-top:10px"><p class="hint">Capas e imagens de AniList, MangaDex, MyAnimeList, Kitsu, Wallhaven e Danbooru. Toque em uma para usar.</p>
         <div class="urlrow"><input id="ibQ" placeholder="Nome da obra" value="${esc(titleInput.value)}"><button type="button" class="btn" id="ibGo">Buscar</button></div>
         <div id="ibRes" class="ibres"></div></div>`;
       const q = pn.querySelector("#ibQ"), res = pn.querySelector("#ibRes");
@@ -1690,12 +1690,15 @@ function openEditor(id, opt = {}) {
         const t = q.value.trim(); if (!t) { q.focus(); return; }
         if (!navigator.onLine) { res.innerHTML = `<p class="hint">Sem internet.</p>`; return; }
         res.innerHTML = `<p class="hint">Buscando…</p>`;
-        try {
-          const l = await buscaImagens(t, "capa");
-          res.innerHTML = l.length ? l.map(x => `<button type="button" class="ibopt" data-u="${esc(x.url)}" title="${esc(x.fonte)} · ${esc(x.nome)}"><img src="${esc(x.thumb || x.url)}" alt="" loading="lazy" referrerpolicy="no-referrer"><small>${esc(x.fonte)}</small></button>`).join("")
-            : `<p class="hint">Nada encontrado. Tente o nome em inglês ou japonês.</p>`;
+        const vez = (go.vez = (go.vez || 0) + 1);
+        const pintar = (l, fim) => {
+          if (vez !== go.vez) return;
+          res.innerHTML = l.length ? l.map(x => `<button type="button" class="ibopt${x.url === cover ? " on" : ""}" data-u="${esc(x.url)}" title="${esc(x.fonte)} · ${esc(x.nome)}"><img src="${esc(x.thumb || x.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.ibopt').remove()"><small>${esc(x.fonte)}</small></button>`).join("") + (fim ? "" : `<p class="hint">Buscando mais…</p>`)
+            : (fim ? `<p class="hint">Nada encontrado. Tente o nome em inglês, em japonês ou só parte do nome.</p>` : `<p class="hint">Buscando…</p>`);
           res.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { cover = safeCover(b.dataset.u); paintCover(); res.querySelectorAll("[data-u]").forEach(x => x.classList.toggle("on", x === b)); });
-        } catch (e) { res.innerHTML = `<p class="err">Não consegui buscar agora. Tente de novo.</p>`; }
+        };
+        try { pintar(await buscaImagens(t, "capa", (l) => pintar(l, false)), true); }
+        catch (e) { if (vez === go.vez) res.innerHTML = `<p class="err">Não consegui buscar agora. Tente de novo.</p>`; }
       };
       pn.querySelector("#ibGo").onclick = go;
       q.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
@@ -3946,7 +3949,7 @@ async function bannerDaGaleria(blob) {
     throw new Error("grande");
   } finally { URL.revokeObjectURL(url); }
 }
-// ---------- acervo de imagens dentro do app: AniList + MyAnimeList + Kitsu + Wallhaven ----------
+// ---------- acervo de imagens dentro do app: AniList + MangaDex + MyAnimeList + Kitsu + Wallhaven + Danbooru ----------
 const AL = (query, variables) => httpJSON("https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query, variables }) });
 const okUrl = (u) => typeof u === "string" && /^https:\/\//.test(u) && u.length <= 600;
 async function imgAniList(q, tipo) {   // tipo: "banner" (largas) ou "capa" (em pé)
@@ -3955,9 +3958,10 @@ async function imgAniList(q, tipo) {   // tipo: "banner" (largas) ou "capa" (em 
 }
 async function imgKitsu(q, tipo) {
   const out = [];
-  for (const t of ["manga", "anime"]) {
-    const j = await httpJSON(`https://kitsu.app/api/edge/${t}?filter%5Btext%5D=${encodeURIComponent(q)}&page%5Blimit%5D=8`, { headers: { Accept: "application/vnd.api+json" } });
-    for (const d of (j.data || [])) {
+  const js = await Promise.allSettled(["manga", "anime"].map(t => httpJSON(`https://kitsu.app/api/edge/${t}?filter%5Btext%5D=${encodeURIComponent(q)}&page%5Blimit%5D=8`, { headers: { Accept: "application/vnd.api+json" } })));
+  for (const r of js) {
+    if (r.status !== "fulfilled") continue;
+    for (const d of (r.value.data || [])) {
       const a = d.attributes || {}; if (a.nsfw) continue;
       const im = tipo === "banner" ? a.coverImage : a.posterImage;
       const url = im && (im.original || im.large);
@@ -3985,16 +3989,45 @@ async function imgWallhaven(q, tipo) {   // só conteúdo seguro (purity=100), c
     .filter(w => (w.dimension_x || 0) <= 4000).map(w => ({ url: w.path, thumb: w.thumbs && (w.thumbs.large || w.thumbs.small), nome: `${w.dimension_x}×${w.dimension_y}`, fonte: "Wallhaven", hd: (w.dimension_x || 0) >= 1920 }))
     .sort((a, b) => (b.hd ? 1 : 0) - (a.hd ? 1 : 0)).filter(x => okUrl(x.url));
 }
-// junta todas as fontes, sem repetir, intercalando para misturar
-async function buscaImagens(q, tipo) {
-  const tarefas = tipo === "banner" ? [imgAniList(q, "banner"), imgWallhaven(q, "banner"), imgKitsu(q, "banner")]
-    : [imgAniList(q, "capa"), imgMAL(q), imgKitsu(q, "capa"), imgWallhaven(q, "capa")];
-  const res = await Promise.allSettled(tarefas);
-  const listas = res.filter(r => r.status === "fulfilled").map(r => r.value);
-  if (!listas.length) throw new Error("falhou");
-  const out = [], vistos = new Set();
-  for (let i = 0; i < 40; i++) for (const l of listas) { const x = l[i]; if (x && !vistos.has(x.url)) { vistos.add(x.url); out.push(x); } }
-  return tipo === "banner" ? out.sort((a, b) => (b.hd ? 1 : 0) - (a.hd ? 1 : 0)) : out;
+async function imgMangaDex(q) {   // só capas (de todos os volumes), só conteúdo seguro
+  const j = await httpJSON(`https://api.mangadex.org/manga?title=${encodeURIComponent(q)}&limit=4&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&order%5Brelevance%5D=desc`);
+  const ids = (j.data || []).slice(0, 2).map(m => ({ id: m.id, nome: ((m.attributes && m.attributes.title && (m.attributes.title.en || Object.values(m.attributes.title)[0])) || "").trim() }));
+  const out = [];
+  const cs = await Promise.allSettled(ids.map(m => httpJSON(`https://api.mangadex.org/cover?manga%5B%5D=${m.id}&limit=40&order%5Bvolume%5D=asc`)));
+  cs.forEach((r, i) => {
+    if (r.status !== "fulfilled") return;
+    for (const c of (r.value.data || [])) {
+      const f = c.attributes && c.attributes.fileName; if (!f) continue;
+      const url = `https://uploads.mangadex.org/covers/${ids[i].id}/${f}`;
+      if (okUrl(url)) out.push({ url, thumb: url + ".512.jpg", nome: ids[i].nome + (c.attributes.volume ? " · vol. " + c.attributes.volume : ""), fonte: "MangaDex" });
+    }
+  });
+  return out;
+}
+async function imgDanbooru(q, tipo) {   // artes de fãs: só a classificação "geral" (sem nada adulto ou sugestivo)
+  const tag = q.toLowerCase().trim().replace(/[’']/g, "").replace(/\s+/g, "_");
+  const j = await httpJSON(`https://safebooru.donmai.us/posts.json?tags=${encodeURIComponent(tag + " rating:g")}&limit=40`);
+  return (Array.isArray(j) ? j : []).filter(p => p.rating === "g" && !p.is_banned && !p.is_deleted && /\.(jpe?g|png|webp)$/i.test(p.file_ext ? "." + p.file_ext : (p.file_url || "")))
+    .filter(p => { const r = (p.image_width || 1) / (p.image_height || 1); return tipo === "banner" ? r >= 1.4 : r <= 0.9; })
+    .map(p => ({ url: (p.image_width || 0) > 2500 ? (p.large_file_url || p.file_url) : (p.file_url || p.large_file_url), thumb: p.preview_file_url || p.large_file_url, nome: `${p.image_width}×${p.image_height}`, fonte: "Danbooru", hd: (p.image_width || 0) >= 1920 }))
+    .filter(x => okUrl(x.url));
+}
+// uma fonte que demora não pode travar as outras
+const comPrazo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("demorou")), ms))]);
+// junta todas as fontes, sem repetir, intercalando para misturar; vai mostrando conforme cada uma responde
+async function buscaImagens(q, tipo, aoChegar) {
+  const tarefas = tipo === "banner" ? [imgAniList(q, "banner"), imgWallhaven(q, "banner"), imgKitsu(q, "banner"), imgDanbooru(q, "banner")]
+    : [imgAniList(q, "capa"), imgMangaDex(q), imgMAL(q), imgKitsu(q, "capa"), imgWallhaven(q, "capa"), imgDanbooru(q, "capa")];
+  const listas = tarefas.map(() => null);
+  const juntar = () => {
+    const ls = listas.filter(Boolean), out = [], vistos = new Set();
+    for (let i = 0; i < 40; i++) for (const l of ls) { const x = l[i]; if (x && !vistos.has(x.url)) { vistos.add(x.url); out.push(x); } }
+    return tipo === "banner" ? out.sort((a, b) => (b.hd ? 1 : 0) - (a.hd ? 1 : 0)) : out;
+  };
+  let ok = 0;
+  await Promise.allSettled(tarefas.map((t, i) => comPrazo(t, 15000).then(v => { listas[i] = v || []; ok++; if (aoChegar) aoChegar(juntar(), false); })));
+  if (!ok) throw new Error("falhou");
+  return juntar();
 }
 // personagens (para a foto de perfil): os dos mangás da estante + busca por nome
 async function personagensDaEstante() {
@@ -4109,7 +4142,7 @@ function openVitrineEdit() {
     root.querySelector('[data-modo="cat"]').onclick = () => {
       marca("cat");
       const sug = (d.favoritos.map(id => items.get(id)).filter(Boolean)[0] || meus[0] || {}).title || "";
-      painel.innerHTML = `<p class="hint">Imagens de AniList, Wallhaven e Kitsu. Busque pelo nome da obra ou do personagem e toque em uma.</p>
+      painel.innerHTML = `<p class="hint">Imagens de AniList, Wallhaven, Kitsu e Danbooru. Busque pelo nome da obra ou do personagem e toque em uma.</p>
         <div class="urlrow"><input id="vbQ" placeholder="Nome da obra (ex.: Eleceed)" value="${esc(sug)}"><button type="button" class="btn" id="vbGo">Buscar</button></div>
         <div id="vbRes" class="vbres"></div>`;
       const q = painel.querySelector("#vbQ"), res = painel.querySelector("#vbRes");
