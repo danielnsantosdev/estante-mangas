@@ -401,7 +401,9 @@ function clean(it) {
   };
   if (it.capUrl && fixLink(it.link)) { o.capUrl = String(it.capUrl).slice(0, 600); o.capUrlN = Number(it.capUrlN) || 0; }
   if (it.capTpl && fixLink(it.link)) { o.capTpl = String(it.capTpl).slice(0, 500); o.capSep = String(it.capSep || ".").slice(0, 1); }
-  if (Number.isFinite(Number(it.ordem)) && it.ordem !== "" && it.ordem != null) o.ordem = Number(it.ordem);   // posição escolhida arrastando ("Minha ordem")
+  if (Number.isFinite(Number(it.ordem)) && it.ordem !== "" && it.ordem != null) o.ordem = Number(it.ordem);   // posição escolhida arrastando ("Minha ordem") no "Todos"
+  // posição própria dentro do filtro do status (Lendo, Na fila...): cada filtro tem a sua ordem
+  if (Number.isFinite(Number(it.ordemS)) && it.ordemS !== "" && it.ordemS != null && STATUS[it.ordemSt]) { o.ordemS = Number(it.ordemS); o.ordemSt = it.ordemSt; }
   if (it.capa18) o.capa18 = true;   // capa com conteúdo adulto: o mangá não pode ficar público
   for (const k of ["createdAt", "updatedAt", "lastReadAt"]) { const n = Number(it[k]); o[k] = isFinite(n) && n > 0 ? n : now; }
   return o;
@@ -809,7 +811,9 @@ function filtered() {
   else if (ui.sort === "stale") arr.sort((a, b) => (a.lastReadAt || 0) - (b.lastReadAt || 0));
   // "Minha ordem": a ordem que a pessoa montou arrastando; mangá novo (ainda sem posição) entra no topo
   else if (ui.sort === "meu") arr.sort((a, b) => {
-    const oa = Number.isFinite(a.ordem) ? a.ordem : null, ob = Number.isFinite(b.ordem) ? b.ordem : null;
+    // "Todos" usa a ordem do "Todos"; cada filtro de status usa a sua própria
+    const pos = (x) => ui.filter === "todos" ? (Number.isFinite(x.ordem) ? x.ordem : null) : (x.ordemSt === ui.filter && Number.isFinite(x.ordemS) ? x.ordemS : null);
+    const oa = pos(a), ob = pos(b);
     if (oa == null && ob == null) return (b.createdAt || 0) - (a.createdAt || 0);
     if (oa == null) return -1; if (ob == null) return 1;
     return oa - ob || String(a.id).localeCompare(String(b.id));
@@ -855,7 +859,7 @@ function cardHTML(it) {
     ? `<div class="foot"><span class="when">${parseNota(it.nota) ? "⭐ " + fmtNota(parseNota(it.nota)) : ""}</span>${link}</div>`
     : `<div class="foot"><span class="when ${old ? "old" : ""}">${relTime(it.lastReadAt)}</span><span class="grow"></span>${botaoPrivado(it)}${link}<button class="mini" data-act="edit" title="Editar">✎</button></div>`;
   return `<article class="card" data-id="${esc(it.id)}">
-    <div class="cover" data-act="${visit ? "info" : "edit"}">${cover}${avisoLink}<span class="badge s-${st}"><i></i>${STATUS[st].label}</span>${!visit && unreadBadge(it) ? `<span class="capnovo">CAP. NOVO</span>` : ""}<button class="infob" data-act="info" title="Detalhes" aria-label="Detalhes">i</button></div>
+    <div class="cover" data-act="${visit ? "info" : "edit"}">${cover}${avisoLink}<span class="badge s-${st}"><i></i>${STATUS[st].label}</span>${!visit && unreadBadge(it) ? `<span class="capnovo">CAP. NOVO</span>` : ""}${ui.sort === "nota" && parseNota(it.nota) ? `<span class="cnota">${fmtNota(parseNota(it.nota))}</span>` : ""}<button class="infob" data-act="info" title="Detalhes" aria-label="Detalhes">i</button></div>
     <div class="body">
       <div class="title" title="${esc(it.title)}${it.titulo2 ? " — " + esc(it.titulo2) : ""}"><span class="t1">${esc(it.title)}</span>${it.titulo2 ? `<span class="t2">${esc(it.titulo2)}</span>` : ""}</div>
       ${chap}
@@ -2070,7 +2074,8 @@ async function openLixeira() {
     <div class="mbody"><p class="hint">Mangás excluídos ficam aqui por ${LIX_DIAS} dias e depois somem sozinhos.</p><div id="lxTopo"></div><div id="lxl" class="lxlist"><div class="hint">Carregando…</div></div></div>`, async (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     const box = root.querySelector("#lxl"), topo = root.querySelector("#lxTopo");
-    let lista = [], conf = null, esv = false;
+    let lista = [], conf = null, esv = false, confRest = null;
+    const naEstanteJa = (x) => [...items.values()].find(m => (x.catId && m.catId === x.catId) || norm(m.title) === norm(x.title));
     const draw = () => {
       topo.innerHTML = lista.length ? `<div class="lxtopo"><b>Na lixeira</b><span class="qt">${lista.length}</span><button type="button" class="nlimpar ${esv ? "conf" : ""}" id="lxEsv">${esv ? "Apagar todos de vez?" : "Esvaziar lixeira"}</button></div>` : "";
       box.innerHTML = lista.length ? lista.map(x => {
@@ -2078,7 +2083,8 @@ async function openLixeira() {
         return `<div class="lxi" data-id="${esc(x.id)}">
           <span class="ncapa">${capa ? `<img src="${esc(capa)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc((x.title || "?").trim().charAt(0).toUpperCase())}</span>
           <span class="nt"><b>${esc(x.title)}</b><small>Some sozinho em ${dias} ${dias === 1 ? "dia" : "dias"}</small></span>
-          ${conf === x.id ? `<span class="lxconf"><button type="button" class="btn" data-l="nao">Não</button><button type="button" class="btn lxdel" data-l="sim">Apagar de vez</button></span>`
+          ${confRest === x.id ? `<span class="nt lxsub"><small>Você já tem essa obra na estante. Substituir pela versão da lixeira?</small></span><span class="lxconf"><button type="button" class="btn" data-l="naor">Cancelar</button><button type="button" class="btn primary" data-l="subst">Substituir</button></span>`
+            : conf === x.id ? `<span class="lxconf"><button type="button" class="btn" data-l="nao">Não</button><button type="button" class="btn lxdel" data-l="sim">Apagar de vez</button></span>`
             : `<button type="button" class="mini read" data-l="rest">Restaurar</button><button type="button" class="lxlix" data-l="del" title="Apagar de vez" aria-label="Apagar de vez">${ICO_LIXO}</button>`}
         </div>`;
       }).join("") : `<div class="nvazio">A lixeira está vazia.</div>`;
@@ -2105,7 +2111,31 @@ async function openLixeira() {
       const acao = b.dataset.l;
       if (acao === "del") { conf = id; esv = false; draw(); return; }
       if (acao === "nao") { conf = null; draw(); return; }
-      if (acao === "rest") { if (await restaurarDaLixeira(x)) { lista = lista.filter(y => y.id !== id); draw(); } return; }
+      if (acao === "naor") { confRest = null; draw(); return; }
+      if (acao === "rest") {
+        if (naEstanteJa(x)) { confRest = id; conf = null; esv = false; draw(); return; }
+        if (await restaurarDaLixeira(x)) { lista = lista.filter(y => y.id !== id); draw(); } return;
+      }
+      if (acao === "subst") {
+        // troca: a versão da estante vai para a lixeira e a da lixeira volta, no mesmo lugar da estante
+        const atual = naEstanteJa(x); if (!atual) { confRest = null; draw(); return; }
+        const agora = Date.now(), m = { ...x }; delete m.id; delete m.excluidoEm;
+        for (const k of ["ordem", "ordemS", "ordemSt", "createdAt"]) { if (atual[k] != null) m[k] = atual[k]; else delete m[k]; }
+        m.updatedAt = agora;
+        const velho = { ...clean(atual), ...(atual.privado ? { privado: true } : {}), excluidoEm: agora };
+        try {
+          clearTimeout(pending.get(atual.id)); pending.delete(atual.id);
+          const bt = writeBatch(db);
+          bt.set(doc(db, "users", uid, "lixeira", atual.id), velho);
+          bt.delete(doc(atual.privado ? colPriv : col, atual.id));
+          bt.set(doc(m.privado ? colPriv : col, x.id), clean(m));
+          bt.delete(doc(db, "users", uid, "lixeira", x.id));
+          await bt.commit();
+          lista = [{ id: atual.id, ...velho }, ...lista.filter(y => y.id !== id)]; confRest = null; draw();
+          toast("Substituído! A versão que estava na estante foi para a lixeira.", 4000);
+        } catch (e2) { toast("Não foi possível agora. Verifique a internet."); }
+        return;
+      }
       if (acao === "sim") {
         try {
           await deleteDoc(doc(db, "users", uid, "lixeira", id)); await deleteDoc(doc(db, "users", uid, "avaliacoes", id)).catch(() => {});
@@ -4472,8 +4502,8 @@ $("#grid").addEventListener("click", (e) => {
   else if (act === "edit") openEditor(id);
 });
 // ---------- arrastar para ordenar: segurar a capa (clique seguro no PC, toque longo no celular) ----------
-// Só em "Todos" e sem busca; os filtros seguem a mesma ordem. Ao soltar, a estante passa para "Minha ordem".
-const podeArrastar = () => !ui.visit && ui.filter === "todos" && !ui.q.trim() && loaded;
+// Em qualquer filtro (cada um com a sua ordem), sem busca e só na ordenação "Minha ordem".
+const podeArrastar = () => !ui.visit && !ui.q.trim() && loaded;
 function flipCards(grid, mover) {
   const cards = [...grid.children], antes = new Map(cards.map(c => [c, c.getBoundingClientRect()]));
   mover();
@@ -4524,10 +4554,13 @@ function arrastoSoltar() {
   arrasto = null; arrastouAgora = true; setTimeout(() => { arrastouAgora = false; }, 400);
   const ids = [...$("#grid").children].map(c => c.dataset.id);
   if (ids.join("|") === A.antes.join("|")) { if (A.adiado) render(); return; }
-  // grava a posição de todos (de 1000 em 1000) e passa a estante para "Minha ordem"
-  const agora = Date.now();
-  ids.forEach((id, i) => { const it = items.get(id), o = (i + 1) * 1000; if (it && it.ordem !== o) { items.set(id, { ...it, ordem: o, updatedAt: agora }); scheduleWrite(id); } });
-  salvarOrdenacao("meu"); $("#sort").value = "meu";
+  // grava a posição (de 1000 em 1000) só da ordem do filtro em que arrastou
+  const agora = Date.now(), f = ui.filter;
+  ids.forEach((id, i) => {
+    const it = items.get(id), o = (i + 1) * 1000; if (!it) return;
+    if (f === "todos") { if (it.ordem !== o) { items.set(id, { ...it, ordem: o, updatedAt: agora }); scheduleWrite(id); } }
+    else if (it.ordemS !== o || it.ordemSt !== f) { items.set(id, { ...it, ordemS: o, ordemSt: f, updatedAt: agora }); scheduleWrite(id); }
+  });
   render();
 }
 $("#grid").addEventListener("pointerdown", (e) => {
@@ -4536,7 +4569,20 @@ $("#grid").addEventListener("pointerdown", (e) => {
   const cv = e.target.closest(".cover"), card = cv && cv.closest("#grid > .card");
   if (!card || card.classList.contains("esq")) return;
   const x0 = e.clientX, y0 = e.clientY; let x = x0, y = y0;
-  const timer = setTimeout(() => { fim(); if (podeArrastar()) { arrastoIniciar(card, x, y); ligar(); } }, e.pointerType === "mouse" ? 300 : 420);
+  const timer = setTimeout(() => {
+    fim(); if (!podeArrastar()) return;
+    // fora da "Minha ordem": o card dá um sinal de que ia mexer, trava e explica
+    if (ui.sort !== "meu") {
+      card.classList.remove("card-trava"); void card.offsetWidth; card.classList.add("card-trava");
+      setTimeout(() => card.classList.remove("card-trava"), 500);
+      try { navigator.vibrate && navigator.vibrate([10, 40, 10]); } catch (x2) {}
+      arrastouAgora = true;   // o clique ao soltar não abre o editor
+      window.addEventListener("pointerup", () => setTimeout(() => { arrastouAgora = false; }, 400), { once: true });
+      toast("Para mover os cards, escolha a ordenação «Minha ordem».", 3500);
+      return;
+    }
+    arrastoIniciar(card, x, y); ligar();
+  }, e.pointerType === "mouse" ? 300 : 420);
   const pre = (ev) => { x = ev.clientX; y = ev.clientY; if (Math.hypot(x - x0, y - y0) > 8) fim(); };
   const fim = () => { clearTimeout(timer); window.removeEventListener("pointermove", pre); window.removeEventListener("pointerup", fim); window.removeEventListener("pointercancel", fim); };
   window.addEventListener("pointermove", pre); window.addEventListener("pointerup", fim); window.addEventListener("pointercancel", fim);
