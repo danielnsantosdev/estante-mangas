@@ -1061,7 +1061,27 @@ function closeModal() {
   $("#bd").classList.remove("open"); $("#modal").innerHTML = ""; $("#modal").classList.remove("wide", "alto");
   if (typeof modalCleanup === "function") modalCleanup(); modalCleanup = null;
 }
-$("#bd").addEventListener("click", (e) => { if (e.target.id === "bd") closeModal(); });
+$("#bd").addEventListener("click", (e) => {
+  if (e.target.id !== "bd") return;
+  // o nome "Estante de Mangás" no topo continua funcionando por cima das janelas (menos no editor)
+  const lg = document.querySelector("#appScreen header .logo");
+  if (lg) { const r = lg.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { if (!(navAtual && navAtual.w === openEditor)) irParaInicio(); return; } }
+  closeModal();
+});
+// "Estante de Mangás" = botão de início: fecha tudo e volta para a estante, em Todos + Minha ordem, no topo
+function irParaInicio() {
+  if (leitorAberto) return;
+  if ($("#bd").classList.contains("open") && navAtual && navAtual.w === openEditor) return;   // editor aberto: o logo fica "atrás" dele
+  { const mb = $("#marcoBd"); if (mb) document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); }
+  if (document.querySelector(".rkfolha")) fecharFolha();
+  { const v = document.querySelector(".sitesvela"); if (v) v.remove(); }
+  if ($("#bd").classList.contains("open")) closeModal();
+  if (ui.visit) ui.visit = null;
+  ui.filter = "todos"; ui.q = ""; { const q = $("#q"); if (q) q.value = ""; }
+  if (ui.sort !== "meu") salvarOrdenacao("meu");
+  { const sel = $("#sort"); if (sel) sel.value = "meu"; }
+  render(); window.scrollTo({ top: 0, behavior: "smooth" });
+}
 // uma etapa para trás: animação de marco › folha › janela › estante visitada
 function voltarEtapa() {
   if (leitorAberto) { leitorVoltar(); return true; }
@@ -1306,12 +1326,21 @@ const LIMPA_JS = `(function(){if(window.__estLimpa)return 'ja';window.__estLimpa
 var RX=/(b[oô]nus|dep[oó]sito|cassino|casino|apost(a|e)|\\bbet\\b|slots?\\b|saque|win ?\\d{2,}|jackpot|roleta|tigrinho|fortune ?(tiger|ox|rabbit)|resgate gratuito|indique .{0,20}amigo|cadastre-se)/i;
 var host=location.hostname.replace(/^www\\./,'');
 var OK=/challenges\\.cloudflare|recaptcha|hcaptcha|youtube|disqus|gstatic/;
+var FALSO=/(mais um passo|acesse o captcha|verifique se voc[eê] [eé] humano|verify (that )?you are (a )?human|n[aã]o sou um rob[oô]|i'?m not a robot|clique em permitir|click allow)/i;
+var RIGIDO=/(^|\\.)lycantoons\\.com$/.test(host);   // sites muito poluídos: bloqueio mais rígido (só neles)
+function captchaDeVerdade(e){var f=e.querySelectorAll('iframe');for(var k=0;k<f.length;k++){if(f[k].src&&OK.test(f[k].src))return true;}return false;}
 function fora(src){try{var h=new URL(src,location.href).hostname.replace(/^www\\./,'');return !!h&&h!==host&&h.slice(-host.length-1)!=='.'+host;}catch(e){return false;}}
 function limpa(){
  var fr=document.querySelectorAll('iframe');for(var i=0;i<fr.length;i++){var f=fr[i];if(f.src&&fora(f.src)&&!OK.test(f.src)){f.remove();}}
  var c=document.querySelectorAll('body>*,[style*="fixed"],[style*="z-index"],[class*="modal"],[class*="popup"],[class*="overlay"],[id*="popup"],[id*="modal"]');
  for(var j=0;j<c.length;j++){var e=c[j];if(!e.isConnected||e===document.body)continue;var st=getComputedStyle(e);
-  if((st.position==='fixed'||st.position==='absolute'||st.position==='sticky')&&(parseInt(st.zIndex)||0)>=10){var t=(e.innerText||'').slice(0,3000);if(RX.test(t)){e.remove();}}}
+  if((st.position==='fixed'||st.position==='absolute'||st.position==='sticky')&&(parseInt(st.zIndex)||0)>=10){var t=(e.innerText||'').slice(0,3000);if(RX.test(t)){e.remove();continue;}
+   // falso "verifique se é humano" (anúncio): some; o de verdade (Cloudflare/reCAPTCHA) fica
+   if(RIGIDO&&FALSO.test(t)&&!captchaDeVerdade(e)){e.remove();continue;}
+   // anúncio solto por cima da página: camada fixa, alta, quase sem texto, só com imagem/vídeo/quadro
+   if(RIGIDO&&st.position==='fixed'&&(parseInt(st.zIndex)||0)>=100&&t.trim().length<5&&(/^(IMG|VIDEO|IFRAME|CANVAS)$/.test(e.tagName)||e.querySelector('img,video,iframe,canvas'))&&!captchaDeVerdade(e)){e.remove();continue;}}}
+ if(RIGIDO){var fs=document.querySelectorAll('iframe');for(var q=0;q<fs.length;q++){var g=fs[q];if(g.src&&!/^about:/.test(g.src))continue;var gs=getComputedStyle(g);if(gs.position==='fixed'||(parseInt(gs.zIndex)||0)>=100)g.remove();}
+  var bx=document.querySelectorAll('div,section,aside');for(var r=0;r<bx.length;r++){var d=bx[r];if(!d.isConnected||d.children.length>40)continue;var tt=(d.innerText||'').slice(0,400);if(tt.length<300&&FALSO.test(tt)&&!captchaDeVerdade(d)){var ds=getComputedStyle(d);if(ds.position==='fixed'||ds.position==='absolute'||(parseInt(ds.zIndex)||0)>=10){d.remove();}}}}
  if(document.body&&getComputedStyle(document.body).overflow==='hidden'&&!document.querySelector('[class*="modal"][open]'))document.body.style.overflow='';}
 limpa();var tm=0;new MutationObserver(function(){clearTimeout(tm);tm=setTimeout(limpa,250);}).observe(document.documentElement,{childList:true,subtree:true});
 return 'ok';})()`;
@@ -4578,7 +4607,7 @@ $("#grid").addEventListener("pointerdown", (e) => {
       try { navigator.vibrate && navigator.vibrate([10, 40, 10]); } catch (x2) {}
       arrastouAgora = true;   // o clique ao soltar não abre o editor
       window.addEventListener("pointerup", () => setTimeout(() => { arrastouAgora = false; }, 400), { once: true });
-      toast("Para mover os cards, escolha a ordenação «Minha ordem».", 3500);
+      toast("", 3500); $("#toast").innerHTML = "Para mover os cards, escolha o filtro <b>Minha ordem</b>.";
       return;
     }
     arrastoIniciar(card, x, y); ligar();
@@ -4601,6 +4630,7 @@ $("#sort").addEventListener("change", (e) => { salvarOrdenacao(e.target.value); 
 $("#addBtn").addEventListener("click", () => openEditor(null));
 $("#empty").addEventListener("click", (e) => { if (e.target.id === "emptyAdd") openEditor(null); });
 $("#menuBtn").addEventListener("click", openMenu);
+{ const lg = document.querySelector("#appScreen header .logo"); if (lg) { lg.classList.add("logo-inicio"); lg.title = "Início"; lg.addEventListener("click", irParaInicio); } }
 $("#peopleBtn").addEventListener("click", () => openPeople("perfil"));
 // ---------- Aparência (por aparelho): cards por linha, tamanho do texto e tema ----------
 const APAR_KEY = "estante-aparencia-v1";
