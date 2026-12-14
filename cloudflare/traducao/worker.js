@@ -1,7 +1,7 @@
 // Servidor intermediário da tradução (Cloudflare Workers, plano grátis).
 // Guarda a chave do DeepL escondida e só atende quem está logado no app (token do Firebase).
 //   GET  /saude      → confere se está no ar e quanto do DeepL grátis já foi usado no mês
-//   POST /traduzir   → { textos: ["..."], glossario?: {"Cheon Yeo-woon": "Cheon Yeo-woon"} } → { traducoes: ["..."] }
+//   POST /traduzir   → { textos: ["..."], contexto?: "texto da página", glossario?: {"Nome": "Nome"} } → { traducoes: ["..."] }
 const PROJETO = "estante-de-mangas";
 const DEEPL = "https://api-free.deepl.com/v2";
 const CERTS = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
@@ -42,12 +42,14 @@ async function loginValido(auth) {
 }
 
 // ---------- DeepL ----------
-async function traduzir(env, textos, glossario) {
+async function traduzir(env, textos, glossario, contexto) {
   // nomes do glossário ficam protegidos (não são traduzidos) e voltam no lugar
   const nomes = Object.keys(glossario || {}).filter(Boolean).sort((a, b) => b.length - a.length);
   const marca = (s) => { let x = s; nomes.forEach((n, k) => { x = x.split(n).join(`<x id="${k}"/>`); }); return x; };
   const volta = (s) => s.replace(/<x id="(\d+)"\s*\/>/g, (_, k) => glossario[nomes[+k]] || nomes[+k]);
+  // contexto: o texto da página (e da anterior) para o DeepL entender a cena; não é traduzido e não conta no limite. Tom: automático.
   const corpo = { text: textos.map(marca), source_lang: "EN", target_lang: "PT-BR", tag_handling: "xml", ignore_tags: ["x"], preserve_formatting: true };
+  if (contexto) corpo.context = String(contexto).slice(0, 4000);
   const r = await fetch(DEEPL + "/translate", { method: "POST", headers: { Authorization: "DeepL-Auth-Key " + env.DEEPL_KEY, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
   if (!r.ok) throw new Error("deepl " + r.status);
   const d = await r.json();
@@ -69,7 +71,7 @@ export default {
       let b; try { b = await req.json(); } catch (e) { return json({ erro: "pedido" }, 400); }
       const textos = Array.isArray(b.textos) ? b.textos.map(t => String(t || "").slice(0, 2000)).slice(0, 80) : [];
       if (!textos.length) return json({ traducoes: [] });
-      try { return json({ traducoes: await traduzir(env, textos, b.glossario) }); }
+      try { return json({ traducoes: await traduzir(env, textos, b.glossario, b.contexto) }); }
       catch (e) { return json({ erro: String(e.message || e) }, 502); }
     }
     return json({ erro: "não encontrado" }, 404);
