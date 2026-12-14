@@ -339,6 +339,7 @@ function startSync(uid) {
   carregarMarcos(uid);
   setTimeout(atualizarAnimes, 20000);
   setTimeout(() => conferirSalas(true), 8000);
+  setTimeout(reavaliarCapas18, 15000);
   const slowT = setTimeout(() => {
     if (!loaded) { loaded = true; render(); }
   }, 8000);
@@ -726,10 +727,12 @@ function nomeSecundario(c, principal) {
 // Classificação etária (estilo brasileiro), pelos dados do catálogo
 const IDADES = ["Livre", "10+", "12+", "14+", "16+", "18+"];
 function idadeDe(c) {
-  if (c && IDADES.includes(c.idade)) return c.idade;
   const g = (c && c.generos) || [], r = (c && c.rating) || "";
-  if (r === "erotica" || r === "pornographic") return "18+";
-  if (r === "suggestive" || g.includes("Ecchi") || g.includes("Violência explícita")) return "16+";
+  // 18+ só para conteúdo adulto de verdade; "erotica" do MangaDex marca até seinen comum (ex.: Berserk) e vira 16+
+  const adulto = r === "pornographic" || g.includes("Hentai") || g.includes("Erótico");
+  if (c && IDADES.includes(c.idade)) return c.idade === "18+" && !adulto ? "16+" : c.idade;
+  if (adulto) return "18+";
+  if (r === "erotica" || r === "suggestive" || g.includes("Ecchi") || g.includes("Violência explícita")) return "16+";
   if (g.some(x => ["Terror", "Psicológico", "Suspense", "Seinen", "Josei", "Crime organizado"].includes(x))) return "14+";
   if (g.some(x => ["Ação", "Romance", "Drama", "Sobrenatural", "Shounen", "Mistério", "Artes marciais", "Militar", "Sobrevivência"].includes(x))) return "12+";
   if (g.includes("Infantil")) return "Livre";
@@ -1697,7 +1700,9 @@ function openEditor(id, opt = {}) {
             : (fim ? `<p class="hint">Nada encontrado. Tente o nome em inglês, em japonês ou só parte do nome.</p>` : `<p class="hint">Buscando…</p>`);
           res.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { cover = safeCover(b.dataset.u); paintCover(); res.querySelectorAll("[data-u]").forEach(x => x.classList.toggle("on", x === b)); });
         };
-        try { pintar(await buscaImagens(t, "capa", (l) => pintar(l, false)), true); }
+        // os outros nomes só entram quando a busca é pelo nome do próprio card
+        const outros = norm(t) === norm(titleInput.value) ? [titulo2, ...String(alias || "").split("|"), ...((catSel && catSel.nomes) || []), catSel && catSel.nomeEN] : [];
+        try { pintar(await buscaImagens(t, "capa", (l) => pintar(l, false), outros), true); }
         catch (e) { if (vez === go.vez) res.innerHTML = `<p class="err">Não consegui buscar agora. Tente de novo.</p>`; }
       };
       pn.querySelector("#ibGo").onclick = go;
@@ -2305,6 +2310,7 @@ function openInfo(mid) {
         <div class="substconf hidden" id="substConf"><b>Substituir a sua versão?</b><ul><li>Vem: nome, capa, catálogo e site de leitura</li><li>Seu capítulo, nota e comentário são apagados</li><li>Volta para "Na fila", no mesmo lugar da estante</li></ul>
         <div class="substbts"><button type="button" class="btn" id="substNao">Cancelar</button><button type="button" class="btn danger" id="substSim">Substituir</button></div></div></div>`
         : `<button class="btn primary" id="copyShelf">＋ Adicionar à minha estante (Na fila)</button>`}
+      ${safeCover(it.cover) && items.size ? `<button type="button" class="btn" id="copyImg">Copiar imagem para um card meu</button>` : ""}
       <button class="btn ghost denbtn" id="denIt">🚩 Denunciar</button>`
       : `<div class="visrow"><button type="button" class="mini ic vis ${it.privado ? "priv" : ""}" id="visInfo">${icoVis(it.privado)}</button><span><b>${it.privado ? "Privado" : "Visível"}</b><small>${it.privado ? "Só você vê. Fica fora da estante pública, da vitrine e do ranking." : "Aparece para quem visita sua estante (se o seu perfil for público)."}</small></span></div>
       ${marcoDoItem(mid) ? `<button class="btn ghost" id="reverMarco">Rever a animação do marco ${marcoDoItem(mid)}</button>` : ""}
@@ -2353,6 +2359,8 @@ function openInfo(mid) {
       status: "fila", chapter: 0, nota: null, comentario: "" });
     const cp = root.querySelector("#copyShelf");
     if (cp) cp.onclick = () => { create(copia()); toast("Adicionado à sua estante em Na fila!"); openInfo(mid); };
+    const cimg = root.querySelector("#copyImg");
+    if (cimg) cimg.onclick = () => abrirFilho(openCopiarImagem, it, ui.visit ? ui.visit.apelido : "");
     // já tem a obra: substituir a sua pela desta estante (a sua deixa de existir, sem ir para a lixeira)
     const sb = root.querySelector("#substShelf"), sc = root.querySelector("#substConf");
     if (sb && sc) {
@@ -2456,8 +2464,9 @@ async function verificarImagem(src) {
     const V = await carregarVerificador();
     for (const q of await quadrosDe(src)) {
       const p = await V.classificar(q);
+      // bem mais exigente: desenho de mangá (personagem musculoso, sem camisa) confundia o detector
       const explicito = (p.Porn || 0) + (p.Hentai || 0);
-      if (explicito >= 0.7 || (p.Porn || 0) >= 0.5) return "adulto";
+      if (explicito >= 0.93 || (p.Porn || 0) >= 0.8) return "adulto";
     }
     return "ok";
   } catch (e) { return "?"; }
@@ -2465,6 +2474,17 @@ async function verificarImagem(src) {
 // nomes de mangá que pedem cuidado: não bloqueia, só deixa privado
 const NOME18_CONTEM = ["hentai", "porn", "xxx", "nsfw", "putaria", "pedofil", "estupr", "incest", "lolicon", "shotacon", "milf", "fetich"];
 const NOME18_IGUAL = ["sex", "sexo", "sexy", "nude", "nudes", "nua", "nuas", "erotico", "erotica", "erotic", "ero", "r18"];
+// capas marcadas como adultas pela regra antiga (menos exigente): confere de novo, uma vez por sessão
+let capas18Conferidas = false;
+async function reavaliarCapas18() {
+  if (capas18Conferidas) return; capas18Conferidas = true;
+  for (const it of [...items.values()].filter(x => x.capa18 && x.cover)) {
+    const r = await verificarImagem(it.cover);
+    const atual = items.get(it.id);
+    if (r === "ok" && atual && atual.capa18 && atual.cover === it.cover) { const n = { ...atual }; delete n.capa18; items.set(it.id, n); scheduleWrite(it.id); }
+  }
+  render();
+}
 function nomeSuspeito(t) {
   const n = norm(t || "");
   const junto = n.replace(/[^a-z0-9]/g, ""), palavras = n.split(/[^a-z0-9]+/).filter(Boolean);
@@ -3958,7 +3978,7 @@ async function imgAniList(q, tipo) {   // tipo: "banner" (largas) ou "capa" (em 
 }
 async function imgKitsu(q, tipo) {
   const out = [];
-  const js = await Promise.allSettled(["manga", "anime"].map(t => httpJSON(`https://kitsu.app/api/edge/${t}?filter%5Btext%5D=${encodeURIComponent(q)}&page%5Blimit%5D=8`, { headers: { Accept: "application/vnd.api+json" } })));
+  const js = await Promise.allSettled(["manga", "anime"].map(t => httpJSON(`https://kitsu.app/api/edge/${t}?filter%5Btext%5D=${encodeURIComponent(q)}&page%5Blimit%5D=20`, { headers: { Accept: "application/vnd.api+json" } })));
   for (const r of js) {
     if (r.status !== "fulfilled") continue;
     for (const d of (r.value.data || [])) {
@@ -3971,7 +3991,7 @@ async function imgKitsu(q, tipo) {
   return out;
 }
 async function imgMAL(q) {   // várias capas da mesma obra (volumes, edições)
-  const j = await httpJSON(`https://api.jikan.moe/v4/manga?q=${encodeURIComponent(q)}&limit=3&sfw=true`);
+  const j = await httpJSON(`https://api.jikan.moe/v4/manga?q=${encodeURIComponent(q)}&limit=4&sfw=true`);
   const out = [];
   for (const m of (j.data || []).slice(0, 2)) {
     const nome = (m.title_english || m.title || "").trim();
@@ -3990,8 +4010,8 @@ async function imgWallhaven(q, tipo) {   // só conteúdo seguro (purity=100), c
     .sort((a, b) => (b.hd ? 1 : 0) - (a.hd ? 1 : 0)).filter(x => okUrl(x.url));
 }
 async function imgMangaDex(q) {   // só capas (de todos os volumes), só conteúdo seguro
-  const j = await httpJSON(`https://api.mangadex.org/manga?title=${encodeURIComponent(q)}&limit=4&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&order%5Brelevance%5D=desc`);
-  const ids = (j.data || []).slice(0, 2).map(m => ({ id: m.id, nome: ((m.attributes && m.attributes.title && (m.attributes.title.en || Object.values(m.attributes.title)[0])) || "").trim() }));
+  const j = await httpJSON(`https://api.mangadex.org/manga?title=${encodeURIComponent(q)}&limit=6&contentRating%5B%5D=safe&contentRating%5B%5D=suggestive&order%5Brelevance%5D=desc`);
+  const ids = (j.data || []).slice(0, 3).map(m => ({ id: m.id, nome: ((m.attributes && m.attributes.title && (m.attributes.title.en || Object.values(m.attributes.title)[0])) || "").trim() }));
   const out = [];
   const cs = await Promise.allSettled(ids.map(m => httpJSON(`https://api.mangadex.org/cover?manga%5B%5D=${m.id}&limit=40&order%5Bvolume%5D=asc`)));
   cs.forEach((r, i) => {
@@ -4015,13 +4035,19 @@ async function imgDanbooru(q, tipo) {   // artes de fãs: só a classificação 
 // uma fonte que demora não pode travar as outras
 const comPrazo = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("demorou")), ms))]);
 // junta todas as fontes, sem repetir, intercalando para misturar; vai mostrando conforme cada uma responde
-async function buscaImagens(q, tipo, aoChegar) {
-  const tarefas = tipo === "banner" ? [imgAniList(q, "banner"), imgWallhaven(q, "banner"), imgKitsu(q, "banner"), imgDanbooru(q, "banner")]
-    : [imgAniList(q, "capa"), imgMangaDex(q), imgMAL(q), imgKitsu(q, "capa"), imgWallhaven(q, "capa"), imgDanbooru(q, "capa")];
+async function buscaImagens(q, tipo, aoChegar, outrosNomes = []) {
+  // busca também pelos outros nomes da obra (nome alternativo, nomes do catálogo): mais opções sem digitar nada
+  const nomes = listaNomes([q, ...outrosNomes]).filter(n => /[a-z]/i.test(n)).slice(0, 3);
+  if (!nomes.length) nomes.push(q);
+  const tarefas = [];
+  nomes.forEach((n, i) => {
+    if (tipo === "banner") tarefas.push(imgAniList(n, "banner"), imgWallhaven(n, "banner"), imgKitsu(n, "banner"), imgDanbooru(n, "banner"));
+    else { tarefas.push(imgAniList(n, "capa"), imgMangaDex(n), imgKitsu(n, "capa"), imgWallhaven(n, "capa"), imgDanbooru(n, "capa")); if (i === 0) tarefas.push(imgMAL(n)); }
+  });
   const listas = tarefas.map(() => null);
   const juntar = () => {
     const ls = listas.filter(Boolean), out = [], vistos = new Set();
-    for (let i = 0; i < 40; i++) for (const l of ls) { const x = l[i]; if (x && !vistos.has(x.url)) { vistos.add(x.url); out.push(x); } }
+    for (let i = 0; i < 60; i++) for (const l of ls) { const x = l[i]; if (x && !vistos.has(x.url)) { vistos.add(x.url); out.push(x); } }
     return tipo === "banner" ? out.sort((a, b) => (b.hd ? 1 : 0) - (a.hd ? 1 : 0)) : out;
   };
   let ok = 0;
@@ -4349,6 +4375,43 @@ function openFotoEdit() {
       catch (x) { toast("Não foi possível salvar a foto. Verifique a internet.", 4000); }
     };
   }, { wide: true });
+}
+
+// ---------- copiar a imagem de um card de outra pessoa para um card meu ----------
+function openCopiarImagem(de, apelido) {
+  const img = safeCover(de.cover); if (!img) return;
+  const mesma = (x) => (de.catId && x.catId === de.catId) || norm(x.title) === norm(de.title);
+  // a mesma obra vem primeiro (e já marcada); depois o resto em ordem alfabética
+  const meus = [...items.values()].sort((a, b) => (mesma(b) ? 1 : 0) - (mesma(a) ? 1 : 0) || a.title.localeCompare(b.title, "pt"));
+  let escolhido = (meus.find(mesma) || {}).id || "";
+  openModal(`
+    <div class="mhead"><h2>Copiar imagem</h2><button type="button" class="icon-btn" data-x>✕</button></div>
+    <div class="mbody">
+      <div class="cimtopo"><img src="${esc(img)}" alt="" referrerpolicy="no-referrer"><p>Imagem do card <b>${esc(de.title)}</b>${apelido ? ` de @${esc(apelido)}` : ""}.<br>Escolha qual card seu vai receber essa imagem.</p></div>
+      <input id="cimQ" class="einp" placeholder="Buscar na sua estante" autocomplete="off">
+      <div id="cimLista" class="cimlista"></div>
+      <div class="cimbts"><button type="button" class="btn" data-x>Cancelar</button><button type="button" class="btn primary" id="cimOk">Trocar a imagem</button></div>
+    </div>`, (root) => {
+    const lista = root.querySelector("#cimLista"), q = root.querySelector("#cimQ"), ok = root.querySelector("#cimOk");
+    const pintar = () => {
+      const t = norm(q.value.trim());
+      const ls = meus.filter(x => !t || norm(x.title).includes(t) || norm(x.titulo2 || "").includes(t));
+      lista.innerHTML = ls.length ? ls.map(x => `<button type="button" class="cimop${x.id === escolhido ? " on" : ""}" data-id="${esc(x.id)}">${safeCover(x.cover) ? `<img src="${esc(safeCover(x.cover))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="cimsem"></span>`}<b>${esc(x.title)}</b>${mesma(x) ? `<small>Mesma obra</small>` : ""}</button>`).join("")
+        : `<p class="hint">Nenhum card com esse nome.</p>`;
+      lista.querySelectorAll("[data-id]").forEach(b => b.onclick = () => { escolhido = b.dataset.id; lista.querySelectorAll("[data-id]").forEach(x => x.classList.toggle("on", x === b)); ok.disabled = false; });
+      ok.disabled = !escolhido;
+    };
+    q.addEventListener("input", pintar); pintar();
+    root.querySelectorAll("[data-x]").forEach(b => b.onclick = voltarModal);
+    ok.onclick = async () => {
+      const alvo = items.get(escolhido); if (!alvo) return;
+      ok.disabled = true; ok.textContent = "Verificando a imagem…";
+      if ((await verificarImagem(img)) === "adulto") { ok.disabled = false; ok.textContent = "Trocar a imagem"; toast("Essa imagem parece ter conteúdo adulto e não pode ser usada.", 4500); return; }
+      const patch = { cover: img }; commit(alvo.id, patch);
+      const n = items.get(alvo.id); if (n && n.capa18) { delete n.capa18; scheduleWrite(alvo.id); }
+      toast(`Imagem trocada no card ${alvo.title}!`, 3000); voltarModal();
+    };
+  });
 }
 
 // ---------- estante de outra pessoa (só leitura) ----------
