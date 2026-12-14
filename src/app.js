@@ -1931,7 +1931,7 @@ function openAdmin() {
         <button class="btn primary" type="submit">+ Liberar acesso</button>
       </form>
       <div class="acct" style="justify-content:space-between"><div><b>Você</b><small>Selo "Fundador" na sua vitrine</small></div><button class="mini fundbt" id="fundEu" title="Membro fundador">Fundador</button></div>
-      <div style="font-size:13px;font-weight:800;margin-top:6px">Pessoas liberadas <span style="font-weight:600;color:var(--muted)">· toque em "Fundador" para dar ou tirar o selo</span></div>
+      <div style="font-size:13px;font-weight:800;margin-top:6px">Pessoas liberadas <span style="font-weight:600;color:var(--muted)">· toque em "Membro fundador" para dar ou tirar o selo</span></div>
       <div id="invList" class="menu-list"><div class="hint">Carregando…</div></div>
       <button class="btn" id="copyLink">🔗 Copiar link de download</button>
     </div>`, (root) => {
@@ -1943,7 +1943,7 @@ function openAdmin() {
         <div class="acct" style="justify-content:space-between" data-email="${esc(d.id)}">
           <div><b>${esc(v.nome || d.id)}</b><small>${esc(d.id)}</small></div>
           <div style="display:flex;gap:6px;flex:none">
-            ${v.uid ? `<button class="mini fundbt" data-inv="fund" data-uid="${esc(v.uid)}" data-nome="${esc(v.nome || d.id)}" title="Membro fundador">Fundador</button>` : ""}
+            ${v.uid ? `<button class="mini fundbt" data-inv="fund" data-uid="${esc(v.uid)}" data-nome="${esc(v.nome || d.id)}" title="Membro fundador">Membro fundador</button>` : ""}
             <button class="mini" data-inv="copy" title="Copiar convite">📋</button>
             <button class="mini" data-inv="del" title="Remover acesso" style="color:var(--red)">✕</button>
           </div>

@@ -1310,9 +1310,25 @@ html.dens-alta .cnota{font-size:9px;padding:2px 4px}
 .vfund{display:block;line-height:0}
 .vfund:empty{display:none}
 .selo-fund{display:inline-flex;align-items:center;margin:5px 0 3px;padding:5px 13px 4px;border:1.5px solid #111;border-radius:7px;background:linear-gradient(180deg,rgba(255,255,255,.85) 0%,rgba(255,255,255,.45) 48%,rgba(235,232,244,.55) 52%,rgba(255,255,255,.7) 100%);-webkit-backdrop-filter:blur(8px) saturate(1.4);backdrop-filter:blur(8px) saturate(1.4);font:700 10.5px Cinzel,serif;letter-spacing:2.4px;line-height:1.35;text-transform:uppercase;white-space:nowrap}
-.selo-fund i{font-style:normal;color:#111016;animation:fundLetra 6s ease-in-out infinite;animation-delay:calc(var(--i) * .11s)}
-@keyframes fundLetra{0%,100%{color:#111016}5%{color:#8d89a0}8%{color:#c9c4da}11%{color:#8d89a0}16%{color:#111016}}
+.selo-fund i{font-style:normal;color:#111016;animation:fundLetra 4s ease-in-out infinite;animation-delay:calc(var(--i) * .11s)}
+/* pausa menor entre as passadas; cada letra acende na mesma velocidade de antes */
+@keyframes fundLetra{0%,100%{color:#111016}7.5%{color:#8d89a0}12%{color:#c9c4da}16.5%{color:#8d89a0}24%{color:#111016}}
 @media (prefers-reduced-motion:reduce){.selo-fund i{animation:none}}
 /* administrador: botão do selo */
 .mini.fundbt{font-size:11px;font-weight:800;padding:0 8px}
 .mini.fundbt.on{background:#111;color:#fff}
+
+/* vitrine: nome e selo sempre abaixo do banner (nunca em cima da capa) */
+@media (max-width:1099px){
+  .vthead{align-items:flex-start}
+  .vtname{flex:1 1 0;min-width:0;flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:2px;padding:34px 0 4px}
+  .vtname small{flex-basis:100%}
+  .vfund{display:inline-block}
+  .selo-fund{font-size:8px;letter-spacing:1.6px;padding:3px 8px 2px;border-radius:5px;margin:0}
+}
+@media (min-width:1100px){
+  .vitrine .vthead{align-items:flex-start}
+  .vitrine .vtname{padding-top:70px}
+}
+/* administrador: o botão "Membro fundador" pode quebrar em duas linhas no celular */
+.mini.fundbt{white-space:normal;line-height:1.1;max-width:96px;text-align:center}
