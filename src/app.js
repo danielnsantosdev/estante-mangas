@@ -2343,7 +2343,10 @@ function openInfo(mid) {
     };
     const cp = root.querySelector("#copyShelf");
     if (cp && !jaTenho) cp.onclick = () => {
-      create({ title: it.title, titulo2: it.titulo2 || "", alias: it.alias || "", catId: it.catId || "", cover: safeCover(it.cover), link: fixLink(it.link), status: "fila", chapter: 0, nota: null, comentario: "" });
+      // vai o card completo (nome, capa, catálogo, site e o jeito de abrir o capítulo), mas zerado: cap. 0, sem nota, sem comentário, Na fila
+      create({ title: it.title, titulo2: it.titulo2 || "", alias: it.alias || "", catId: it.catId || "", cover: safeCover(it.cover), link: fixLink(it.link),
+        ...(it.capTpl && fixLink(it.link) ? { capTpl: String(it.capTpl), capSep: String(it.capSep || ".") } : {}), ...(it.capa18 ? { capa18: true } : {}),
+        status: "fila", chapter: 0, nota: null, comentario: "" });
       toast("Adicionado à sua estante em Na fila!"); openInfo(mid);
     };
   }, { reabrir: () => openInfo(mid), chave: "info:" + mid });
@@ -4548,17 +4551,23 @@ function arrastoMover(x, y) {
   const A = arrasto; if (!A) return;
   A.x = x; A.y = y;
   A.clone.style.transform = `translate(${x - A.dx}px,${y - A.dy}px) scale(1.06) rotate(-1.2deg)`;
+  // enquanto os cards ainda deslizam, não troca de novo (era isso que fazia tremer)
+  if (A.trava && performance.now() < A.trava) return;
   const alvo = document.elementFromPoint(x, y), card = alvo && alvo.closest("#grid > .card");
   if (!card || card === A.card) return;
+  // só troca com o dedo/mouse no miolo do card, longe das bordas
+  const r = card.getBoundingClientRect();
+  if (x < r.left + r.width * 0.15 || x > r.right - r.width * 0.15 || y < r.top + r.height * 0.12 || y > r.bottom - r.height * 0.12) return;
   const grid = $("#grid"), lista = [...grid.children], iA = lista.indexOf(A.card), iB = lista.indexOf(card);
-  const r = card.getBoundingClientRect(), depois = iA < iB ? (x > r.left + r.width * 0.35 || y > r.bottom - r.height * 0.3) : !(x < r.left + r.width * 0.65 || y < r.top + r.height * 0.3);
-  flipCards(grid, () => grid.insertBefore(A.card, depois ? card.nextSibling : card));
+  // o card arrastado toma o lugar do card de baixo (fica onde o dedo está, então não volta)
+  flipCards(grid, () => grid.insertBefore(A.card, iA < iB ? card.nextSibling : card));
+  A.trava = performance.now() + 190;
 }
 function arrastoRolar() {
   const A = arrasto; if (!A) return;
   const m = 70, h = window.innerHeight; let v = 0;
   if (A.y < m) v = -Math.ceil((m - A.y) / 5); else if (A.y > h - m) v = Math.ceil((A.y - (h - m)) / 5);
-  if (v) { window.scrollBy(0, v); arrastoMover(A.x, A.y); }
+  if (v) { const y0 = window.scrollY; window.scrollBy(0, v); if (window.scrollY !== y0) arrastoMover(A.x, A.y); }
   A.raf = requestAnimationFrame(arrastoRolar);
 }
 function arrastoIniciar(card, x, y) {

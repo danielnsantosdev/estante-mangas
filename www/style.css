@@ -1266,7 +1266,7 @@ body.arrastando #grid{touch-action:none}
 #leitorBar .ltradmsg.ok{color:var(--muted)}
 
 /* nota no card (só com a ordenação "Melhores notas") */
-.cnota{position:absolute;right:8px;bottom:8px;z-index:2;background:#141414;color:#fff;border:2px solid var(--ink);border-radius:7px;font-size:15px;font-weight:800;line-height:1;padding:4px 8px;box-shadow:1.5px 1.5px 0 var(--ink);pointer-events:none;font-variant-numeric:tabular-nums}
+.cnota{position:absolute;right:8px;bottom:8px;z-index:2;background:#141414;color:#fff;border:2px solid var(--ink);border-radius:8px;font-size:19.5px;font-weight:800;line-height:1;padding:5px 10px;box-shadow:1.5px 1.5px 0 var(--ink);pointer-events:none;font-variant-numeric:tabular-nums}
 @media (max-width:520px){ .cnota{right:5px;bottom:5px;font-size:11px;padding:3px 5px;border-width:1.5px;border-radius:5px} }
 html.dens-alta .cnota{font-size:9px;padding:2px 4px}
 /* card travado (segurou fora da "Minha ordem") */
