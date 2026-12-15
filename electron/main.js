@@ -164,10 +164,12 @@ ipcMain.handle("leitor-abrir", async (_e, o) => {
   const wc = leitor.webContents;
   try { wc.setUserAgent(limparUA(wc.getUserAgent())); } catch (e) {}
   wc.setWindowOpenHandler(() => { leitorContar(); return { action: "deny" }; });
-  wc.on("will-navigate", (e, u) => { const h = hostDe(u); if (doSite(h)) return; if (ehAnuncio(h)) { e.preventDefault(); leitorContar(); return; } leitorBase = semWww(h); });
+  // sites muito poluídos: a página principal nunca sai do próprio site (o anúncio queria levar para uma loja)
+  const presoNoSite = () => /(^|\.)lycantoons\.com$/.test(leitorBase);
+  wc.on("will-navigate", (e, u) => { const h = hostDe(u); if (doSite(h)) return; if (ehAnuncio(h) || presoNoSite()) { e.preventDefault(); leitorContar(); return; } leitorBase = semWww(h); });
   wc.on("did-fail-load", (_e, cod, desc, _u, main) => { if (main && cod !== -3) leitorAviso("leitor-erro", { codigo: cod, texto: desc }); });
   wc.on("did-navigate", (_e, _u, status) => { if (status >= 400) leitorAviso("leitor-erro", { codigo: status, texto: "HTTP " + status }); });
-  wc.on("will-redirect", (e, u) => { if (ehAnuncio(hostDe(u))) { e.preventDefault(); leitorContar(); } });
+  wc.on("will-redirect", (e, u) => { const h = hostDe(u); if (ehAnuncio(h) || (presoNoSite() && !doSite(h))) { e.preventDefault(); leitorContar(); } });
   const avisa = (_ev, u) => leitorAviso("leitor-url", u);
   wc.on("did-navigate", avisa); wc.on("did-navigate-in-page", avisa);
   const pagina = (tipo) => wc.executeJavaScript("(function(){var h=document.querySelector('h1,h2');return (document.title||'')+' \\n '+(h?h.textContent:'');})()")

@@ -1325,6 +1325,21 @@ function passo(){
  if(++t<20)setTimeout(passo,600);}
 passo();return 'ok';})(${JSON.stringify(String(n))})`;
 // Limpa propagandas que aparecem por cima da página (camadas de cassino/aposta e quadros de outros sites)
+// Só no PC e só em sites muito poluídos (LycanToons): o primeiro clique da página era sequestrado por um anúncio
+// (abria a loja e o capítulo não avançava). Aqui o clique num link do próprio site vai direto para ele,
+// antes que o anúncio pegue o clique; e abrir janelas novas fica desligado.
+const CLIQUE_JS = `(function(){var h=location.hostname.replace(/^www\\./,'');if(!/(^|\\.)lycantoons\\.com$/.test(h)||window.__estClique)return 'nao';window.__estClique=1;
+try{window.open=function(){return null};}catch(e){}
+window.addEventListener('click',function(ev){
+ if(ev.defaultPrevented&&!ev.isTrusted)return;
+ if(ev.button||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey)return;
+ var a=ev.target&&ev.target.closest?ev.target.closest('a[href]'):null;if(!a)return;
+ var u;try{u=new URL(a.getAttribute('href'),location.href);}catch(e){return;}
+ if(!/^https?:$/.test(u.protocol))return;
+ if(u.hostname.replace(/^www\\./,'')!==h)return;
+ if(u.pathname===location.pathname&&u.search===location.search)return;
+ ev.preventDefault();ev.stopImmediatePropagation();location.assign(u.href);
+},true);return 'ok';})();`;
 const LIMPA_JS = `(function(){if(window.__estLimpa)return 'ja';window.__estLimpa=1;
 var RX=/(b[oô]nus|dep[oó]sito|cassino|casino|apost(a|e)|\\bbet\\b|slots?\\b|saque|win ?\\d{2,}|jackpot|roleta|tigrinho|fortune ?(tiger|ox|rabbit)|resgate gratuito|indique .{0,20}amigo|cadastre-se)/i;
 var host=location.hostname.replace(/^www\\./,'');
@@ -1412,7 +1427,7 @@ async function abrirLeitor(id, href, alt = null) {
       if (!st.pronto) { if (h) st.hosts.add(h); }
       else if (h && !hostOk(st, h)) { st.nJs++; nb.textContent = st.nNat + st.nJs; if (st.ultimo) executarNoLeitor(st, `location.replace(${JSON.stringify(st.ultimo)})`); return; }
       if (h && hostOk(st, h)) st.ultimo = ev.url;
-      if (ev.tipo === "pagina" && ev.sub === "carregou") { st.pronto = true; executarNoLeitor(st, LIMPA_JS); if (st.trad && st.trad.on && st.traduzirAgora && st.trad.feito !== ev.url) setTimeout(() => st.traduzirAgora(), 1500); }
+      if (ev.tipo === "pagina" && ev.sub === "carregou") { st.pronto = true; executarNoLeitor(st, LIMPA_JS); if (window.estanteNative) executarNoLeitor(st, CLIQUE_JS); if (st.trad && st.trad.on && st.traduzirAgora && st.trad.feito !== ev.url) setTimeout(() => st.traduzirAgora(), 1500); }
     }
     if (ev.tipo === "erro") { const sm = bar.querySelector(".ltit small"); if (sm) sm.textContent = `${host} · não carregou (${ev.texto || ev.codigo})`; return; }
     if (ev.tipo === "pagina") {
