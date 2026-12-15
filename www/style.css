@@ -223,6 +223,9 @@ html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-r
 .ibox small{font-size:9.5px;font-weight:800;color:var(--muted);letter-spacing:.4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ibox b{font-family:Bangers,Impact,sans-serif;font-weight:400;font-size:24px;letter-spacing:1px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ibox b.st{font-family:Inter,sans-serif;font-size:12px}
+.iacum{border:var(--line);border-radius:8px;padding:10px 12px;background:var(--paper);display:flex;flex-direction:column;gap:3px}
+.iacum b{font-size:15px;font-weight:800}
+.iacum div{font-size:13.5px;color:var(--muted);font-weight:600}
 .comment{background:var(--paper);border:2px dashed var(--muted);border-radius:8px;padding:10px 12px;line-height:1.45;font-size:14.5px;white-space:pre-wrap;word-break:break-word}
 .rrow{justify-content:space-between}
 .rv{display:flex;gap:8px;align-items:center;font-weight:800}
@@ -1094,6 +1097,15 @@ textarea.einp{resize:vertical;line-height:1.4;min-height:70px}
 .capnovo{position:absolute;left:8px;bottom:8px;z-index:2;background:var(--red);color:#fff;border:2px solid var(--ink);border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.3px;padding:3px 8px;box-shadow:1.5px 1.5px 0 var(--ink);white-space:nowrap;pointer-events:none}
 @media (max-width:520px){ .capnovo{left:5px;bottom:5px;font-size:8px;padding:2px 5px;border-width:1.5px} }
 html.dens-alta .capnovo{font-size:7px;padding:1px 4px}
+/* etiqueta "+N CAPÍTULOS": tamanho proporcional à capa (aumenta e diminui junto com o card) */
+.cover{container-type:inline-size}
+.capnovo,html.dens-alta .capnovo{font-size:4.3cqw;letter-spacing:.03em;padding:.27em .73em;left:3.1cqw;bottom:3.1cqw;line-height:1.2}
+@media (max-width:520px){ .capnovo,html.dens-alta .capnovo{font-size:7cqw;left:4.4cqw;bottom:4.4cqw} }
+/* "Melhores notas": a nota fica no canto de baixo e a etiqueta sobe para logo acima dela */
+.cover.comnota .capnovo{bottom:48px}
+@media (max-width:520px){ .cover.comnota .capnovo{bottom:28px} }
+html.dens-alta .cover.comnota .capnovo{bottom:24px}
+@media (min-width:521px){ html.dens-alta .cover.comnota .capnovo{bottom:29px} }
 .card.salta{animation:salto .55s cubic-bezier(.3,1.6,.5,1) 2;position:relative;z-index:1}
 @keyframes salto{0%,100%{transform:translate(0,0);box-shadow:var(--shadow)}45%{transform:translate(-3px,-4px);box-shadow:7px 8px 0 var(--ink)}}
 .card.salta .capnovo{animation:etq .5s cubic-bezier(.3,1.6,.5,1) 1}

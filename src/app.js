@@ -41,7 +41,7 @@ let netState = { pendingWrites: false, fromCache: true };
 let savedSort = "recent"; try { savedSort = localStorage.getItem("estante-sort") || "recent"; } catch (e) {}
 const ui = { filter: "todos", q: "", sort: savedSort, visit: null };
 let arrasto = null, arrastouAgora = false;
-const ORDENS = ["recent", "meu", "name", "stale", "nota"];
+const ORDENS = ["recent", "meu", "name", "stale", "nota", "acum"];
 const sortEm = () => { try { return Number(localStorage.getItem("estante-sort-em")) || 0; } catch (e) { return 0; } };
 // Primeira vez com a ordenação sincronizada: se algum aparelho já tinha montado "Minha ordem" (os cards já têm
 // posição salva), todos passam a usar "Minha ordem", e o PC fica igual ao celular.
@@ -546,6 +546,30 @@ async function checkNewChapters() {
 }
 // link com problema: falhou em 2 dias diferentes seguidos, sem funcionar no meio
 const linkComProblema = (it) => { const c = chk[it.id]; return !!(c && c.falhas && c.falhas.length >= 2 && fixLink(it.link)); };
+// capítulos acumulados: quanto falta do capítulo em que a pessoa está até o último lançado no site
+// (aparece enquanto ela estiver atrás; some quando chega no último e volta quando lançar o próximo)
+function acumulados(it) {
+  const c = chk[it.id]; const cur = Number(it.chapter) || 0;
+  if (!c || c.latest == null) return 0;
+  return c.latest > cur ? Math.ceil(c.latest - cur) : 0;
+}
+const etqAcum = (n) => "+" + n + (n === 1 ? " CAPÍTULO" : " CAPÍTULOS");
+// A etiqueta aparece uma vez só, no mangá que lançou capítulo novo: some no primeiro toque em qualquer
+// coisa (ou ao sair do app) e só volta quando aquele mangá lançar outro. Em "Mais acumulados" aparece sempre.
+const etqMostradas = new Set();
+function etiquetaCards(it) {
+  const n = acumulados(it); if (!n) return 0;
+  const c = chk[it.id];
+  if (c.etqVisto !== c.latest) { etqMostradas.add(it.id); return n; }
+  return ui.sort === "acum" ? n : 0;
+}
+function esconderEtiquetas() {
+  if (!etqMostradas.size) return;
+  for (const id of etqMostradas) { const c = chk[id]; if (c && c.latest != null) c.etqVisto = c.latest; }
+  etqMostradas.clear(); saveChk(); setTimeout(render, 0);
+}
+document.addEventListener("click", esconderEtiquetas, true);
+document.addEventListener("visibilitychange", () => { if (document.hidden) esconderEtiquetas(); });
 function unreadBadge(it) {
   const c = chk[it.id]; const cur = Number(it.chapter) || 0;
   if (!c || c.latest == null || c.seen == null) return 0;
@@ -821,6 +845,7 @@ function filtered() {
     if (oa == null) return -1; if (ob == null) return 1;
     return oa - ob || String(a.id).localeCompare(String(b.id));
   });
+  else if (ui.sort === "acum") arr.sort((a, b) => acumulados(b) - acumulados(a) || norm(a.title).localeCompare(norm(b.title)));
   else if (ui.sort === "nota") arr.sort((a, b) => (parseNota(b.nota) || 0) - (parseNota(a.nota) || 0) || norm(a.title).localeCompare(norm(b.title)));
   // "Mais recentes" = ordem em que foi adicionado: mexer no card (capítulo, privado, editar) não muda a posição
   else arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || String(a.id).localeCompare(String(b.id)));
@@ -862,7 +887,7 @@ function cardHTML(it) {
     ? `<div class="foot"><span class="when">${parseNota(it.nota) ? "⭐ " + fmtNota(parseNota(it.nota)) : ""}</span>${link}</div>`
     : `<div class="foot"><span class="when ${old ? "old" : ""}">${relTime(it.lastReadAt)}</span><span class="grow"></span>${botaoPrivado(it)}${link}<button class="mini" data-act="edit" title="Editar">✎</button></div>`;
   return `<article class="card" data-id="${esc(it.id)}">
-    <div class="cover" data-act="${visit ? "info" : "edit"}">${cover}${avisoLink}<span class="badge s-${st}"><i></i>${STATUS[st].label}</span>${!visit && unreadBadge(it) ? `<span class="capnovo">CAP. NOVO</span>` : ""}${ui.sort === "nota" && parseNota(it.nota) ? `<span class="cnota">${fmtNota(parseNota(it.nota))}</span>` : ""}<button class="infob" data-act="info" title="Detalhes" aria-label="Detalhes">i</button></div>
+    <div class="cover${ui.sort === "nota" && parseNota(it.nota) ? " comnota" : ""}" data-act="${visit ? "info" : "edit"}">${cover}${avisoLink}<span class="badge s-${st}"><i></i>${STATUS[st].label}</span>${!visit && etiquetaCards(it) ? `<span class="capnovo">${etqAcum(etiquetaCards(it))}</span>` : ""}${ui.sort === "nota" && parseNota(it.nota) ? `<span class="cnota">${fmtNota(parseNota(it.nota))}</span>` : ""}<button class="infob" data-act="info" title="Detalhes" aria-label="Detalhes">i</button></div>
     <div class="body">
       <div class="title" title="${esc(it.title)}${it.titulo2 ? " — " + esc(it.titulo2) : ""}"><span class="t1">${esc(it.title)}</span>${it.titulo2 ? `<span class="t2">${esc(it.titulo2)}</span>` : ""}</div>
       ${chap}
@@ -936,7 +961,7 @@ function animarCards(grid, arr, novos) {
     capMostrado.set(it.id, cap);
     // salto + etiqueta: capítulo novo que ainda não animou
     const c = chk[it.id];
-    if (unreadBadge(it) && c && c.anim !== c.latest) {
+    if (!ui.visit && c && c.etqVisto !== c.latest && acumulados(it) && c.anim !== c.latest) {
       c.anim = c.latest; gravar = true;
       el.classList.remove("salta"); void el.offsetWidth; el.classList.add("salta");
       el.addEventListener("animationend", (e) => { if (e.animationName === "salto") el.classList.remove("salta"); });
@@ -2318,6 +2343,7 @@ function openInfo(mid) {
         <div class="ibox"><small>LEU ATÉ O CAP.</small><b>${fmtCap(it.chapter)}</b></div>
         <div class="ibox"><small>STATUS</small><b>${STATUS[stOf(it)].label}</b></div>
       </div>
+      ${!visit && chk[mid] && chk[mid].latest != null ? (() => { const n = acumulados(it); return `<div class="iacum"><b>${n ? n + (n === 1 ? " capítulo acumulado" : " capítulos acumulados") : "Em dia"}</b><div>Último lançado: ${fmtCap(chk[mid].latest)}</div></div>`; })() : ""}
       <div class="comment">${it.comentario ? "💬 " + esc(it.comentario) : `<span class="hint">Sem comentário.</span>`}</div>
       ${lk ? `<a class="btn" href="${esc(lk)}" target="_blank" rel="noopener noreferrer" ${visit ? "" : `data-seen="${esc(mid)}"`}>🔗 Abrir o site onde ${visit ? "ele lê" : "você lê"} ↗</a>` : ""}
       <div class="sect">
