@@ -482,6 +482,9 @@ const CHK_KEY = "estante-chk-v1";
 let chk = {};
 try { chk = JSON.parse(localStorage.getItem(CHK_KEY) || "{}") || {}; } catch (e) { chk = {}; }
 const saveChk = () => { try { localStorage.setItem(CHK_KEY, JSON.stringify(chk)); } catch (e) {} };
+// v1.149: antes o número vinha também das listas de outros mangás da página (ex.: +1014). Apaga o que foi lido
+// e confere de novo na primeira abertura.
+try { if (!localStorage.getItem("estante-chk-fix2")) { for (const c of Object.values(chk)) { if (!c) continue; delete c.latest; delete c.seen; delete c.anim; delete c.etqVisto; delete c.t; } saveChk(); localStorage.setItem("estante-chk-fix2", "1"); } } catch (e) {}
 const canFetchSites = () => !!(window.estanteNative || isNativeApp);
 async function fetchPage(url) {
   // PC: pede ao app (Electron). Celular: usa o acesso nativo do Android só para esta consulta,
@@ -493,14 +496,35 @@ async function fetchPage(url) {
     : fetch(url, { headers: { Accept: "text/html" } }).then(r => { if (!r.ok) throw new Error("http " + r.status); return r.text(); });
   return Promise.race([job, new Promise((_, rej) => setTimeout(() => rej(new Error("tempo")), 15000))]);
 }
-// Procura o maior número de capítulo na página (links "capitulo-427" e textos "Capítulo 427").
-function latestFromHtml(html) {
-  let max = null;
-  const add = (n) => { n = parseFloat(String(n).replace(",", ".")); if (isFinite(n) && n > 0 && n < 100000 && (max === null || n > max)) max = n; };
-  for (const m of html.matchAll(/href\s*=\s*["'][^"']*?[/_-](?:cap(?:itulo)?|chapter|chap)[-_/.]?(\d{1,5})(?:[-.](\d{1,2}))?(?=[/"'?#]|$)/gi)) add(m[2] ? m[1] + "." + m[2] : m[1]);
-  for (const m of html.matchAll(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,2})?)/gi)) add(m[1]);
-  for (const m of html.matchAll(/href\s*=\s*["'][^"']*\/Read\d_[^"'\/]*_(\d{1,5})(?:[.](\d{1,2}))?["']/gi)) add(m[2] ? m[1] + "." + m[2] : m[1]);   // MangaFreak
-  return max;
+// Lê os capítulos da página da obra, contando SÓ os links que são daquela obra (dentro do endereço dela).
+// Listas de outros mangás nas laterais ("Populares", "Atualizados") são ignoradas.
+// Devolve { max, partes }: partes = capítulos que o site só tem divididos (ex.: 175 só existe como 175-1, 175-5…)
+// → { 175: "<link da primeira parte>" }.
+function capitulosDaObra(html, obraUrl) {
+  let base; try { base = new URL(obraUrl); } catch (e) { return { max: null, partes: {} }; }
+  const obraPath = base.pathname.replace(/\/$/, "");
+  const slug = obraPath.split("/").filter(Boolean).pop() || "";
+  const freak = (obraPath.match(/\/Manga\/([^/]+)$/i) || [])[1];
+  const daObra = (u) => u.origin === base.origin && ((obraPath && u.pathname.startsWith(obraPath + "/")) || (slug.length >= 4 && u.pathname.includes("/" + slug)) || (freak && u.pathname.startsWith("/Read1_" + freak + "_")));
+  const achados = new Map();   // número → link
+  const add = (n, href) => { n = parseFloat(String(n).replace(",", ".")); if (isFinite(n) && n > 0 && n < 100000 && !achados.has(n)) achados.set(n, href); };
+  for (const m of html.matchAll(/<a\b[^>]*?href\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    let u; try { u = new URL(m[1].replace(/&amp;/g, "&"), base); } catch (e) { continue; }
+    if (!daObra(u)) continue;
+    const href = u.href;
+    const h = u.pathname.match(/(?:^|[/_-])(?:cap(?:itulo)?|chapter|chap|ch)[-_/.]?(\d{1,5})(?:[-.](\d{1,2}))?\/?$/i) || (freak && u.pathname.match(/_(\d{1,5})(?:[.](\d{1,2}))?$/));
+    if (h) { add(h[2] ? h[1] + "." + h[2] : h[1], href); continue; }
+    const t = m[2].replace(/<[^>]+>/g, " ").match(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,2})?)/i);   // sites com código no link (ex.: Nexus): o número vem do texto do link
+    if (t) add(t[1], href);
+  }
+  let max = null; for (const n of achados.keys()) if (max === null || n > max) max = n;
+  const partes = {};
+  for (const [n, href] of achados) {
+    const i = Math.floor(n); if (n === i || achados.has(i)) continue;
+    const atual = partes[i]; if (!atual || n < atual.n) partes[i] = { n, href };
+  }
+  for (const k of Object.keys(partes)) partes[k] = partes[k].href;
+  return { max, partes };
 }
 // molde do link de capítulo: o salvo no mangá (vale em todos os aparelhos) ou o que este aparelho descobriu
 const moldeDe = (it) => {
@@ -522,7 +546,8 @@ async function checkNewChapters() {
         if (stApi) n = await ultimoCapApi(fixLink(it.link), httpSite);   // site com busca própria: o último capítulo vem dela
         else {
         const html = await fetchSite(fixLink(it.link));
-        n = latestFromHtml(html);
+        const lido = capitulosDaObra(html, fixLink(it.link)); n = lido.max;
+        { const c1 = chk[it.id] || {}; if (Object.keys(lido.partes).length) c1.partes = lido.partes; else delete c1.partes; chk[it.id] = c1; }
         if (!it.capTpl) { const m = moldeCapitulo(html, fixLink(it.link)); const c0 = chk[it.id] || {}; if (m) { c0.tpl = m.t; c0.sep = m.s; c0.tplLink = fixLink(it.link); delete c0.semTpl; } else c0.semTpl = fixLink(it.link); chk[it.id] = c0; saveChk(); render(); }
         }
         if (chk[it.id] && chk[it.id].falhas) { delete chk[it.id].falhas; saveChk(); render(); }   // voltou a funcionar
@@ -554,22 +579,8 @@ function acumulados(it) {
   return c.latest > cur ? Math.ceil(c.latest - cur) : 0;
 }
 const etqAcum = (n) => "+" + n + (n === 1 ? " CAPÍTULO" : " CAPÍTULOS");
-// A etiqueta aparece uma vez só, no mangá que lançou capítulo novo: some no primeiro toque em qualquer
-// coisa (ou ao sair do app) e só volta quando aquele mangá lançar outro. Em "Mais acumulados" aparece sempre.
-const etqMostradas = new Set();
-function etiquetaCards(it) {
-  const n = acumulados(it); if (!n) return 0;
-  const c = chk[it.id];
-  if (c.etqVisto !== c.latest) { etqMostradas.add(it.id); return n; }
-  return ui.sort === "acum" ? n : 0;
-}
-function esconderEtiquetas() {
-  if (!etqMostradas.size) return;
-  for (const id of etqMostradas) { const c = chk[id]; if (c && c.latest != null) c.etqVisto = c.latest; }
-  etqMostradas.clear(); saveChk(); setTimeout(render, 0);
-}
-document.addEventListener("click", esconderEtiquetas, true);
-document.addEventListener("visibilitychange", () => { if (document.hidden) esconderEtiquetas(); });
+// A etiqueta "+N CAPÍTULOS" aparece só na ordenação "Mais acumulados"
+const etiquetaCards = (it) => ui.sort === "acum" ? acumulados(it) : 0;
 function unreadBadge(it) {
   const c = chk[it.id]; const cur = Number(it.chapter) || 0;
   if (!c || c.latest == null || c.seen == null) return 0;
@@ -874,7 +885,8 @@ function cardHTML(it) {
   const avisoLink = !visit && linkComProblema(it) ? `<button type="button" class="cwarn" data-act="warnlink" title="O link deste mangá não está funcionando">⚠️</button>` : "";
   const days = it.lastReadAt ? (Date.now() - it.lastReadAt) / 86400000 : 0;
   const old = !visit && days > 60 && st !== "concluido" && st !== "fila";
-  const lkCap = lk ? (linkCapitulo(moldeDe(it), it.chapter) || (it.capUrl && Number(it.capUrlN) === Number(it.chapter) ? it.capUrl : "") || lk) : "";
+  const parte = chk[it.id] && chk[it.id].partes && chk[it.id].partes[Math.floor(Number(it.chapter))];
+  const lkCap = lk ? ((Number.isInteger(Number(it.chapter)) && parte) || linkCapitulo(moldeDe(it), it.chapter) || (it.capUrl && Number(it.capUrlN) === Number(it.chapter) ? it.capUrl : "") || lk) : "";
   const link = lk ? `<a class="mini read" data-act="read" href="${esc(lkCap)}" target="_blank" rel="noopener noreferrer" title="${lkCap !== lk ? "Abrir o capítulo " + esc(fmtCap(it.chapter)) : "Abrir site"}">Ler<span class="arr"> ↗</span></a>` : "";
   const chap = visit
     ? `<div class="chap ro"><span class="num"><small>LEU ATÉ O CAP.</small><b>${fmtCap(it.chapter)}</b></span></div>`
@@ -961,7 +973,7 @@ function animarCards(grid, arr, novos) {
     capMostrado.set(it.id, cap);
     // salto + etiqueta: capítulo novo que ainda não animou
     const c = chk[it.id];
-    if (!ui.visit && c && c.etqVisto !== c.latest && acumulados(it) && c.anim !== c.latest) {
+    if (!ui.visit && c && unreadBadge(it) && c.anim !== c.latest) {
       c.anim = c.latest; gravar = true;
       el.classList.remove("salta"); void el.offsetWidth; el.classList.add("salta");
       el.addEventListener("animationend", (e) => { if (e.animationName === "salto") el.classList.remove("salta"); });
