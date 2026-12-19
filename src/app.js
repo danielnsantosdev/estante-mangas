@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
-import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido, ehPaginaDeObra, moldeDireto, ultimoCapApi, capNum, capPartes, capDeTexto } from "./sites.js";
+import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido, ehPaginaDeObra, moldeDireto, ultimoCapApi, capNum, capPartes, capDeTexto, siteManual, siteDe } from "./sites.js";
 import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_MUSICA } from "./som.js";
 import { registerPlugin } from "@capacitor/core";
 import { traduzirCapitulo, mostrarTraducao } from "./traducao.js";
@@ -462,8 +462,11 @@ function converterCapitulosAntigos() {
     if (Object.keys(p).length) commit(it.id, p);
   }
 }
+let reconfT = 0;
+const reconferir = () => { clearTimeout(reconfT); reconfT = setTimeout(() => { if (!checkStarted) return; checkStarted = false; checkNewChapters(); }, 2500); };
 function commit(id, patch) {
   const old = items.get(id); if (!old) return;
+  if (patch.link && patch.link !== old.link) reconferir();
   const antes = nConcluidos();
   if (patch.status === "concluido" && stOf(old) !== "concluido") reflexoPendente.add(id);
   items.set(id, { ...old, ...patch, updatedAt: Date.now() });
@@ -472,6 +475,7 @@ function commit(id, patch) {
 }
 function create(data) {
   const id = doc(col).id; const now = Date.now();
+  if (data.link) reconferir();
   if (!data.privado) delete data.privado;
   const antes = nConcluidos();
   items.set(id, { id, createdAt: now, updatedAt: now, lastReadAt: now, ...data });
@@ -497,6 +501,7 @@ try { chk = JSON.parse(localStorage.getItem(CHK_KEY) || "{}") || {}; } catch (e)
 const saveChk = () => { try { localStorage.setItem(CHK_KEY, JSON.stringify(chk)); } catch (e) {} };
 // v1.149: antes o número vinha também das listas de outros mangás da página (ex.: +1014). Apaga o que foi lido
 // e confere de novo na primeira abertura.
+try { if (!localStorage.getItem("estante-chk-fix3")) { for (const c of Object.values(chk)) if (c) delete c.t; saveChk(); localStorage.setItem("estante-chk-fix3", "1"); } } catch (e) {}
 try { if (!localStorage.getItem("estante-chk-fix2")) { for (const c of Object.values(chk)) { if (!c) continue; delete c.latest; delete c.seen; delete c.anim; delete c.etqVisto; delete c.t; } saveChk(); localStorage.setItem("estante-chk-fix2", "1"); } } catch (e) {}
 const canFetchSites = () => !!(window.estanteNative || isNativeApp);
 async function fetchPage(url) {
@@ -525,9 +530,9 @@ function capitulosDaObra(html, obraUrl) {
     let u; try { u = new URL(m[1].replace(/&amp;/g, "&"), base); } catch (e) { continue; }
     if (!daObra(u)) continue;
     const href = u.href;
-    const h = u.pathname.match(/(?:^|[/_-])(?:cap(?:itulo)?|chapter|chap|ch)[-_/.]?(\d{1,5})(?:[-.](\d{1,2}))?\/?$/i) || (freak && u.pathname.match(/_(\d{1,5})(?:[.](\d{1,2}))?$/));
+    const h = u.pathname.match(/(?:^|[/_-])(?:cap(?:itulo)?|chapter|chap|ch)[-_/.]?(\d{1,5})(?:[-.](\d{1,3}))?\/?$/i) || (freak && u.pathname.match(/_(\d{1,5})(?:[.](\d{1,3}))?$/));
     if (h) { add(h[2] ? h[1] + "-" + h[2] : h[1], href); continue; }
-    const t = m[2].replace(/<[^>]+>/g, " ").match(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,2})?)/i);   // sites com código no link (ex.: Nexus): o número vem do texto do link
+    const t = m[2].replace(/<[^>]+>/g, " ").match(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,3})?)/i);   // sites com código no link (ex.: Nexus): o número vem do texto do link
     if (t) add(t[1], href);
   }
   let max = null; for (const n of achados.keys()) if (max === null || n > max) max = n;
@@ -537,7 +542,7 @@ function capitulosDaObra(html, obraUrl) {
     const atual = partes[i]; if (!atual || n < atual.n) partes[i] = { n, href };
   }
   for (const k of Object.keys(partes)) partes[k] = partes[k].href;
-  return { max, partes };
+  return { max, partes, todos: [...achados.entries()].sort((a, b) => a[0] - b[0]) };
 }
 // molde do link de capítulo: o salvo no mangá (vale em todos os aparelhos) ou o que este aparelho descobriu
 const moldeDe = (it) => {
@@ -548,7 +553,7 @@ let checkStarted = false;
 async function checkNewChapters() {
   if (checkStarted || !canFetchSites()) return; checkStarted = true;
   const now = Date.now();
-  const list = [...items.values()].filter(it => ehPaginaDeObra(fixLink(it.link))).filter(it => fixLink(it.link) && stOf(it) !== "concluido" && stOf(it) !== "fila" && (!(chk[it.id] && now - (chk[it.id].t || 0) < 3 * 3600e3) || (!moldeDe(it) && !(chk[it.id] && chk[it.id].semTpl === fixLink(it.link)))));
+  const list = [...items.values()].filter(it => ehPaginaDeObra(fixLink(it.link)) && !siteManual(fixLink(it.link))).filter(it => fixLink(it.link) && stOf(it) !== "concluido" && (!(chk[it.id] && now - (chk[it.id].t || 0) < 3 * 3600e3) || (chk[it.id].mapaLink !== fixLink(it.link) && !SITES_LEITURA.some(x => x.api && fixLink(it.link).startsWith(x.url))) || (!moldeDe(it) && !(chk[it.id] && chk[it.id].semTpl === fixLink(it.link)))));
   let i = 0;
   const worker = async () => {
     while (i < list.length) {
@@ -560,7 +565,12 @@ async function checkNewChapters() {
         else {
         const html = await fetchSite(fixLink(it.link));
         const lido = capitulosDaObra(html, fixLink(it.link)); n = lido.max;
-        { const c1 = chk[it.id] || {}; if (Object.keys(lido.partes).length) c1.partes = lido.partes; else delete c1.partes; chk[it.id] = c1; }
+        { const c1 = chk[it.id] || {}; if (Object.keys(lido.partes).length) c1.partes = lido.partes; else delete c1.partes;
+          // mapa dos capítulos do site (o "+"/"−" seguem ele); o link só é guardado quando não dá para montar pelo número
+          if (lido.todos.length) { const md = moldeDe(it) || (c1.tpl && c1.tplLink === fixLink(it.link) ? { t: c1.tpl, s: c1.sep } : null);
+            c1.mapa = lido.todos.map(([n]) => n); c1.mapaLk = {}; for (const [n, h] of lido.todos) if (!md || linkCapitulo(md, n) !== h) c1.mapaLk[n] = h;
+            c1.mapaLink = fixLink(it.link); }
+          chk[it.id] = c1; }
         if (!it.capTpl) { const m = moldeCapitulo(html, fixLink(it.link)); const c0 = chk[it.id] || {}; if (m) { c0.tpl = m.t; c0.sep = m.s; c0.tplLink = fixLink(it.link); delete c0.semTpl; } else c0.semTpl = fixLink(it.link); chk[it.id] = c0; saveChk(); render(); }
         }
         if (chk[it.id] && chk[it.id].falhas) { delete chk[it.id].falhas; saveChk(); render(); }   // voltou a funcionar
@@ -586,6 +596,17 @@ async function checkNewChapters() {
 const linkComProblema = (it) => { const c = chk[it.id]; return !!(c && c.falhas && c.falhas.length >= 2 && fixLink(it.link)); };
 // capítulos acumulados: quanto falta do capítulo em que a pessoa está até o último lançado no site
 // (aparece enquanto ela estiver atrás; some quando chega no último e volta quando lançar o próximo)
+// "+" e "−" seguem os capítulos que o site tem (175 → 175.1 → … → 175.23 → 176). Sem mapa, ou se o mapa
+// pular demais (site que só mostra parte da lista), vale o normal: próximo/anterior inteiro.
+function capVizinho(it, dir) {
+  const c = Number(it.chapter) || 0, m = chk[it.id] && chk[it.id].mapaLink === fixLink(it.link) ? chk[it.id].mapa : null;
+  const normal = dir > 0 ? Math.floor(c) + 1 : Math.max(0, Math.ceil(c) - 1);
+  if (!m || !m.length) return normal;
+  if (dir > 0) { const n = m.find(x => x > c + 1e-9); return n != null && n < Math.floor(c) + 2 ? n : normal; }
+  let n = null; for (const x of m) if (x < c - 1e-9) n = x;
+  return n != null && n >= Math.ceil(c) - 2 ? n : normal;
+}
+const linkDoMapa = (it) => { const c = chk[it.id]; return c && c.mapaLk && c.mapaLink === fixLink(it.link) ? c.mapaLk[Number(it.chapter)] || "" : ""; };
 function acumulados(it) {
   const c = chk[it.id]; const cur = Number(it.chapter) || 0;
   if (!c || c.latest == null) return 0;
@@ -899,7 +920,7 @@ function cardHTML(it) {
   const days = it.lastReadAt ? (Date.now() - it.lastReadAt) / 86400000 : 0;
   const old = !visit && days > 60 && st !== "concluido" && st !== "fila";
   const parte = chk[it.id] && chk[it.id].partes && chk[it.id].partes[capPartes(it.chapter)[0]];
-  const lkCap = lk ? ((!capPartes(it.chapter)[1] && parte) || linkCapitulo(moldeDe(it), it.chapter) || (it.capUrl && Number(it.capUrlN) === Number(it.chapter) ? it.capUrl : "") || lk) : "";
+  const lkCap = lk ? (linkDoMapa(it) || (!capPartes(it.chapter)[1] && parte) || linkCapitulo(moldeDe(it), it.chapter) || (it.capUrl && Number(it.capUrlN) === Number(it.chapter) ? it.capUrl : "") || lk) : "";
   const link = lk ? `<a class="mini read" data-act="read" href="${esc(lkCap)}" target="_blank" rel="noopener noreferrer" title="${lkCap !== lk ? "Abrir o capítulo " + esc(fmtCap(it.chapter)) : "Abrir site"}">Ler<span class="arr"> ↗</span></a>` : "";
   const chap = visit
     ? `<div class="chap ro"><span class="num"><small>LEU ATÉ O CAP.</small><b>${fmtCap(it.chapter)}</b></span></div>`
@@ -1226,6 +1247,7 @@ function montarSites(root, titulo) {
   bt.onclick = () => abrirFolhaSites(titulo(), aplicar, () => inp.focus());
   mostrar();
 }
+const MOSTRAR_OBS = false;   // ⓘ das observações dos sites: desligado por ora (guardado para usar no futuro)
 function abrirFolhaSites(titulo, aplicar, manual) {
   const old = document.querySelector(".sitesvela"); if (old) old.remove();
   const vela = document.createElement("div"); vela.className = "sitesvela";
@@ -1243,7 +1265,7 @@ function abrirFolhaSites(titulo, aplicar, manual) {
   let buscando = false;
   const buscarTodos = () => {
     if (buscando || !nome || !canFetchSites()) return; buscando = true;
-    SITES_LEITURA.forEach(st => {
+    SITES_LEITURA.filter(st => !st.manual).forEach(st => {
       buscarObra(st, nomes, fetchSite, httpSite).catch(() => []).then(r => { achados[st.id] = r || []; if (document.body.contains(vela) && corpo.dataset.tela === "lista") lista(); });
     });
   };
@@ -1251,27 +1273,30 @@ function abrirFolhaSites(titulo, aplicar, manual) {
   const lista = () => {
     corpo.dataset.tela = "lista";
     const pode = !!nome && canFetchSites();
-    const ok = SITES_LEITURA.filter(st => achados[st.id] && achados[st.id].length);
-    const nao = SITES_LEITURA.filter(st => achados[st.id] && !achados[st.id].length);
-    const pend = SITES_LEITURA.filter(st => !achados[st.id]);
-    const total = SITES_LEITURA.length;
+    const auto = SITES_LEITURA.filter(st => !st.manual), manuais = SITES_LEITURA.filter(st => st.manual);
+    const ok = auto.filter(st => achados[st.id] && achados[st.id].length);
+    const nao = auto.filter(st => achados[st.id] && !achados[st.id].length);
+    const pend = auto.filter(st => !achados[st.id]);
+    const total = auto.length;
     const sub = !nome ? "Escreva o nome do mangá antes, para o app procurar a obra."
       : !pode ? "Escolha o site para abrir e procurar a obra."
       : pend.length ? `Procurando “${esc(nome)}” e os outros nomes da obra nos sites…`
       : `Achei em ${ok.length} de ${total} sites. Toque no site para escolher.`;
-    const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${st.ingles ? `<span class="sling"><b>Site em inglês</b><small>${TRADUCAO_PRONTA ? "Traduzido por IA" : "Tradução por IA em breve"}</small></span>` : ""}${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}<span class="sinfo" data-i="${st.id}" title="Observações">i</span></button>`; };
+    const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${st.ingles ? `<span class="sling"><b>Site em inglês</b><small>${TRADUCAO_PRONTA ? "Traduzido por IA" : "Tradução por IA em breve"}</small></span>` : ""}${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}<span class="sinfo" data-i="${st.id}" title="Observações"${MOSTRAR_OBS ? "" : " hidden"}>i</span></button>`; };
     const linhaPend = (st) => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span>${pode ? `<span class="sest"><span class="sgira mini"></span>procurando</span>` : `<span class="sinfo" data-i="${st.id}" title="Observações">i</span>`}</button>`;
     const linhaNao = (st) => achados[st.id].falhou
       ? `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>sem resposta · tentar novamente</small>${achados[st.id].erro ? `<small class="serro">${esc(achados[st.id].erro)}</small>` : ""}</span><span class="sest">↻</span></button>`
       : `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>não tem esta obra</small></span><span class="sest">✕</span></button>`;
     corpo.innerHTML = `<h3>Onde você vai ler?</h3><p class="ssub">${sub}</p>
       ${ok.map(linhaOk).join("")}${pend.map(linhaPend).join("")}
+      ${manuais.length ? `<div class="ssep">Colar o link da obra</div>${manuais.map(st => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>${esc(new URL(st.url).hostname)}</small></span></button>`).join("")}` : ""}
       ${nao.length ? `<div class="ssep">Não encontrado</div>${nao.map(linhaNao).join("")}` : ""}
       <button type="button" class="smanual">Colar o link eu mesmo</button>`;
     corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
     corpo.querySelectorAll(".sinfo").forEach(i => i.onclick = (e) => { e.stopPropagation(); const st = SITES_LEITURA.find(x => x.id === i.dataset.i); toast(st && st.obs ? st.obs : "Sem observações sobre este site por enquanto."); });
     corpo.querySelectorAll(".ssite").forEach(b => b.onclick = () => {
       const st = SITES_LEITURA.find(x => x.id === b.dataset.s), r = achados[st.id];
+      if (st.manual) return siteManualTela(st);
       if (r && r.falhou) { delete achados[st.id]; return procurar(st); }
       if (r && r.length === 1) { aplicar(r[0].href); fechar(); return; }
       if (r && r.length > 1) return mostrar(st, r);
@@ -1288,6 +1313,15 @@ function abrirFolhaSites(titulo, aplicar, manual) {
     corpo.querySelector(".svolta").onclick = lista;
     corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
     corpo.querySelectorAll(".sres").forEach(b => b.onclick = () => { aplicar(res[+b.dataset.k].href); fechar(); });
+  };
+  const siteManualTela = (st) => {
+    corpo.dataset.tela = "nao";
+    corpo.innerHTML = `<button type="button" class="svolta">‹ Voltar aos sites</button><h3>${esc(st.nome)}</h3><p class="ssub">O app não consegue procurar neste site. Abra o site, ache a obra e cole o link dela no campo.</p>
+      <button type="button" class="ssite sacao" data-a="abrir"><span class="stx"><b>Abrir o site para procurar</b><small>Depois copie o link da obra e cole no campo</small></span></button>
+      <button type="button" class="smanual">Colar o link</button>`;
+    corpo.querySelector(".svolta").onclick = lista;
+    corpo.querySelector('[data-a="abrir"]').onclick = () => { window.open(st.url, "_blank"); fechar(); manual(); };
+    corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
   };
   const naoAchou = (st, msg) => {
     corpo.dataset.tela = "nao";
@@ -4739,8 +4773,8 @@ $("#grid").addEventListener("click", (e) => {
   if (act === "info") { e.preventDefault(); openInfo(id); return; }
   if (act === "warnimg" || act === "warnlink") { e.preventDefault(); e.stopPropagation(); avisoCard(id, act); return; }
   if (act === "vis") { e.preventDefault(); trocarPrivado(id, !it.privado); return; }
-  if (act === "plus") commit(id, { chapter: Math.floor(c) + 1, lastReadAt: Date.now() });
-  else if (act === "minus") { if (c > 0) commit(id, { chapter: Math.max(0, Math.ceil(c) - 1), lastReadAt: Date.now() }); }
+  if (act === "plus") commit(id, { chapter: capVizinho(it, 1), lastReadAt: Date.now() });
+  else if (act === "minus") { if (c > 0) commit(id, { chapter: capVizinho(it, -1), lastReadAt: Date.now() }); }
   else if (act === "goto") openGoto(id);
   else if (act === "edit") openEditor(id);
 });

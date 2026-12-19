@@ -8,11 +8,15 @@ export const SITES_LEITURA = [
   // api: o site tem busca própria (a mesma que o site usa) → o app procura por ela.
   // capDireto: o capítulo é só o número depois da obra (…/series/obra/104), sem a palavra "capítulo".
   // molde "freak": capítulo = /Read1_<Obra>_<número> (o nome da obra vem da página /Manga/<Obra>)
-  { id: "mf", nome: "MangaFreak", url: "https://ww3.mangafreak.me", sigla: "MF", cor: "#0f5c8c", obs: "Em inglês. Catálogo grande e capítulos novos rápidos.", busca: (q) => `/Find/${enc(q)}`, molde: "freak", ingles: true },
-  { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "Manhwas em português. Capítulos novos saem antes para quem é VIP do site.", api: "lycan", capDireto: true },
+  { id: "mf", nome: "MangaFreak", url: "https://ww3.mangafreak.me", sigla: "MF", cor: "#0f5c8c", obs: "", busca: (q) => `/Find/${enc(q)}`, molde: "freak", ingles: true },
+  // manual: o site bloqueia leitura automática → o app não procura a obra nem confere capítulo novo; a pessoa cola o link
+  // da obra e o "Ler" abre a lista de capítulos (ou o último capítulo lido pelo app).
+  { id: "sk", nome: "Sakura Mangás", url: "https://sakuramangas.org", sigla: "SK", cor: "#c2416b", obs: "", manual: true },
+  { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "", api: "lycan", capDireto: true },
 ];
 
 // Site cadastrado a partir de um link
+export const siteManual = (url) => { const st = siteDe(url); return !!(st && st.manual); };
 export function siteDe(url) { try { const h = new URL(url).hostname.replace(/^www\./, ""); return SITES_LEITURA.find(x => new URL(x.url).hostname.replace(/^www\./, "") === h) || null; } catch (e) { return null; } }
 // Molde de capítulo para sites "capDireto": página da obra + "/{n}". Só vale para esses sites.
 export function moldeDireto(obraUrl) {
@@ -167,12 +171,12 @@ export function capNum(inteiro, parte) {
 }
 export function capPartes(v) {
   v = Number(v) || 0; const i = Math.floor(v + 1e-9), f = v - i;
-  if (f < 0.0005) return [i, 0];
-  return [i, f >= 0.0995 ? Math.round(f * 10) : Math.round(f * 1000)];
+  const p = Math.round(f * 1000); if (!p) return [i, 0];
+  return [i, p % 100 === 0 ? p / 100 : p];   // .1 … .9 redondos = jeito antigo (uma casa: 175.5 = parte 5)
 }
 // "175,10" / "175.10" / "175-10" → parte 10 do capítulo 175
 export function capDeTexto(t) {
-  const m = String(t ?? "").trim().match(/^(\d{1,5})(?:\s*[.,_-]\s*(\d{1,2}))?/);
+  const m = String(t ?? "").trim().match(/^(\d{1,5})(?:\s*[.,_-]\s*(\d{1,3}))?/);
   return m ? capNum(m[1], m[2]) : null;
 }
 // Link direto do capítulo n (ou null)
