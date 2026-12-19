@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
-import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido, ehPaginaDeObra, moldeDireto, ultimoCapApi } from "./sites.js";
+import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido, ehPaginaDeObra, moldeDireto, ultimoCapApi, capNum, capPartes, capDeTexto } from "./sites.js";
 import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_MUSICA } from "./som.js";
 import { registerPlugin } from "@capacitor/core";
 import { traduzirCapitulo, mostrarTraducao } from "./traducao.js";
@@ -70,8 +70,9 @@ $("#sort").value = ui.sort;
 // ---------- utilidades ----------
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const fmtCap = (n) => { n = Number(n) || 0; return Number.isInteger(n) ? String(n) : String(n).replace(".", ","); };
-const parseCap = (v) => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : 0; };
+// capítulo com parte: 175,10 = parte 10 do 175 (ver capNum em sites.js)
+const fmtCap = (n) => { const [i, pt] = capPartes(n); return pt ? i + "," + pt : String(i); };
+const parseCap = (v) => typeof v === "number" ? (v >= 0 ? capNum(...capPartes(v)) : 0) : (capDeTexto(v) ?? 0);
 const NOTAS = Array.from({ length: 19 }, (_, i) => 1 + i * 0.5);           // 1; 1,5; … 10
 const fmtNota = (n) => Number.isInteger(n) ? String(n) : String(n).replace(".", ",");
 const parseNota = (v) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(n) && n >= 1 && n <= 10 ? Math.round(n * 2) / 2 : null; };
@@ -367,6 +368,7 @@ function startSync(uid) {
     if (!snap.metadata.fromCache || snap.size) { loaded = true; clearTimeout(slowT); }
     if (!snap.metadata.fromCache) setTimeout(checkNewChapters, 1500);
     if (!snap.metadata.fromCache) espelharOrdem();
+    if (!snap.metadata.fromCache) converterCapitulosAntigos();
     render(); updateSync();
   }, (err) => {
     clearTimeout(slowT); loaded = true;
@@ -449,6 +451,17 @@ function trocarPrivado(id, privado) {
   b.commit().then(() => toast(privado ? "Privado: só você vê este mangá." : "Visível: aparece na sua estante pública.", 2600))
     .catch(() => { movendo.delete(id); toast("Não foi possível mudar agora. Verifique a internet.", 3500); });
 }
+// v1.150: capítulo com parte antes era decimal de uma casa (175.5); agora é capítulo + parte/1000.
+// Um valor de uma casa só pode ser do jeito antigo, então a conversão não se repete.
+function converterCapitulosAntigos() {
+  for (const it of items.values()) {
+    const p = {};
+    const novo = (v) => { const n = Number(v) || 0, f = n - Math.floor(n); return f >= 0.0995 ? capNum(...capPartes(n)) : null; };
+    const c = novo(it.chapter); if (c != null) p.chapter = c;
+    const u = novo(it.capUrlN); if (u != null) p.capUrlN = u;
+    if (Object.keys(p).length) commit(it.id, p);
+  }
+}
 function commit(id, patch) {
   const old = items.get(id); if (!old) return;
   const antes = nConcluidos();
@@ -507,13 +520,13 @@ function capitulosDaObra(html, obraUrl) {
   const freak = (obraPath.match(/\/Manga\/([^/]+)$/i) || [])[1];
   const daObra = (u) => u.origin === base.origin && ((obraPath && u.pathname.startsWith(obraPath + "/")) || (slug.length >= 4 && u.pathname.includes("/" + slug)) || (freak && u.pathname.startsWith("/Read1_" + freak + "_")));
   const achados = new Map();   // número → link
-  const add = (n, href) => { n = parseFloat(String(n).replace(",", ".")); if (isFinite(n) && n > 0 && n < 100000 && !achados.has(n)) achados.set(n, href); };
+  const add = (n, href) => { n = capDeTexto(n); if (n != null && n > 0 && n < 100000 && !achados.has(n)) achados.set(n, href); };
   for (const m of html.matchAll(/<a\b[^>]*?href\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     let u; try { u = new URL(m[1].replace(/&amp;/g, "&"), base); } catch (e) { continue; }
     if (!daObra(u)) continue;
     const href = u.href;
     const h = u.pathname.match(/(?:^|[/_-])(?:cap(?:itulo)?|chapter|chap|ch)[-_/.]?(\d{1,5})(?:[-.](\d{1,2}))?\/?$/i) || (freak && u.pathname.match(/_(\d{1,5})(?:[.](\d{1,2}))?$/));
-    if (h) { add(h[2] ? h[1] + "." + h[2] : h[1], href); continue; }
+    if (h) { add(h[2] ? h[1] + "-" + h[2] : h[1], href); continue; }
     const t = m[2].replace(/<[^>]+>/g, " ").match(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,2})?)/i);   // sites com código no link (ex.: Nexus): o número vem do texto do link
     if (t) add(t[1], href);
   }
@@ -885,8 +898,8 @@ function cardHTML(it) {
   const avisoLink = !visit && linkComProblema(it) ? `<button type="button" class="cwarn" data-act="warnlink" title="O link deste mangá não está funcionando">⚠️</button>` : "";
   const days = it.lastReadAt ? (Date.now() - it.lastReadAt) / 86400000 : 0;
   const old = !visit && days > 60 && st !== "concluido" && st !== "fila";
-  const parte = chk[it.id] && chk[it.id].partes && chk[it.id].partes[Math.floor(Number(it.chapter))];
-  const lkCap = lk ? ((Number.isInteger(Number(it.chapter)) && parte) || linkCapitulo(moldeDe(it), it.chapter) || (it.capUrl && Number(it.capUrlN) === Number(it.chapter) ? it.capUrl : "") || lk) : "";
+  const parte = chk[it.id] && chk[it.id].partes && chk[it.id].partes[capPartes(it.chapter)[0]];
+  const lkCap = lk ? ((!capPartes(it.chapter)[1] && parte) || linkCapitulo(moldeDe(it), it.chapter) || (it.capUrl && Number(it.capUrlN) === Number(it.chapter) ? it.capUrl : "") || lk) : "";
   const link = lk ? `<a class="mini read" data-act="read" href="${esc(lkCap)}" target="_blank" rel="noopener noreferrer" title="${lkCap !== lk ? "Abrir o capítulo " + esc(fmtCap(it.chapter)) : "Abrir site"}">Ler<span class="arr"> ↗</span></a>` : "";
   const chap = visit
     ? `<div class="chap ro"><span class="num"><small>LEU ATÉ O CAP.</small><b>${fmtCap(it.chapter)}</b></span></div>`
@@ -1317,7 +1330,7 @@ function capDaUrl(url, it) {
     const esc2 = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const sep = esc2(m.s || ".");
     const r = new RegExp("^" + esc2(a) + "(\\d{1,5})(?:" + sep + "(\\d{1,2}))?" + esc2(b.replace(/\/$/, "")) + "/?(?:[?#].*)?$", "i");
-    const x = String(url).match(r); if (x) return parseFloat(x[2] ? x[1] + "." + x[2] : x[1]);
+    const x = String(url).match(r); if (x) return capNum(x[1], x[2]);
     return null;
   }
   try {
@@ -1326,14 +1339,14 @@ function capDaUrl(url, it) {
     if (u.hostname.replace(/^www\./, "") !== o.hostname.replace(/^www\./, "")) return null;
     const pre = o.pathname.replace(/\/$/, ""); if (pre && !u.pathname.startsWith(pre)) return null;
     const x = u.pathname.slice(pre.length).match(/(?:^|[/_-])(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch)[-_/.]?(\d{1,5})(?:[-._](\d{1,2}))?\/?$/i);
-    return x ? parseFloat(x[2] ? x[1] + "." + x[2] : x[1]) : null;
+    return x ? capNum(x[1], x[2]) : null;
   } catch (e) { return null; }
 }
 // "Nanotecnologia Marcial – Capítulo 168 – Nexus Toons" → 168
 function capDoTexto(t) {
   let s = String(t || ""); if (s.startsWith('"')) { try { s = JSON.parse(s); } catch (e) {} }
   const x = s.match(/(?:cap[íi]tulo|cap\.?|chapter|chap\.?|ep(?:is[óo]dio)?\.?)\s*#?\s*(\d{1,5}(?:[.,]\d{1,2})?)(?![\d])/i);
-  return x ? parseFloat(x[1].replace(",", ".")) : null;
+  return x ? capDeTexto(x[1]) : null;
 }
 const mesmaPagina = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.hostname.replace(/^www\./, "") === y.hostname.replace(/^www\./, "") && x.pathname.replace(/\/$/, "") === y.pathname.replace(/\/$/, ""); } catch (e) { return false; } };
 // Na página da obra, procura o link do capítulo n e entra nele (para sites cujo endereço não tem o número)

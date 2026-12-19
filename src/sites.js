@@ -157,11 +157,28 @@ export function moldeCapitulo(html, obraUrl) {
   const melhor = [...cont.entries()].sort((a, b) => ((b[0].includes(slug) ? 1000 : 0) + b[1]) - ((a[0].includes(slug) ? 1000 : 0) + a[1]))[0][0];
   return { t: melhor, s: sep || "." };
 }
+// ---------- capítulos em partes (175.1, 175.5, 175.10 …) ----------
+// O número depois do ponto é o NÚMERO DA PARTE, não decimal: 175.10 é a parte 10 (vem depois da 175.9).
+// Guardado como capítulo + parte/1000 (175.10 → 175.01; 175.1 → 175.001), o que mantém a ordem certa.
+// Valores antigos (uma casa: 175.5 = parte 5) continuam sendo entendidos.
+export function capNum(inteiro, parte) {
+  const i = Number(inteiro) || 0, pt = Number(parte) || 0;
+  return pt > 0 ? Math.round((i + pt / 1000) * 1000) / 1000 : i;
+}
+export function capPartes(v) {
+  v = Number(v) || 0; const i = Math.floor(v + 1e-9), f = v - i;
+  if (f < 0.0005) return [i, 0];
+  return [i, f >= 0.0995 ? Math.round(f * 10) : Math.round(f * 1000)];
+}
+// "175,10" / "175.10" / "175-10" → parte 10 do capítulo 175
+export function capDeTexto(t) {
+  const m = String(t ?? "").trim().match(/^(\d{1,5})(?:\s*[.,_-]\s*(\d{1,2}))?/);
+  return m ? capNum(m[1], m[2]) : null;
+}
 // Link direto do capítulo n (ou null)
 export function linkCapitulo(molde, n) {
-  const v = Number(n); if (!molde || !molde.t || !(v > 0)) return null;
-  const txt = Number.isInteger(v) ? String(v) : String(v).replace(".", molde.s || ".");
-  return molde.t.replace("{n}", txt);
+  const [i, pt] = capPartes(n); if (!molde || !molde.t || !(i > 0 || pt > 0)) return null;
+  return molde.t.replace("{n}", pt ? i + (molde.s || ".") + pt : String(i));
 }
 
 // O molde só vale se o capítulo ficar "dentro" da página da obra (protege contra moldes errados já salvos)
@@ -194,7 +211,7 @@ async function buscaApi(site, q, http) {
   }
   return [];
 }
-const capDoNome = (t) => { const m = String(t || "").match(/(\d{1,5}(?:[.,]\d{1,2})?)/); return m ? parseFloat(m[1].replace(",", ".")) : null; };
+const capDoNome = (t) => { const m = String(t || "").match(/(\d{1,5}(?:[.,]\d{1,2})?)/); return m ? capDeTexto(m[1]) : null; };
 // Último capítulo da obra pela busca própria do site (para o aviso de capítulo novo). null se não der.
 export async function ultimoCapApi(obraUrl, http) {
   const site = siteDe(obraUrl); if (!site || !site.api || !http) return null;
