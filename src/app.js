@@ -916,7 +916,7 @@ const icoVis = (priv) => `<svg viewBox="0 0 24 24" width="15" height="15" class=
 const botaoPrivado = (it) => `<button class="mini ic vis ${it.privado ? "priv" : ""}" data-act="vis" title="${it.privado ? "Privado: só você vê. Toque para deixar visível." : "Visível para quem visita. Toque para deixar privado."}" aria-label="${it.privado ? "Privado" : "Visível"}">${icoVis(it.privado)}</button>`;
 function cardHTML(it) {
   const st = stOf(it), visit = !!ui.visit;
-  const cv = safeCover(capaCard(it)), lk = fixLink(it.link);
+  const cc = capaCard(it), cv = String(cc || "").startsWith("blob:") ? cc : safeCover(cc), lk = fixLink(it.link);
   const cover = cv ? `<img src="${esc(cv)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback>` : phHTML(it.title);
   const avisoLink = !visit && linkComProblema(it) ? `<button type="button" class="cwarn" data-act="warnlink" title="O link deste mangá não está funcionando">⚠️</button>` : "";
   const days = it.lastReadAt ? (Date.now() - it.lastReadAt) / 86400000 : 0;
@@ -1214,7 +1214,8 @@ async function imageToCoverHD(blob) {
     return null;
   } finally { URL.revokeObjectURL(url); }
 }
-const hdMem = new Map();      // id -> { t, img }
+const hdMem = new Map();      // id -> { t, img, url } (url = endereço curto "blob:" da imagem, usado no card)
+const hdUrl = async (img) => { try { return URL.createObjectURL(await (await fetch(img)).blob()); } catch (e) { return ""; } };
 const hdBuscando = new Set();
 let hdDbP = null;
 const hdDb = () => hdDbP || (hdDbP = new Promise((res, rej) => { const r = indexedDB.open("estante-capas", 1); r.onupgradeneeded = () => r.result.createObjectStore("hd"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
@@ -1223,7 +1224,7 @@ const hdGravar = async (id, v) => { const d = await hdDb(); await new Promise((r
 // capa que o card deve mostrar: a Quad HD (se já está no aparelho) ou a leve, buscando a Quad HD por trás
 function capaCard(it) {
   if (!(Number(it.capaHD) > 0) || ui.visit || !currentUser) return it.cover;
-  const m = hdMem.get(it.id); if (m && m.t === it.capaHD) return m.img;
+  const m = hdMem.get(it.id); if (m && m.t === it.capaHD && m.url) return m.url;
   const chave = it.id + ":" + it.capaHD;
   if (!hdBuscando.has(chave)) {
     hdBuscando.add(chave);
@@ -1232,13 +1233,13 @@ function capaCard(it) {
       if (!(v && v.t === it.capaHD)) {
         try { const d = await getDoc(doc(db, "users", currentUser.uid, "capasHD", it.id)); const x = d.exists() ? d.data() : null; v = x && x.t === it.capaHD ? { t: x.t, img: x.img } : null; if (v) hdGravar(it.id, v).catch(() => {}); } catch (e) {}
       }
-      if (v) { hdMem.set(it.id, v); render(); }
+      if (v) { const url = await hdUrl(v.img); if (url) { hdMem.set(it.id, { t: v.t, img: v.img, url }); render(); } }
     })();
   }
   return it.cover;
 }
 function salvarCapaHD(id, img) {
-  const t = Date.now(); hdMem.set(id, { t, img }); hdGravar(id, { t, img }).catch(() => {});
+  const t = Date.now(); hdUrl(img).then(url => { if (url) { hdMem.set(id, { t, img, url }); render(); } }); hdGravar(id, { t, img }).catch(() => {});
   setDoc(doc(db, "users", currentUser.uid, "capasHD", id), { img, t }).catch(() => toast("A capa em alta qualidade não subiu agora. Ela fica só neste aparelho por enquanto.", 4000));
   return t;
 }
