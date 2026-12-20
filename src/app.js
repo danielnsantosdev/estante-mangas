@@ -577,6 +577,7 @@ async function checkNewChapters() {
         }
         if (chk[it.id] && chk[it.id].falhas) { delete chk[it.id].falhas; saveChk(); render(); }   // voltou a funcionar
         if (n == null) continue;
+        reportarCapSite(it, n);
         const c = chk[it.id] || {};
         if (c.seen == null) c.seen = n;      // primeira vez: só marca a referência
         c.latest = n; c.t = Date.now(); chk[it.id] = c;
@@ -593,6 +594,24 @@ async function checkNewChapters() {
     }
   };
   await Promise.all([worker(), worker(), worker()]);
+}
+// O que o aparelho viu no site (último capítulo e o dia em que apareceu) vai para capSites/{obra}: a rotina do
+// GitHub junta com o que ela mesma consegue ler (Mangá Livre e MangaFreak) para a ficha da obra.
+const capSiteVisto = {};
+function reportarCapSite(it, n) {
+  try {
+    const st = siteDe(fixLink(it.link)); if (!st || st.manual || !it.catId || !(n > 0)) return;
+    const k = it.catId + ":" + st.id; if (capSiteVisto[k] === n) return; capSiteVisto[k] = n;
+    const ref = doc(db, "capSites", it.catId);
+    getDoc(ref).then(d => {
+      const v = (d.exists() && (d.data() || {})[st.id]) || {};
+      if (v.n === n && Date.now() - (v.t || 0) < 12 * 3600e3) return;
+      const hn = Array.isArray(v.hn) ? [...v.hn] : [], he = Array.isArray(v.he) ? [...v.he] : [];
+      const novo = !(v.n >= n);
+      if (novo) { hn.unshift(n); he.unshift(Date.now()); }
+      return setDoc(ref, { [st.id]: { n: Math.max(n, v.n || 0), em: novo ? Date.now() : (v.em || Date.now()), t: Date.now(), hn: hn.slice(0, 12), he: he.slice(0, 12) } }, { merge: true });
+    }).catch(() => {});
+  } catch (e) {}
 }
 // link com problema: falhou em 2 dias diferentes seguidos, sem funcionar no meio
 const linkComProblema = (it) => { const c = chk[it.id]; return !!(c && c.falhas && c.falhas.length >= 2 && fixLink(it.link)); };
@@ -2978,9 +2997,9 @@ function tempoDesde(ms) {
   return `${a} ${a === 1 ? "ano" : "anos"}${m ? ` e ${m} ${m === 1 ? "mês" : "meses"}` : ""}`;
 }
 // último capítulo e aviso de parada escondidos até a varredura nos sites brasileiros ficar pronta (o MangaDex errava)
-const MOSTRAR_CAP_FICHA = false;
+const MOSTRAR_CAP_FICHA = true;
 function fichaSituacaoHTML(c) {
-  if (!MOSTRAR_CAP_FICHA) c = { ...c, capUlt: "", capUltEm: 0, capFreq: "" };
+  if (!MOSTRAR_CAP_FICHA || (c.capV || 0) < 2) c = { ...c, capUlt: "", capUltEm: 0, capFreq: "" };   // só os dados da varredura nos sites
   const sit = c.situacao || "", ult = c.capUlt ? fmtCap(Number(c.capUlt)) : "";
   const txt = sit === "Finished" ? "Mangá finalizado" : sit === "Discontinued" ? "Mangá cancelado" : sit === "On Hiatus" ? "Mangá em hiato" : sit ? "Mangá em andamento" : "";
   if (!txt && !ult) return "";

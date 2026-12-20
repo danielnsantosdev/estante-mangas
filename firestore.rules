@@ -200,6 +200,14 @@ service cloud.firestore {
     }
 
     // ---------- catálogo compartilhado (AniList / MyAnimeList, já em português) ----------
+    // ---------- último capítulo visto pelos aparelhos em cada site (para a ficha da obra) ----------
+    match /capSites/{id} {
+      allow read: if acesso();
+      allow create, update: if acesso()
+        && id.matches('^((al|mal)[0-9]{1,10}|md[0-9a-f]{32})$')
+        && request.resource.data.keys().hasOnly(['ml', 'nx', 'md', 'mb', 'mf', 'ly']);
+    }
+
     match /catalogo/{id} {
       allow read: if acesso();
       allow create: if acesso()

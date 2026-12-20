@@ -124,86 +124,97 @@ async function mangaDexId(c, docId, mid) {
   }
   return "";
 }
-async function ritmoCapitulos(c, docId, mid) {
-  const id = await mangaDexId(c, docId, mid); if (!id) return { capEm: Date.now() };
+// MangaDex: só reserva (obras oficiais costumam parar lá)
+async function capitulosMangaDex(c, docId, mid) {
+  const id = await mangaDexId(c, docId, mid); if (!id) return { mdId: "", lista: [] };
   const j = await mdJSON(`/manga/${id}/feed?limit=100&order[readableAt]=desc&translatedLanguage[]=pt-br&translatedLanguage[]=en&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic`);
-  const porCap = new Map();   // capítulo -> data em que saiu pela primeira vez
-  for (const ch of j.data || []) {
-    const a = ch.attributes || {}, n = parseFloat(a.chapter), t = Date.parse(a.readableAt || a.publishAt || "");
-    if (!isFinite(n) || !isFinite(t)) continue;
-    if (!porCap.has(n) || t < porCap.get(n)) porCap.set(n, t);
+  const porCap = new Map();
+  for (const ch of j.data || []) { const a = ch.attributes || {}, n = parseFloat(a.chapter), t = Date.parse(a.readableAt || a.publishAt || ""); if (isFinite(n) && isFinite(t) && (!porCap.has(n) || t < porCap.get(n))) porCap.set(n, t); }
+  return { mdId: id, lista: [...porCap.entries()].map(([n, t]) => ({ n, t })) };
+}
+// ---------- varredura nos sites de leitura (os que abrem daqui: Mangá Livre e MangaFreak) ----------
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+async function paginaSite(url) { await espera(1500); const r = await fetch(url, { headers: { "User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8", Accept: "text/html,*/*" }, signal: AbortSignal.timeout(25000) }); if (!r.ok) throw new Error("http " + r.status); return r.text(); }
+const MESES = { jan: 0, janeiro: 0, january: 0, fev: 1, fevereiro: 1, feb: 1, february: 1, mar: 2, marco: 2, março: 2, march: 2, abr: 3, abril: 3, apr: 3, april: 3, mai: 4, maio: 4, may: 4, jun: 5, junho: 5, june: 5, jul: 6, julho: 6, july: 6, ago: 7, agosto: 7, aug: 7, august: 7, set: 8, setembro: 8, sep: 8, sept: 8, september: 8, out: 9, outubro: 9, oct: 9, october: 9, nov: 10, novembro: 10, november: 10, dez: 11, dezembro: 11, dec: 11, december: 11 };
+function lerData(txt) {
+  let m;
+  if ((m = /(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/.exec(txt))) return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  if ((m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(txt))) return Date.UTC(+m[3], +m[2] - 1, +m[1]);
+  if ((m = /(\d{1,2})\s+de\s+([a-zç]+)\s+de\s+(\d{4})/i.exec(txt)) && MESES[m[2].toLowerCase()] != null) return Date.UTC(+m[3], MESES[m[2].toLowerCase()], +m[1]);
+  if ((m = /([a-zç]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})/i.exec(txt)) && MESES[m[1].toLowerCase()] != null) return Date.UTC(+m[3], MESES[m[1].toLowerCase()], +m[2]);
+  if ((m = /(\d+)\s+(minutos?|horas?|dias?|semanas?|meses|m[eê]s|anos?|minutes?|hours?|days?|weeks?|months?|years?)\s+(?:atr[aá]s|ago)/i.exec(txt)) || (m = /h[aá]\s+(\d+)\s+(minutos?|horas?|dias?|semanas?|meses|m[eê]s|anos?)/i.exec(txt))) {
+    const u = m[2].toLowerCase(), q = +m[1];
+    const d = /^min/.test(u) ? q / 1440 : /^(hora|hour)/.test(u) ? q / 24 : /^(dia|day)/.test(u) ? q : /^(semana|week)/.test(u) ? q * 7 : /^(m[eê]s|meses|month)/.test(u) ? q * 30 : q * 365;
+    return Date.now() - d * 864e5;
   }
-  const caps = [...porCap.entries()].sort((a, b) => b[0] - a[0]);
-  if (!caps.length) return { mdId: id, capEm: Date.now() };
-  const ult = caps[0], datas = caps.slice(0, 10).map(x => x[1]).sort((a, b) => b - a);
+  return null;
+}
+function capitulosDaPagina(html, obraUrl) {
+  const base = new URL(obraUrl), path = base.pathname.replace(/\/$/, ""), slug = path.split("/").filter(Boolean).pop() || "";
+  const freak = (path.match(/\/Manga\/([^/]+)$/i) || [])[1];
+  const links = [];
+  for (const m of html.matchAll(/<a\b[^>]*?href\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    let u; try { u = new URL(m[1].replace(/&amp;/g, "&"), base); } catch (e) { continue; }
+    if (u.origin !== base.origin) continue;
+    if (!(u.pathname.startsWith(path + "/") || (slug.length >= 4 && u.pathname.includes("/" + slug)) || (freak && u.pathname.startsWith("/Read1_" + freak + "_")))) continue;
+    const h = u.pathname.match(/(?:^|[/_-])(?:cap(?:itulo)?|chapter|chap|ch)[-_/.]?(\d{1,5})(?:[-.](\d{1,3}))?\/?$/i) || (freak && u.pathname.match(/_(\d{1,5})(?:[.](\d{1,3}))?$/));
+    const t = m[2].replace(/<[^>]+>/g, " ").match(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,3})?)/i);
+    const n = h ? parseFloat(h[1] + (h[2] ? "." + h[2] : "")) : t ? parseFloat(t[1].replace(",", ".")) : NaN;
+    if (isFinite(n) && n > 0 && n < 100000) links.push({ n, pos: m.index });
+  }
+  const porCap = new Map();
+  links.forEach((l, i) => {
+    const fim = Math.min(html.length, l.pos + 900, i + 1 < links.length && links[i + 1].pos > l.pos ? links[i + 1].pos + 400 : l.pos + 900);
+    const trecho = html.slice(l.pos, fim).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
+    const dt = /datetime=["']([^"']+)["']/.exec(html.slice(l.pos, fim)); const t = dt ? Date.parse(dt[1]) : lerData(trecho);
+    const v = porCap.get(l.n); const tt = isFinite(t) && t > 0 && t <= Date.now() + 864e5 ? t : null;
+    if (!v) porCap.set(l.n, tt); else if (tt && (!v || tt < v)) porCap.set(l.n, tt);
+  });
+  return [...porCap.entries()].map(([n, t]) => ({ n, t }));
+}
+let sitesMod = null;
+async function capitulosNosSites(c) {
+  if (!sitesMod) sitesMod = await import("../src/sites.js");
+  const nomes = [...new Set([c.nomeEN, c.titulo, c.titulo2, c.nomePT, ...(Array.isArray(c.nomes) ? c.nomes : [])].filter(Boolean))].slice(0, 8);
+  const http = async (url, opt = {}) => { await espera(1500); const r = await fetch(url, { ...opt, signal: AbortSignal.timeout(25000) }); if (!r.ok) throw new Error("http " + r.status); return r.text(); };
+  const out = {};
+  for (const st of sitesMod.SITES_LEITURA.filter(x => ["ml", "mf"].includes(x.id))) {
+    try {
+      const res = await sitesMod.buscarObra(st, nomes, paginaSite, http); if (!res.length) continue;
+      const lista = capitulosDaPagina(await paginaSite(res[0].href), res[0].href);
+      if (lista.length) out[st.id] = lista;
+    } catch (e) { logDiag.push(st.id + ": " + e.message); }
+  }
+  return out;
+}
+// junta tudo: o que os sites mostram daqui + o que os aparelhos viram nos outros sites (capSites) + MangaDex (reserva)
+function ritmoDe(lista) {
+  const datas = [...lista].filter(x => x.t).sort((a, b) => b.n - a.n).slice(0, 10).map(x => x.t).sort((a, b) => b - a);
   const inter = []; for (let i = 0; i + 1 < datas.length; i++) inter.push((datas[i] - datas[i + 1]) / 864e5);
-  let freq = "";
-  if (inter.length >= 3) {
-    const o = [...inter].sort((a, b) => a - b), med = o[Math.floor(o.length / 2)], q1 = o[Math.floor(o.length / 4)], q3 = o[Math.floor(o.length * 3 / 4)];
-    if (q3 > 3 * Math.max(q1, 1) && q3 - q1 > 14) freq = "irr";      // sem padrão: às vezes 10 dias, às vezes 40
-    else freq = med <= 10 ? "sem" : med <= 20 ? "quin" : med <= 40 ? "men" : "irr";
+  if (inter.length < 3) return "";
+  const o = [...inter].sort((a, b) => a - b), med = o[Math.floor(o.length / 2)], q1 = o[Math.floor(o.length / 4)], q3 = o[Math.floor(o.length * 3 / 4)];
+  if (q3 > 3 * Math.max(q1, 1) && q3 - q1 > 14) return "irr";
+  return med <= 10 ? "sem" : med <= 20 ? "quin" : med <= 40 ? "men" : "irr";
+}
+async function ritmoCapitulos(c, docId, mid, aparelhos) {
+  const fontes = await capitulosNosSites(c);   // { ml: [{n,t}], mf: [...] }
+  for (const [sid, v] of Object.entries(aparelhos || {})) {   // sites lidos pelos aparelhos (Nexus, Manga Dash, Brasuka, Lycan…)
+    if (!v || !(v.n > 0) || fontes[sid]) continue;
+    const hn = Array.isArray(v.hn) ? v.hn : [], he = Array.isArray(v.he) ? v.he : [];
+    fontes[sid] = hn.length ? hn.map((n, i) => ({ n, t: he[i] || null })) : [{ n: v.n, t: v.em || null }];
   }
-  return { mdId: id, capUlt: String(ult[0]), capUltEm: Math.max(...caps.map(x => x[1])), capFreq: freq, capEm: Date.now() };
-}
-// obra que entrou só pelo MangaDex (ou sem o número do MAL): procura no MyAnimeList pelo nome e só aceita
-// quando um dos nomes da obra bate com o título, o nome em inglês ou os sinônimos da página do MAL
-const normNome = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\u1100-\u11ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]+/g, " ").trim();
-const nomesDe = (c) => [...new Set([c.titulo, c.titulo2, c.nomeEN, c.nomePT, ...(Array.isArray(c.nomes) ? c.nomes : [])].map(normNome).filter(n => n.length >= 3))];
-const nomesPagina = (h) => {
-  const out = [];
-  const t = /<span itemprop="name"[^>]*>([\s\S]*?)<\/span>/.exec(h || ""); if (t) out.push(t[1].replace(/<br[^>]*>[\s\S]*$/, "").replace(/<[^>]+>/g, ""));
-  const h1 = /<h1 class="title-name[^"]*"><strong>([^<]+)<\/strong>/.exec(h || ""); if (h1) out.push(h1[1]);
-  const te = /<p class="title-english[^"]*">([^<]+)<\/p>/.exec(h || ""); if (te) out.push(te[1]);
-  for (const m of (h || "").matchAll(/<span class="dark_text">(?:English|Synonyms|Japanese|Korean|Chinese|German|French|Spanish):<\/span>\s*([^<]+)</g)) out.push(...m[1].split(/,\s*/));
-  return out.map(x => normNome(x.replace(/&#039;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"'))).filter(Boolean);
-};
-async function acharMalId(c) {
-  const nomes = nomesDe(c); if (!nomes.length) return 0;
-  const consultas = [...new Set([c.nomeEN, c.titulo, c.titulo2].filter(Boolean).map(x => String(x).slice(0, 60)))].slice(0, 2);
-  const vistos = new Set();
-  for (const q of consultas) {
-    const itens = await prefixo("manga", q);
-    const direto = itens.find(x => nomes.includes(normNome(x.name))); if (direto) return +direto.id;
-    for (const x of itens.slice(0, 5)) {
-      if (vistos.has(x.id)) continue; vistos.add(x.id);
-      if (nomesPagina(await pagina(`/manga/${x.id}`)).some(n => nomes.includes(n))) return +x.id;
-    }
-  }
-  return 0;
-}
-async function prefixo(tipo, q) {
-  try { return (JSON.parse(await pagina(`/search/prefix.json?type=${tipo}&v=1&keyword=` + encodeURIComponent(String(q).slice(0, 60)))).categories || []).flatMap(k => k.items || []); }
-  catch (e) { logDiag.push(`busca ${tipo} ${q}: ${e.message}`); return []; }
-}
-// obra que não existe como mangá no MyAnimeList (ex.: webcomic americano): procura o anime direto pelo nome.
-// só vale se o nome bater com o título/inglês/sinônimos do anime e se o anime não for história original.
-async function animePorNome(c) {
-  const nomes = nomesDe(c).filter(n => n.length >= 6); if (!nomes.length) return { st: null, aid: 0 };
-  const consultas = [...new Set([c.nomeEN, c.titulo, c.titulo2].filter(Boolean))].slice(0, 2);
-  const vistos = new Set(); let achado = null;
-  for (const q of consultas) {
-    for (const x of (await prefixo("anime", q)).slice(0, 6)) {
-      if (vistos.has(x.id)) continue; vistos.add(x.id);
-      const h = await pagina(`/anime/${x.id}`);
-      const fonte = (/Source:<\/span>\s*([^<]+)</.exec(h) || [])[1] || "";
-      if (/original/i.test(fonte) || !nomesPagina(h).some(n => nomes.includes(n)) || !animeValido(h)) continue;
-      const sa = statusDe(h);
-      if (sa === "Currently Airing" || sa === "Finished Airing") return { st: "dis", aid: +x.id, porNome: true };
-      if (sa === "Not yet aired" && !achado) achado = { st: "anu", aid: +x.id, porNome: true };
-    }
-    if (achado) break;
-  }
-  return achado || { st: null, aid: 0 };
-}
-// situação das obras que só existem no MangaDex (chave md + código da obra)
-async function situacaoMangaDex(id) {
-  const m = /^md([0-9a-f]{32})$/.exec(id); if (!m) return "";
-  const u = m[1].replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
-  try {
-    const r = await fetch("https://api.mangadex.org/manga/" + u, { headers: { "User-Agent": "EstanteDeMangas/1.0" }, signal: AbortSignal.timeout(20000) });
-    const st = ((await r.json()).data || {}).attributes?.status;
-    return { ongoing: "Publishing", completed: "Finished", hiatus: "On Hiatus", cancelled: "Discontinued" }[st] || "";
-  } catch (e) { logDiag.push("MangaDex " + id + ": " + e.message); return ""; }
+  let mdId = c.mdId || "";
+  if (!Object.keys(fontes).length) { const md = await capitulosMangaDex(c, docId, mid).catch(() => ({ lista: [] })); mdId = md.mdId || mdId; if (md.lista.length) fontes.mdx = md.lista; }
+  const ultimos = Object.fromEntries(Object.entries(fontes).map(([k, l]) => [k, Math.max(...l.map(x => x.n))]));
+  const vals = Object.values(ultimos); if (!vals.length) return { capEm: Date.now(), capFontes: {} };
+  const cont = {}; vals.forEach(v => cont[v] = (cont[v] || 0) + 1);
+  const iguais = Object.keys(cont).filter(k => cont[k] >= 2).map(Number);
+  const ult = iguais.length ? Math.max(...iguais) : Math.max(...vals);
+  // data do último: a mais antiga entre as fontes que têm esse capítulo; sem data, o dia em que foi visto pela 1ª vez
+  const datas = Object.values(fontes).flatMap(l => l.filter(x => x.n === ult && x.t).map(x => x.t));
+  const ultEm = datas.length ? Math.min(...datas) : (String(c.capUlt) === String(ult) && c.capUltEm ? c.capUltEm : Date.now());
+  const melhor = Object.values(fontes).sort((a, b) => b.filter(x => x.t).length - a.filter(x => x.t).length)[0] || [];
+  return { ...(mdId ? { mdId } : {}), capUlt: String(ult), capUltEm: ultEm, capFreq: ritmoDe(melhor), capFontes: ultimos, capEm: Date.now() };
 }
 const VALE = { anu: 20 * 3600e3, nada: 3 * 864e5, sit: 7 * 864e5 };
 const precisaAnime = (c) => { if ((c.animeV || 0) < 2) return true; const a = c.anime || null; return !(a && (a.st === "dis" || Date.now() - (c.animeEm || 0) < (a.st === "anu" ? VALE.anu : VALE.nada))); };
@@ -291,9 +302,10 @@ const precisa = (c) => {
     } catch (e) { console.log(d.id + " (idade): " + e.message); }
   }
   // último capítulo, data e ritmo de lançamento (uma vez por dia)
-  for (const d of docs2.filter(d => Date.now() - ((d.data() || {}).capEm || 0) > 20 * 3600e3).slice(0, 20)) {
+  const aparelhos = {}; (await db.collection("capSites").get()).docs.forEach(x => aparelhos[x.id] = x.data() || {});
+  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.capV || 0) < 2 || Date.now() - (c.capEm || 0) > 6 * 3600e3; }).slice(0, 15)) {
     const c = d.data() || {}, mid = c.malId || (/^mal(\d+)$/.exec(d.id) || [])[1] || 0;
-    try { const r = await ritmoCapitulos(c, d.id, mid); await d.ref.set(r, { merge: true }); console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"})`); }
+    try { const r = await ritmoCapitulos(c, d.id, mid, aparelhos[d.id]); r.capV = 2; await d.ref.set(r, { merge: true }); console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"}) fontes ${JSON.stringify(r.capFontes || {})}`); }
     catch (e) { console.log(d.id + " (capítulos): " + e.message); }
   }
   console.log(`Catálogo: ${snap.size} obras; ${n} conferidas no MyAnimeList.`);
