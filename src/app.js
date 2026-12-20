@@ -1843,7 +1843,7 @@ function openEditor(id, opt = {}) {
       if (cover && (!it || cover !== it.cover)) carregarVerificador().catch(() => {});   // já vai preparando a verificação
     };
     paintCover();
-    [root.querySelector("#cprev2")].forEach(prev => { if (!prev) return; prev.style.cursor = "zoom-in"; prev.addEventListener("click", () => {
+    [root.querySelector("#cprev"), root.querySelector("#cprev2")].forEach(prev => { if (!prev) return; prev.style.cursor = "zoom-in"; prev.addEventListener("click", () => {
       if (!cover) return;
       const hdAtual = coverHD || (it && cover === it.cover && hdMem.get(it.id) && hdMem.get(it.id).t === it.capaHD ? hdMem.get(it.id).img : null);
       if (hdAtual || !(it && cover === it.cover && Number(it.capaHD) > 0) || !currentUser) { telaCheia(hdAtual || cover); return; }
