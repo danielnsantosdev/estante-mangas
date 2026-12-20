@@ -2977,7 +2977,10 @@ function tempoDesde(ms) {
   const a = Math.floor(dias / 365), m = Math.floor((dias - a * 365) / 30);
   return `${a} ${a === 1 ? "ano" : "anos"}${m ? ` e ${m} ${m === 1 ? "mês" : "meses"}` : ""}`;
 }
+// último capítulo e aviso de parada escondidos até a varredura nos sites brasileiros ficar pronta (o MangaDex errava)
+const MOSTRAR_CAP_FICHA = false;
 function fichaSituacaoHTML(c) {
+  if (!MOSTRAR_CAP_FICHA) c = { ...c, capUlt: "", capUltEm: 0, capFreq: "" };
   const sit = c.situacao || "", ult = c.capUlt ? fmtCap(Number(c.capUlt)) : "";
   const txt = sit === "Finished" ? "Mangá finalizado" : sit === "Discontinued" ? "Mangá cancelado" : sit === "On Hiatus" ? "Mangá em hiato" : sit ? "Mangá em andamento" : "";
   if (!txt && !ult) return "";
