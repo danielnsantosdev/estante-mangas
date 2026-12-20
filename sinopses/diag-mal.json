@@ -1,5 +1,5 @@
 {
-  "quando": "2026-11-26T13:33:31.180Z",
+  "quando": "2026-12-20T17:35:34.024Z",
   "busca": {
     "The Beginning After the End": {
       "malId": 0,
@@ -15,7 +15,13 @@
         "st": "dis",
         "aid": 30276
       },
-      "situacao": "Publishing"
+      "situacao": "Publishing",
+      "classifAnime": [
+        "R - 17+ (violence &amp; profanity)",
+        "R - 17+ (violence &amp; profanity)",
+        "R - 17+ (violence &amp; profanity)",
+        "R - 17+ (violence &amp; profanity)"
+      ]
     }
   },
   "capas": {
@@ -33,6 +39,16 @@
   "anilist": "200 {\"data\":{\"Page\":{\"media\":[{\"id\":123573,\"title\":{\"romaji\":\"Baekjakgaui Mangnaniga Doeeotda\",\"english\":\"Lout of Count\\u2019s Family\"},\"coverImage\":{\"large\":\"https:\\/\\/s4.anilist.co\\/file\\/anilistcdn\\/media\\/manga\\/cover\\/medium\\/bx123573-LKoCKwRouEMW.png\"}}]}}}",
   "catalogoSemMal": [
     {
+      "id": "md46392cb3a0f842e4b2acb89637df56d9",
+      "titulo": "Omniscient Reader's Viewpoint (Book Version)",
+      "anime": {
+        "st": null,
+        "aid": 0
+      },
+      "situacao": "Publishing",
+      "buscado": true
+    },
+    {
       "id": "md4ada20eb085a491a8c49477ab42014d7",
       "titulo": "The Beginning After the End",
       "anime": {
@@ -41,6 +57,26 @@
         "aid": 60146
       },
       "situacao": "Publishing",
+      "buscado": true
+    },
+    {
+      "id": "md9417accd43aa4cd99b4e3405198603d2",
+      "titulo": "Ordeal",
+      "anime": {
+        "st": null,
+        "aid": 0
+      },
+      "situacao": "Publishing",
+      "buscado": true
+    },
+    {
+      "id": "mda0be171a9b394f6082c9daf19f7f24a3",
+      "titulo": "Kaguya-sama wa Kokurasetai - Iino Choco  (Doujinshi)",
+      "anime": {
+        "st": null,
+        "aid": 0
+      },
+      "situacao": "Finished",
       "buscado": true
     }
   ],
