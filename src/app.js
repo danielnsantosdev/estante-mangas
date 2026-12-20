@@ -407,6 +407,7 @@ function clean(it) {
   if (Number.isFinite(Number(it.ordem)) && it.ordem !== "" && it.ordem != null) o.ordem = Number(it.ordem);   // posição escolhida arrastando ("Minha ordem") no "Todos"
   // posição própria dentro do filtro do status (Lendo, Na fila...): cada filtro tem a sua ordem
   if (Number.isFinite(Number(it.ordemS)) && it.ordemS !== "" && it.ordemS != null && STATUS[it.ordemSt]) { o.ordemS = Number(it.ordemS); o.ordemSt = it.ordemSt; }
+  if (Number(it.capaHD) > 0 && String(it.cover || "").startsWith("data:")) o.capaHD = Number(it.capaHD);   // capa Quad HD guardada à parte (capasHD)
   if (it.capa18) o.capa18 = true;   // capa com conteúdo adulto: o mangá não pode ficar público
   for (const k of ["createdAt", "updatedAt", "lastReadAt"]) { const n = Number(it[k]); o[k] = isFinite(n) && n > 0 ? n : now; }
   return o;
@@ -481,6 +482,7 @@ function create(data) {
   items.set(id, { id, createdAt: now, updatedAt: now, lastReadAt: now, ...data });
   render(); scheduleWrite(id, 0);
   checarMarco(antes, id);
+  return id;
 }
 function remove(id) {
   // Não apaga de vez: vai para a lixeira por 30 dias
@@ -914,7 +916,7 @@ const icoVis = (priv) => `<svg viewBox="0 0 24 24" width="15" height="15" class=
 const botaoPrivado = (it) => `<button class="mini ic vis ${it.privado ? "priv" : ""}" data-act="vis" title="${it.privado ? "Privado: só você vê. Toque para deixar visível." : "Visível para quem visita. Toque para deixar privado."}" aria-label="${it.privado ? "Privado" : "Visível"}">${icoVis(it.privado)}</button>`;
 function cardHTML(it) {
   const st = stOf(it), visit = !!ui.visit;
-  const cv = safeCover(it.cover), lk = fixLink(it.link);
+  const cv = safeCover(capaCard(it)), lk = fixLink(it.link);
   const cover = cv ? `<img src="${esc(cv)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback>` : phHTML(it.title);
   const avisoLink = !visit && linkComProblema(it) ? `<button type="button" class="cwarn" data-act="warnlink" title="O link deste mangá não está funcionando">⚠️</button>` : "";
   const days = it.lastReadAt ? (Date.now() - it.lastReadAt) / 86400000 : 0;
@@ -1158,6 +1160,7 @@ function irParaInicio() {
 }
 // uma etapa para trás: animação de marco › folha › janela › estante visitada
 function voltarEtapa() {
+  { const tc = document.querySelector(".telacheia"); if (tc) { tc.remove(); return true; } }
   if (leitorAberto) { leitorVoltar(); return true; }
   if ($("#marcoBd")) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return true; }
   if (document.querySelector(".tut-bal")) { const tb = document.querySelector('.tut-bal [data-t="volta"]'); if (tb) tb.click(); return true; }   // tutorial: passo anterior
@@ -1181,6 +1184,72 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#mar
   }); } catch (e) {}
 })();
 
+// ---------- capa Quad HD ----------
+// A capa enviada da galeria é guardada em 1440×1920 num documento só dela (users/{uid}/capasHD/{id}), fora do
+// registro do mangá (que tem limite de 1 MB e é regravado a cada "+"). O registro do mangá guarda a versão leve
+// (600×800) e "capaHD" = carimbo da versão. No aparelho, a Quad HD fica guardada (IndexedDB) e é a que o card mostra.
+async function imageToCoverHD(blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const W = 1440, H = 1920;
+    const r = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+    let src = img, sw = img.naturalWidth, sh = img.naturalHeight;
+    while (sw * r < sw / 2) {
+      const c2 = document.createElement("canvas"); c2.width = Math.round(sw / 2); c2.height = Math.round(sh / 2);
+      const x2 = c2.getContext("2d"); x2.imageSmoothingEnabled = true; x2.imageSmoothingQuality = "high";
+      x2.drawImage(src, 0, 0, c2.width, c2.height); src = c2; sw = c2.width; sh = c2.height;
+    }
+    const k = Math.max(W / sw, H / sh);
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const ctx = c.getContext("2d"); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(src, (W - sw * k) / 2, (H - sh * k) / 2, sw * k, sh * k);
+    // nunca desce de 1440×1920: só alivia a compressão até caber (< 1 MB)
+    for (const q of [0.95, 0.92, 0.88, 0.84, 0.8, 0.75, 0.7, 0.65, 0.6, 0.5]) {
+      let out = c.toDataURL("image/webp", q);
+      if (!out.startsWith("data:image/webp")) out = c.toDataURL("image/jpeg", q);
+      if (out.length <= 950000) return out;
+    }
+    return null;
+  } finally { URL.revokeObjectURL(url); }
+}
+const hdMem = new Map();      // id -> { t, img }
+const hdBuscando = new Set();
+let hdDbP = null;
+const hdDb = () => hdDbP || (hdDbP = new Promise((res, rej) => { const r = indexedDB.open("estante-capas", 1); r.onupgradeneeded = () => r.result.createObjectStore("hd"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const hdLer = async (id) => { const d = await hdDb(); return await new Promise((res) => { const q = d.transaction("hd").objectStore("hd").get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); };
+const hdGravar = async (id, v) => { const d = await hdDb(); await new Promise((res) => { const t = d.transaction("hd", "readwrite"); t.objectStore("hd").put(v, id); t.oncomplete = res; t.onerror = res; }); };
+// capa que o card deve mostrar: a Quad HD (se já está no aparelho) ou a leve, buscando a Quad HD por trás
+function capaCard(it) {
+  if (!(Number(it.capaHD) > 0) || ui.visit || !currentUser) return it.cover;
+  const m = hdMem.get(it.id); if (m && m.t === it.capaHD) return m.img;
+  const chave = it.id + ":" + it.capaHD;
+  if (!hdBuscando.has(chave)) {
+    hdBuscando.add(chave);
+    (async () => {
+      let v = null; try { v = await hdLer(it.id); } catch (e) {}
+      if (!(v && v.t === it.capaHD)) {
+        try { const d = await getDoc(doc(db, "users", currentUser.uid, "capasHD", it.id)); const x = d.exists() ? d.data() : null; v = x && x.t === it.capaHD ? { t: x.t, img: x.img } : null; if (v) hdGravar(it.id, v).catch(() => {}); } catch (e) {}
+      }
+      if (v) { hdMem.set(it.id, v); render(); }
+    })();
+  }
+  return it.cover;
+}
+function salvarCapaHD(id, img) {
+  const t = Date.now(); hdMem.set(id, { t, img }); hdGravar(id, { t, img }).catch(() => {});
+  setDoc(doc(db, "users", currentUser.uid, "capasHD", id), { img, t }).catch(() => toast("A capa em alta qualidade não subiu agora. Ela fica só neste aparelho por enquanto.", 4000));
+  return t;
+}
+// imagem em tela cheia (toque fecha; "voltar" também)
+function telaCheia(src) {
+  if (!src) return;
+  const v = document.createElement("div"); v.className = "telacheia";
+  v.innerHTML = `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">`;
+  v.onclick = () => v.remove();
+  document.body.appendChild(v);
+}
 async function imageToCover(blob) {
   // Capa em alta qualidade: 600×800, redução em etapas (mais nítida), WebP ou JPEG.
   const url = URL.createObjectURL(blob);
@@ -1621,6 +1690,7 @@ async function leitorVoltar() {
 function openEditor(id, opt = {}) {
   const it = id ? items.get(id) : null;
   let cover = it ? it.cover || "" : "";
+  let coverHD = null;   // Quad HD nova (enviada agora da galeria)
   let catId = it ? it.catId || "" : "", titulo2 = it ? it.titulo2 || "" : "", alias = it ? it.alias || "" : "", catNome = "", catSel = null;
   let confirmDel = false, modo = "ficha", aba = 0, lixeiraCache = null;
   try { modo = localStorage.getItem(ED_MODO_KEY) === "abas" && !opt.ficha ? "abas" : "ficha"; } catch (e) {}
@@ -1768,8 +1838,13 @@ function openEditor(id, opt = {}) {
       if (cover && (!it || cover !== it.cover)) carregarVerificador().catch(() => {});   // já vai preparando a verificação
     };
     paintCover();
+    [root.querySelector("#cprev2")].forEach(prev => { if (!prev) return; prev.style.cursor = "zoom-in"; prev.addEventListener("click", () => {
+      if (!cover) return;
+      const hdAtual = coverHD || (it && cover === it.cover && hdMem.get(it.id) && hdMem.get(it.id).t === it.capaHD ? hdMem.get(it.id).img : null);
+      telaCheia(hdAtual || cover);
+    }); });
     const useBlob = async (blob) => {
-      try { cover = await imageToCover(blob); paintCover(); toast("Capa adicionada!"); }
+      try { const [leve, hd] = await Promise.all([imageToCover(blob), imageToCoverHD(blob).catch(() => null)]); cover = leve; coverHD = hd; paintCover(); toast("Capa adicionada!"); }
       catch (e) { toast("Não consegui ler essa imagem."); }
     };
     const useUrl = () => {
@@ -1869,12 +1944,15 @@ function openEditor(id, opt = {}) {
           trocarPrivado(id, querPriv);
         }
         const patch = { ...data };
+        if (coverHD && cover.startsWith("data:")) patch.capaHD = salvarCapaHD(id, coverHD);
+        else if (cover !== it.cover) patch.capaHD = 0;
         if (chapter !== (Number(it.chapter) || 0)) patch.lastReadAt = Date.now();
         commit(id, patch); if (!capa18) { const n = items.get(id); if (n) delete n.capa18; }
         toast(aviso || "Salvo!", aviso ? 6000 : 2000);
       } else {
         const novo = { ...data, privado: querPriv }; if (!capa18) delete novo.capa18;
-        create(novo); toast(aviso || (querPriv ? "Adicionado como privado (só você vê)." : "Adicionado à estante!"), aviso ? 6000 : 2000);
+        const nid = create(novo);
+        if (coverHD && cover.startsWith("data:")) commit(nid, { capaHD: salvarCapaHD(nid, coverHD) }); toast(aviso || (querPriv ? "Adicionado como privado (só você vê)." : "Adicionado à estante!"), aviso ? 6000 : 2000);
       }
       // o botão vira ✓ por um instante e o editor fecha
       const okb = root.querySelector("#edOk");

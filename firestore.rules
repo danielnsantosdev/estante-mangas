@@ -44,11 +44,12 @@ service cloud.firestore {
         && texto(d, 'comentario', 300) && texto(d, 'catId', 40) && texto(d, 'titulo2', 200) && texto(d, 'alias', 1000)
         && texto(d, 'capTpl', 500) && texto(d, 'capSep', 1) && texto(d, 'capUrl', 600)
         && (!('capUrlN' in d) || d.capUrlN is number)
-        && (!('capa18' in d) || d.capa18 is bool);
+        && (!('capa18' in d) || d.capa18 is bool)
+        && (!('capaHD' in d) || d.capaHD is number);
     }
     function mangaValido() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN', 'ordem', 'ordemS', 'ordemSt'])
+      return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN', 'ordem', 'ordemS', 'ordemSt', 'capaHD'])
         && camposManga(d) && (!('ordem' in d) || d.ordem is number) && (!('ordemS' in d) || d.ordemS is number) && (!('ordemSt' in d) || (d.ordemSt is string && d.ordemSt.size() <= 20));
     }
     // Gravação atrasada (feita offline num aparelho e enviada depois) não pode desfazer uma mais nova
@@ -59,7 +60,7 @@ service cloud.firestore {
     }
     function lixeiraValida() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'excluidoEm', 'privado', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN', 'ordem', 'ordemS', 'ordemSt'])
+      return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'excluidoEm', 'privado', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN', 'ordem', 'ordemS', 'ordemSt', 'capaHD'])
         && camposManga(d) && d.excluidoEm is number && (!('privado' in d) || d.privado is bool);
     }
     // Nota que um visitante deixa: { nota, apelido (o dele, de verdade), em }
@@ -145,6 +146,15 @@ service cloud.firestore {
       allow read, delete: if dono(uid);
       allow create: if dono(uid) && acesso() && mangaValido();
       allow update: if dono(uid) && acesso() && mangaValido() && naoAtrasada();
+    }
+
+    // ---------- capa Quad HD (só o dono) ----------
+    match /users/{uid}/capasHD/{mangaId} {
+      allow read, delete: if dono(uid);
+      allow create, update: if dono(uid) && acesso()
+        && request.resource.data.keys().hasOnly(['img', 't'])
+        && request.resource.data.img is string && request.resource.data.img.size() <= 1000000
+        && request.resource.data.t is number;
     }
 
     // ---------- lixeira (só o dono vê) ----------
