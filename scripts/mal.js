@@ -180,8 +180,12 @@ async function capitulosNosSites(c) {
   const out = {};
   for (const st of sitesMod.SITES_LEITURA.filter(x => ["ml", "mf"].includes(x.id))) {
     try {
-      const res = await sitesMod.buscarObra(st, nomes, paginaSite, http); if (!res.length) continue;
-      const lista = capitulosDaPagina(await paginaSite(res[0].href), res[0].href);
+      const res = await sitesMod.buscarObra(st, nomes, paginaSite, http);
+      // só aceita quando o nome no site bate com um dos nomes da obra (evita pegar outra obra parecida)
+      const alvos = nomes.map(normNome).filter(n => n.length >= 3), junto = (x) => x.replace(/ /g, "");
+      const bate = (t) => { const n = junto(normNome(t)); return !!n && alvos.some(a => { const aj = junto(a); return n === aj || ((n.includes(aj) || aj.includes(n)) && Math.min(n.length, aj.length) / Math.max(n.length, aj.length) >= 0.8); }); };
+      const r0 = res.find(r => bate(r.titulo) || bate(r.alt)); if (!r0) continue;
+      const lista = capitulosDaPagina(await paginaSite(r0.href), r0.href);
       if (lista.length) out[st.id] = lista;
     } catch (e) { logDiag.push(st.id + ": " + e.message); }
   }
@@ -363,9 +367,9 @@ const precisa = (c) => {
   }
   // último capítulo, data e ritmo de lançamento (uma vez por dia)
   const aparelhos = {}; (await db.collection("capSites").get()).docs.forEach(x => aparelhos[x.id] = x.data() || {});
-  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.capV || 0) < 2 || Date.now() - (c.capEm || 0) > 6 * 3600e3; }).slice(0, 15)) {
+  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.capV || 0) < 3 || Date.now() - (c.capEm || 0) > 6 * 3600e3; }).slice(0, 15)) {
     const c = d.data() || {}, mid = c.malId || (/^mal(\d+)$/.exec(d.id) || [])[1] || 0;
-    try { const r = await ritmoCapitulos(c, d.id, mid, aparelhos[d.id]); r.capV = 2; await d.ref.set(r, { merge: true }); console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"}) fontes ${JSON.stringify(r.capFontes || {})}`); }
+    try { const r = await ritmoCapitulos(c, d.id, mid, aparelhos[d.id]); r.capV = 3; await d.ref.set(r, { merge: true }); console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"}) fontes ${JSON.stringify(r.capFontes || {})}`); }
     catch (e) { console.log(d.id + " (capítulos): " + e.message); }
   }
   console.log(`Catálogo: ${snap.size} obras; ${n} conferidas no MyAnimeList.`);
