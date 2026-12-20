@@ -1161,6 +1161,7 @@ function irParaInicio() {
 // uma etapa para trás: animação de marco › folha › janela › estante visitada
 function voltarEtapa() {
   { const tc = document.querySelector(".telacheia"); if (tc) { tc.remove(); return true; } }
+  { const cf = document.querySelector(".confm"); if (cf) { cf.remove(); return true; } }
   if (leitorAberto) { leitorVoltar(); return true; }
   if ($("#marcoBd")) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); return true; }
   if (document.querySelector(".tut-bal")) { const tb = document.querySelector('.tut-bal [data-t="volta"]'); if (tb) tb.click(); return true; }   // tutorial: passo anterior
@@ -1222,8 +1223,11 @@ const hdDb = () => hdDbP || (hdDbP = new Promise((res, rej) => { const r = index
 const hdLer = async (id) => { const d = await hdDb(); return await new Promise((res) => { const q = d.transaction("hd").objectStore("hd").get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); };
 const hdGravar = async (id, v) => { const d = await hdDb(); await new Promise((res) => { const t = d.transaction("hd", "readwrite"); t.objectStore("hd").put(v, id); t.oncomplete = res; t.onerror = res; }); };
 // capa que o card deve mostrar: a Quad HD (se já está no aparelho) ou a leve, buscando a Quad HD por trás
+// Modo leve (por aparelho): o card usa a capa leve (600×800) e nem baixa a Quad HD
+const MODO_LEVE_KEY = "estante-modo-leve";
+const modoLeve = (() => { try { return localStorage.getItem(MODO_LEVE_KEY) === "1"; } catch (e) { return false; } })();
 function capaCard(it) {
-  if (!(Number(it.capaHD) > 0) || ui.visit || !currentUser) return it.cover;
+  if (!(Number(it.capaHD) > 0) || ui.visit || !currentUser || modoLeve) return it.cover;
   const m = hdMem.get(it.id); if (m && m.t === it.capaHD && m.url) return m.url;
   const chave = it.id + ":" + it.capaHD;
   if (!hdBuscando.has(chave)) {
@@ -1842,7 +1846,12 @@ function openEditor(id, opt = {}) {
     [root.querySelector("#cprev2")].forEach(prev => { if (!prev) return; prev.style.cursor = "zoom-in"; prev.addEventListener("click", () => {
       if (!cover) return;
       const hdAtual = coverHD || (it && cover === it.cover && hdMem.get(it.id) && hdMem.get(it.id).t === it.capaHD ? hdMem.get(it.id).img : null);
-      telaCheia(hdAtual || cover);
+      if (hdAtual || !(it && cover === it.cover && Number(it.capaHD) > 0) || !currentUser) { telaCheia(hdAtual || cover); return; }
+      (async () => {
+        let v = null; try { v = await hdLer(it.id); } catch (e) {}
+        if (!(v && v.t === it.capaHD)) { try { const d = await getDoc(doc(db, "users", currentUser.uid, "capasHD", it.id)); const x = d.exists() ? d.data() : null; v = x && x.t === it.capaHD ? x : null; if (v) hdGravar(it.id, { t: v.t, img: v.img }).catch(() => {}); } catch (e) {} }
+        telaCheia(v ? v.img : cover);
+      })();
     }); });
     const useBlob = async (blob) => {
       try { const [leve, hd] = await Promise.all([imageToCover(blob), imageToCoverHD(blob).catch(() => null)]); cover = leve; coverHD = hd; paintCover(); toast("Capa adicionada!"); }
@@ -2007,11 +2016,14 @@ function openMenu() {
     <div class="mhead"><h2>Menu</h2><button type="button" class="icon-btn" data-x>✕</button></div>
     <div class="mbody menu2">
       <div class="acct"><div><b>${esc(u.email || "Sua conta")}</b><small class="${isAdmin(u) ? "adm" : ""}">${isAdmin(u) ? "👑 Administrador" : "Conta conectada"}</small></div></div>
-      ${isAdmin(u) ? `${it("mAdmin", "👑", "Administrador — quem pode usar", "adm")}
-      <div class="secth">Administração</div>
+      ${isAdmin(u) ? it("mAdmin", "👑", "Administrador — quem pode usar", "adm") : ""}
+      <button type="button" class="modobt ${modoLeve ? "on" : ""}" id="mLeve"><span class="tx"><b>Modo leve</b><small>Capas mais leves. Para aparelhos mais simples ou estantes grandes.</small></span><span class="est">${modoLeve ? "Ativado" : "Desativado"}</span></button>
+      <p class="modohint">Vale só para este aparelho. Ao trocar, o app reinicia.</p>
+      ${isAdmin(u) ? `<div class="secth">Administração</div>
       ${it("mReports", "🛠️", "Relatos de problemas")}${it("mDen", "🚩", "Denúncias")}${it("mLab", "🧪", "Laboratório")}` : ""}
       <div class="secth">Seu app</div>
       ${it("mMarcos", "🏅", "Seus marcos")}${it("mGuia", "📖", "Guia do app")}${it("mLix", "🗑️", "Lixeira")}
+      <div class="temabox"><b>Tema</b><div class="temaops">${[["claro", "☀️ Claro"], ["escuro", "🌙 Escuro"], ["sistema", "📱 Do sistema"]].map(([k, v]) => `<button type="button" data-tema="${k}" class="${(apar.tema || "sistema") === k ? "on" : ""}">${v}</button>`).join("")}</div></div>
       <button type="button" class="mit" id="mSom" aria-pressed="${somLigado()}"><span class="ic">🔊</span><span class="tx">Sons das animações</span><span class="somst ${somLigado() ? "on" : ""}">${somLigado() ? "Ligado" : "Desligado"}</span></button>
       ${it("mCred", "🎵", "Créditos das músicas")}
       <div class="secth">Ajuda</div>
@@ -2029,6 +2041,19 @@ function openMenu() {
     const db2 = root.querySelector("#mDen"); if (db2) db2.onclick = () => abrirFilho(openDenuncias);
     const lb = root.querySelector("#mLab"); if (lb) lb.onclick = () => abrirFilho(openLab);
     root.querySelector("#mGuia").onclick = () => abrirFilho(openGuia);
+    root.querySelectorAll("[data-tema]").forEach(b => b.onclick = () => {
+      apar.tema = b.dataset.tema; salvarAparencia();
+      root.querySelectorAll("[data-tema]").forEach(x => x.classList.toggle("on", x === b));
+    });
+    root.querySelector("#mLeve").onclick = () => {
+      const old = document.querySelector(".confm"); if (old) old.remove();
+      const cf = document.createElement("div"); cf.className = "confm";
+      cf.innerHTML = `<div class="cx"><b>${modoLeve ? "Desativar o Modo leve?" : "Ativar o Modo leve?"}</b><p>O app vai reiniciar para o modo que você escolheu. Leva só alguns segundos.</p><div class="two"><button type="button" class="btn" data-n>Cancelar</button><button type="button" class="btn primary" data-s>Reiniciar</button></div></div>`;
+      cf.onclick = (e) => { if (e.target === cf) cf.remove(); };
+      cf.querySelector("[data-n]").onclick = () => cf.remove();
+      cf.querySelector("[data-s]").onclick = () => { try { if (modoLeve) localStorage.removeItem(MODO_LEVE_KEY); else localStorage.setItem(MODO_LEVE_KEY, "1"); } catch (e) {} location.reload(); };
+      document.body.appendChild(cf);
+    };
     root.querySelector("#mSupport").onclick = () => abrirFilho(openSupport);
     root.querySelector("#mLix").onclick = () => abrirFilho(openLixeira);
     root.querySelector("#mMarcos").onclick = () => abrirFilho(openMarcos);
@@ -3958,24 +3983,27 @@ function iniciarTutorial(rever) {
 
 // ---------- Guia do app (menu ☰) ----------
 const GUIA = [
-  ["Adicionar e editar mangá", "adicionar", "<ol><li>Toque em <b>+ Adicionar</b>.</li><li>Escreva o nome e escolha a obra no catálogo.</li><li>Ajuste capítulo, status e link e salve. Para editar depois, toque no ✎ do card.</li></ol>"],
-  ["Capítulos e status", "card", "<ol><li>Use <b>−</b> e <b>+</b> para mudar o capítulo, ou toque no número para digitar.</li><li>O status (Lendo, Na fila, Pausado, Concluído) muda no editor.</li></ol>"],
+  ["Adicionar e editar mangá", "adicionar", "<ol><li>Toque em <b>+ Adicionar</b>.</li><li>Escreva o nome e escolha a obra no catálogo.</li><li>Ajuste capítulo, status e site e salve. Para editar depois, toque no ✎ do card.</li></ol>"],
+  ["Capítulos e status", "card", "<ol><li>Use <b>−</b> e <b>+</b> para mudar o capítulo, ou toque no número para digitar.</li><li>O <b>+</b> e o <b>−</b> seguem os capítulos que o site tem: se o capítulo vem em partes (175,1 · 175,5 · 175,10…), eles passam por cada parte.</li><li>Para digitar uma parte, use vírgula: <b>175,10</b>.</li><li>O status (Lendo, Na fila, Pausado, Concluído) muda no editor.</li></ol>"],
+  ["Site de leitura e Ler", "sino", "<ol><li>No editor, toque em escolher o site: o app procura a obra em todos os sites e mostra onde ela está.</li><li>O botão <b>Ler</b> abre o capítulo em que você está, dentro do app.</li><li>Lendo pelo app, o capítulo do card se atualiza sozinho, e o sino avisa quando sai capítulo novo.</li></ol>"],
+  ["Ordenar a estante", "card", "<ol><li>No seletor ao lado da busca: <b>Minha ordem</b>, <b>Melhores notas</b>, <b>Mais acumulados</b> e outros.</li><li><b>Minha ordem</b>: arraste os cards; cada filtro (Todos, Lendo, Pausado…) guarda a sua própria ordem.</li><li><b>Mais acumulados</b>: mostra primeiro os mangás com mais capítulos para ler, com a etiqueta <b>+N CAPÍTULOS</b>.</li><li>Tocar no logo <b>Estante de Mangás</b> volta ao início (Todos + Minha ordem).</li></ol>"],
   ["Nota e comentário", "nota", "<ol><li>No editor, dê uma nota de 0 a 10 e escreva um comentário curto.</li><li>As notas entram no ranking “Os mais bem avaliados”.</li></ol>"],
-  ["Link e capítulo novo", "sino", "<ol><li>Coloque no editor o link do site onde você lê.</li><li>O app confere o site e o sino avisa quando sai capítulo novo.</li></ol>"],
-  ["Catálogo", "info", "<ol><li>Ao escolher a obra no catálogo, vêm capa, nomes, gêneros e sinopse.</li><li>Toque no <b>ⓘ</b> do card para ver tudo.</li></ol>"],
+  ["Capa", "card", "<ol><li>No editor, na parte da capa: <b>Galeria</b> (foto do aparelho) ou <b>Buscar imagem</b>.</li><li>A capa enviada da galeria fica em alta qualidade (Quad HD).</li><li>Toque na capa, ali no editor, para ver em tela cheia.</li></ol>"],
+  ["Catálogo", "info", "<ol><li>Ao escolher a obra no catálogo, vêm capa, nomes, gêneros e sinopse.</li><li>Toque no <b>ⓘ</b> do card para ver tudo, inclusive quantos capítulos você tem acumulados.</li></ol>"],
   ["Buscar no catálogo", "adicionar", "<ol><li>Toque na <b>lupa</b> ao lado do sino.</li><li>Busque por qualquer nome: inglês, japonês, português, coreano ou chinês.</li><li>Toque na obra para ver detalhes ou em <b>+ Estante</b> para adicionar.</li></ol>"],
   ["Anime", "info", "<ol><li>Dentro do mangá aparece <b>Anime anunciado</b> (ainda não estreou) ou <b>Anime disponível</b> (já saiu episódio), conferido no MyAnimeList.</li><li>O link ao lado abre a página do anime no MyAnimeList. Quando sai um anúncio, o sino avisa.</li></ol>"],
   ["Editar: modo ficha ou abas", "card", "<ol><li>No topo da janela de editar, toque em <b>Modo ficha</b> para trocar para <b>Modo abas</b> (Leitura · Obra · Capa).</li><li>O app lembra a sua escolha.</li></ol>"],
-  ["Vitrine e foto de perfil", "perfil", "<ol><li>Em Social › <b>Meu perfil</b>, toque em Editar vitrine.</li><li>Escolha capa (imagem ou GIF), cor, bio e até 3 favoritos.</li></ol>"],
-  ["Comunidade e visitas", "comunidade", "<ol><li>Em Social › <b>Comunidade</b>, veja os leitores.</li><li>Toque em alguém para visitar a estante e adicionar mangás dela à sua.</li></ol>"],
+  ["Vitrine e foto de perfil", "perfil", "<ol><li>Em Social › <b>Meu perfil</b>, toque em Editar vitrine.</li><li>Escolha capa (imagem ou GIF), cor, bio e até 3 favoritos.</li><li>Quem ajudou a construir o app ganha o selo <b>Membro fundador</b> na vitrine.</li></ol>"],
+  ["Comunidade e visitas", "comunidade", "<ol><li>Em Social › <b>Comunidade</b>, veja os leitores.</li><li>Na estante de alguém, adicione um mangá dela à sua (vem completo, com o capítulo zerado).</li><li>Se você já tem a obra, use <b>Substituir pela versão de @fulano</b> ou <b>Copiar imagem para um card meu</b>.</li></ol>"],
   ["Ranking", "ranking", "<ol><li>Em Social › <b>Ranking</b>: Todos os tempos, Em alta (os mais lidos em 7 dias), Este mês e Por gênero.</li><li><b>Para você</b> traz sugestões pelo que você lê.</li></ol>"],
   ["Privacidade", "privacidade", "<ol><li>O ícone de mangá no card deixa aquele mangá privado: só você vê.</li><li>Em Meu perfil, escolha estante pública ou fechada.</li></ol>"],
   ["Fórum e regras", "forum", "<ol><li>Em Social › <b>Fórum</b>: Sala geral, Sala de recomendações e Sala de spoilers.</li><li>Use Spoiler para cobrir revelações. As mensagens somem em 7 dias.</li><li>Dentro de cada sala, ligue os <b>Avisos</b> para o sino avisar as mensagens novas.</li></ol>"],
   ["Amigos e salas privadas", "comunidade", "<ol><li>Adicione amigos na estante deles (<b>Adicionar amigo</b>) ou em Meu perfil › Amigos, pelo @apelido.</li><li>No Fórum, <b>Criar sala</b> monta uma sala só com amigos: até 15 pessoas, e cada um participa de até 3 salas.</li><li>Quem cria a sala é o administrador: só ele convida, renomeia e remove pessoas.</li></ol>"],
+  ["Tema e Modo leve", "menu", "<ol><li>No menu ☰ › <b>Tema</b>: Claro, Escuro ou Do sistema.</li><li>No topo do menu ☰, o <b>Modo leve</b> deixa o app mais leve para aparelhos simples ou estantes grandes. Ao trocar, o app reinicia.</li><li>Valem só para o aparelho em que você escolheu.</li></ol>"],
   ["Aparência", "aparencia", "<ol><li>No botão de quadradinhos ao lado dos filtros.</li><li>Escolha cards por linha, tamanho do texto, tema e a abertura do app.</li></ol>"],
   ["Lixeira", "lixeira", "<ol><li>No menu ☰ › <b>Lixeira</b>.</li><li>O que você apagou fica lá por 30 dias e pode ser restaurado.</li><li>Para apagar de vez, use a lixeirinha do mangá ou <b>Esvaziar lixeira</b>.</li></ol>"],
   ["Conta (senha, excluir)", "menu", "<ol><li>No menu ☰: <b>Trocar senha</b> e <b>Excluir minha conta</b>.</li><li>Excluir apaga a conta e todos os seus dados.</li></ol>"],
-  ["Instalar e atualizar", "menu", "<ol><li>O app se atualiza sozinho ao abrir.</li><li>Quando sai uma versão nova para baixar, aparece um aviso no topo.</li><li><b>iPhone:</b> abra danielnsantosdev.github.io/estante-mangas no Safari, toque em Compartilhar e em <b>Adicionar à Tela de Início</b>.</li></ol>"],
+  ["Instalar e atualizar", "menu", "<ol><li>Quando sai uma versão nova, aparece um aviso no topo com o botão <b>Atualizar</b>: ele baixa, mostra a porcentagem e reabre o app sozinho.</li><li><b>iPhone:</b> abra danielnsantosdev.github.io/estante-mangas no Safari, toque em Compartilhar e em <b>Adicionar à Tela de Início</b>.</li></ol>"],
 ];
 // ---------- Laboratório (só administrador): ver tudo liberado, sem mexer no progresso ----------
 function openLab() {
