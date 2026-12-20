@@ -1,0 +1,283 @@
+{
+  "quando": "2026-12-20T17:51:04.734Z",
+  "sites": {
+    "Mangá Livre": {
+      "paginaInicial": "abre",
+      "Eleceed": {
+        "busca": "não achou"
+      },
+      "Solo Leveling": {
+        "obra": "https://mangalivre.to/manga/solo-leveling/",
+        "titulo": "Solo Leveling",
+        "capitulosNaPagina": 204,
+        "ultimo": 200,
+        "linkUltimo": "https://mangalivre.to/manga/solo-leveling/capitulo-200-final/",
+        "datasPertoDoUltimo": [
+          "20 de julho de 2025"
+        ],
+        "textoPertoDoUltimo": " Capitulo 200 Final 20 de julho de 2025 Capitulo 199 20 de julho de 2025 Capitulo 198 20 de julho de 2025 ",
+        "datasNaPagina": [
+          "2025-07-20",
+          "20 de julho de 2025",
+          "julho 19, 2026",
+          "junho 24, 2026",
+          "julho 12, 2025",
+          "janeiro 6, 2026",
+          "novembro 20, 2025",
+          "2026-07-20"
+        ]
+      },
+      "Omniscient Reader": {
+        "obra": "https://mangalivre.to/manga/omniscient-reader/",
+        "titulo": "Omniscient Reader",
+        "capitulosNaPagina": 17,
+        "ultimo": 305,
+        "linkUltimo": "https://mangalivre.to/manga/omniscient-reader/capitulo-305/",
+        "datasPertoDoUltimo": [],
+        "textoPertoDoUltimo": " Ler último capítulo Descrição Omniscient Reader , também conhecido como Omniscient Reader&#8217;s Viewpoint , é um dos manhwas de ação e fantasia mais populares da atualidade. A ",
+        "datasNaPagina": [
+          "2026-03-05",
+          "15 de abril de 2026",
+          "05 de março de 2026",
+          "julho 19, 2026",
+          "junho 24, 2026",
+          "julho 12, 2025",
+          "janeiro 6, 2026",
+          "abril 7, 2026"
+        ]
+      },
+      "The Beginning After the End": {
+        "obra": "https://mangalivre.to/manga/the-beginning-after-the-end-ptbr/",
+        "titulo": "The Beginning After The End",
+        "capitulosNaPagina": 263,
+        "ultimo": 240,
+        "linkUltimo": "https://mangalivre.to/manga/the-beginning-after-the-end-ptbr/capitulo-240/",
+        "datasPertoDoUltimo": [],
+        "textoPertoDoUltimo": " Ler último capítulo Descrição T",
+        "datasNaPagina": [
+          "2026-06-24",
+          "24 de junho de 2026",
+          "17 de julho de 2025",
+          "16 de julho de 2025",
+          "15 de julho de 2025",
+          "julho 19, 2026",
+          "junho 24, 2026",
+          "julho 12, 2025"
+        ]
+      },
+      "Doom Breaker": {
+        "busca": "não achou"
+      },
+      "One Piece": {
+        "obra": "https://mangalivre.to/manga/one-piece-ptbr/",
+        "titulo": "One Piece",
+        "capitulosNaPagina": 1181,
+        "ultimo": 1188,
+        "linkUltimo": "https://mangalivre.to/manga/one-piece-ptbr/capitulo-1188/",
+        "datasPertoDoUltimo": [],
+        "textoPertoDoUltimo": " Ler último capítulo Descrição Há muito tempo, o infame Gol D. Roger era o pirata mais forte e poderoso dos mares. Quando estava prestes a ser executado, ele revelou que escondeu toda a sua riqueza, inclui",
+        "datasNaPagina": [
+          "2026-07-19",
+          "2025-07-11",
+          "19 de julho de 2026",
+          "24 de junho de 2026",
+          "28 de maio de 2026",
+          "15 de abril de 2026",
+          "05 de março de 2026",
+          "06 de janeiro de 2026"
+        ]
+      }
+    },
+    "Nexus Toons": {
+      "paginaInicial": "não abre: http 403 <!DOCTYPE html> <!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <!",
+      "Eleceed": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html> <!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <!"
+      },
+      "Solo Leveling": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html> <!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <!"
+      },
+      "Omniscient Reader": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html> <!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <!"
+      },
+      "The Beginning After the End": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html> <!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <!"
+      },
+      "Doom Breaker": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html> <!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <!"
+      },
+      "One Piece": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html> <!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <!"
+      }
+    },
+    "Manga Dash": {
+      "paginaInicial": "não abre: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt",
+      "Eleceed": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "Solo Leveling": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "Omniscient Reader": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "The Beginning After the End": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "Doom Breaker": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "One Piece": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      }
+    },
+    "Mangás Brasuka": {
+      "paginaInicial": "não abre: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt",
+      "Eleceed": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "Solo Leveling": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "Omniscient Reader": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "The Beginning After the End": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "Doom Breaker": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      },
+      "One Piece": {
+        "busca": "busca falhou: http 403 <!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta htt"
+      }
+    },
+    "MangaFreak": {
+      "paginaInicial": "abre",
+      "Eleceed": {
+        "obra": "https://ww3.mangafreak.me/Manga/Eleceed",
+        "titulo": "Eleceed",
+        "capitulosNaPagina": 436,
+        "ultimo": 431,
+        "linkUltimo": "https://ww3.mangafreak.me/Read1_Eleceed_431",
+        "datasPertoDoUltimo": [
+          "20/04/15"
+        ],
+        "textoPertoDoUltimo": " Chapter 431 Chapter 430 Chapter 429 Chapter 428 Synopsis Kaiden - A strange capacity client who covers up inside the body of a road feline. He is later gotten by Jiwoo in the wake of being harmed after a battle with another capacity client. He has a difficult and bossy character. Jiwoo - a vigorous",
+        "datasNaPagina": [
+          "20/04/15",
+          "20/04/21",
+          "20/06/09",
+          "20/06/16",
+          "20/06/23",
+          "20/06/30",
+          "20/08/04",
+          "20/08/11"
+        ]
+      },
+      "Solo Leveling": {
+        "obra": "https://ww3.mangafreak.me/Manga/Solo_Leveling",
+        "titulo": "Solo Leveling",
+        "capitulosNaPagina": 205,
+        "ultimo": 200,
+        "linkUltimo": "https://ww3.mangafreak.me/Read1_Solo_Leveling_200",
+        "datasPertoDoUltimo": [],
+        "textoPertoDoUltimo": " Chapter 200 Chapter 199 Chapter 198 Chapter 197 Synopsis 10 years ago, after “the Gate” that connected the real world with the monster world opened, some of the ordinary, everyday people received the power to hunt monsters within the Gate. They are known as \"Hunters\". However, not all Hunters are p",
+        "datasNaPagina": [
+          "18/11/15",
+          "18/11/22",
+          "18/11/25",
+          "18/11/26",
+          "18/11/29",
+          "18/12/02",
+          "18/12/03",
+          "18/12/05"
+        ]
+      },
+      "Omniscient Reader": {
+        "obra": "https://ww3.mangafreak.me/Manga/Omniscient_Readers_Viewpoint",
+        "titulo": "Omniscient Reader's Viewpoint",
+        "capitulosNaPagina": 326,
+        "ultimo": 320,
+        "linkUltimo": "https://ww3.mangafreak.me/Read1_Omniscient_Readers_Viewpoint_320",
+        "datasPertoDoUltimo": [
+          "20/06/23"
+        ],
+        "textoPertoDoUltimo": " Chapter 320 Chapter 319 Chapter 318 Chapter 317 Synopsis This is an improvement that I am aware of. The second he believed that, the world had been decimated, and another universe had unfurled. The new existence of a normal peruser starts inside the universe of the novel, a novel that only he had w",
+        "datasNaPagina": [
+          "20/06/23",
+          "20/06/30",
+          "20/07/07",
+          "20/07/14",
+          "20/07/21",
+          "20/08/14",
+          "20/08/15",
+          "20/08/16"
+        ]
+      },
+      "The Beginning After the End": {
+        "obra": "https://ww3.mangafreak.me/Manga/The_Beginning_After_The_End",
+        "titulo": "The Beginning After The End",
+        "capitulosNaPagina": 265,
+        "ultimo": 259,
+        "linkUltimo": "https://ww3.mangafreak.me/Read1_The_Beginning_After_The_End_259",
+        "datasPertoDoUltimo": [],
+        "textoPertoDoUltimo": " Chapter 259 Chapter 258 Chapter 257 Chapter 256 Synopsis King Grey has unrivaled strength, wealth, and prestige in a world governed by martial ability. However, solitude lingers closely behind those with great power. Beneath the glamorous exterior of a powerful king lurks the shell of man, devoid o",
+        "datasNaPagina": [
+          "19/03/29",
+          "20/02/24",
+          "20/03/05",
+          "20/03/09",
+          "20/03/17",
+          "20/06/04",
+          "20/06/13",
+          "20/06/14"
+        ]
+      },
+      "Doom Breaker": {
+        "busca": "não achou"
+      },
+      "One Piece": {
+        "obra": "https://ww3.mangafreak.me/Manga/One_Piece",
+        "titulo": "One Piece",
+        "capitulosNaPagina": 1212,
+        "ultimo": 1202,
+        "linkUltimo": "https://ww3.mangafreak.me/Read1_One_Piece_1202",
+        "datasPertoDoUltimo": [
+          "09/07/06"
+        ],
+        "textoPertoDoUltimo": " Chapter 1202 - I Want to Live Chapter 1201 - Shuri Chapter 1200 - Lili’s Letter Chapter 1199 - Passed Down Through the Generations Synopsis Seeking to be the greatest pirate in the world, young Monkey D. Luffy, endowed with stretching powers from the legendary &amp;quot;Gomu Gomu&amp;quot; Devil's ",
+        "datasNaPagina": [
+          "09/07/06",
+          "25/08/14",
+          "13/12/03",
+          "09/07/30",
+          "09/08/06",
+          "09/08/20",
+          "09/08/28",
+          "09/09/03"
+        ]
+      }
+    },
+    "LycanToons": {
+      "paginaInicial": "não abre: http 403 <html style=\"background:#000\"><script type=\"module\" src=\"https://static.cloudfla",
+      "Eleceed": {
+        "busca": "busca falhou: http 403"
+      },
+      "Solo Leveling": {
+        "busca": "busca falhou: http 403"
+      },
+      "Omniscient Reader": {
+        "busca": "busca falhou: http 403"
+      },
+      "The Beginning After the End": {
+        "busca": "busca falhou: http 403"
+      },
+      "Doom Breaker": {
+        "busca": "busca falhou: http 403"
+      },
+      "One Piece": {
+        "busca": "busca falhou: http 403"
+      }
+    }
+  }
+}
