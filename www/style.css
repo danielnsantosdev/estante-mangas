@@ -1368,3 +1368,21 @@ html.dens-alta .cnota{font-size:9px;padding:2px 4px}
 .confm .cx b{font-size:16px;font-weight:800;display:block;margin-bottom:6px}
 .confm .cx p{font-size:13.5px;color:var(--muted);font-weight:600;margin:0 0 14px;line-height:1.4}
 .confm .two{display:flex;gap:8px;justify-content:flex-end}
+
+/* ficha da obra (Ranking e Lupa): no PC capa grande à esquerda e informações à direita; no celular capa em cima */
+.rkfolha .folha.folha-obra{width:min(880px,100%);max-width:880px}
+.obra2{display:flex;gap:20px;align-items:flex-start}
+.obra2 .rkc.o{width:260px;height:368px;border-radius:10px;border-width:1.5px}
+.obracol{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.obra2 .obrainfo{gap:12px}
+.obalt{margin:0;font:600 13px Inter,sans-serif;color:var(--muted)}
+.fsit{display:flex;flex-direction:column;gap:4px;font:600 14px Inter,sans-serif}
+.fsit span{color:var(--muted)}.fsit b{color:var(--ink);font-weight:800}
+.fsit .fnota{font:500 13px/1.4 Inter,sans-serif;color:var(--muted);font-style:italic;margin-top:4px}
+.obra2 .obraacts .btn{width:100%;justify-content:center}
+.btn.preto{background:#141414;color:#fff;border-color:#141414}
+@media (max-width:520px){
+  .rkfolha .folha.folha-obra{width:100%}
+  .obra2{flex-direction:column;align-items:stretch}
+  .obra2 .rkc.o{width:180px;height:255px;align-self:center}
+}

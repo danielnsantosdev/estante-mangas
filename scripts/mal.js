@@ -54,16 +54,96 @@ function adaptacoes(h) {   // animes que adaptam o mangá ("Adaptation"), nos ca
   for (const m of (h || "").matchAll(/>\s*Adaptation:\s*<\/td>([\s\S]*?)<\/ul>/g)) for (const a of m[1].matchAll(/myanimelist\.net\/anime\/(\d+)/g)) ids.push(+a[1]);
   return [...new Set(ids)];
 }
+// anime de verdade: TV, ONA, OVA, filme ou especial com 5 min ou mais por episódio. PV (trailer), CM (comercial)
+// e Music (clipe) nunca contam; vídeo curto (menos de 5 min) também não.
+const TIPOS_ANIME = ["TV", "ONA", "OVA", "Movie", "Special", "TV Special"];
+const tipoDe = (h) => ((/Type:<\/span>\s*(?:<a[^>]*>)?\s*([^<]+)</.exec(h || "") || [])[1] || "").trim();
+const minutosDe = (h) => { const d = (/Duration:<\/span>\s*([^<]+)</.exec(h || "") || [])[1] || ""; if (!d || /unknown/i.test(d)) return null;
+  const hr = +((/(\d+)\s*hr/.exec(d) || [])[1] || 0), mi = +((/(\d+)\s*min/.exec(d) || [])[1] || 0), se = +((/(\d+)\s*sec/.exec(d) || [])[1] || 0); return hr * 60 + mi + se / 60; };
+const classifDe = (h) => ((/Rating:<\/span>\s*([^<]+)</.exec(h || "") || [])[1] || "").replace(/\s+/g, " ").trim();
+const animeValido = (h) => { const t = tipoDe(h), m = minutosDe(h); return TIPOS_ANIME.includes(t) && (m == null || m >= 5); };
 async function conferir(mid) {
   const h = await pagina(`/manga/${mid}`);
   const ids = adaptacoes(h);
-  let st = null, aid = 0;
+  let st = null, aid = 0; const classifs = [];
   for (const id of ids.slice(0, 8)) {
-    const sa = statusDe(await pagina(`/anime/${id}`));
-    if (sa === "Currently Airing" || sa === "Finished Airing") { st = "dis"; aid = id; break; }
+    const ha = await pagina(`/anime/${id}`);
+    if (!animeValido(ha)) continue;
+    const sa = statusDe(ha), cl = classifDe(ha); if (cl && !/none/i.test(cl)) classifs.push(cl);
+    if ((sa === "Currently Airing" || sa === "Finished Airing") && st !== "dis") { st = "dis"; aid = id; }
     if (sa === "Not yet aired" && !st) { st = "anu"; aid = id; }
   }
-  return { anime: { st, aid }, situacao: statusDe(h) };
+  return { anime: { st, aid }, situacao: statusDe(h), classifAnime: classifs };
+}
+// ---------- classificação etária: melhor de 3 (MyAnimeList, AniList e a regra dos gêneros do app) ----------
+const IDADES = ["Livre", "10+", "12+", "14+", "16+", "18+"];
+function idadeMAL(lista) {   // classificação do anime no MyAnimeList (a mais alta entre as adaptações)
+  let melhor = -1;
+  for (const r of lista || []) {
+    const i = /^Rx/i.test(r) ? 5 : /^R\+/.test(r) || /^R\s*-/.test(r) ? 4 : /^PG-13/i.test(r) ? 2 : /^PG/i.test(r) ? 1 : /^G\b/i.test(r) ? 0 : -1;
+    if (i > melhor) melhor = i;
+  }
+  return melhor < 0 ? "" : IDADES[melhor];
+}
+const TAG16 = ["Gore", "Torture", "Body Horror", "Cannibalism", "Suicide", "Self-Harm", "Rape", "Sexual Abuse", "Drugs", "Nudity"];
+const TAG14 = ["Psychological", "Death Game", "War", "Tragedy", "Crime", "Terrorism", "Survival"];
+function idadeAniList(m) {   // tags detalhadas do AniList
+  if (!m) return "";
+  if (m.isAdult) return "18+";
+  const tags = (m.tags || []).filter(t => (t.rank || 0) >= 50).map(t => t.name), gen = m.genres || [];
+  if (gen.includes("Ecchi") || tags.some(t => TAG16.includes(t))) return "16+";
+  if (gen.some(g => ["Horror", "Psychological", "Thriller"].includes(g)) || tags.some(t => TAG14.includes(t))) return "14+";
+  if (gen.some(g => ["Action", "Adventure", "Drama", "Romance", "Supernatural", "Mystery", "Fantasy", "Sci-Fi"].includes(g))) return "12+";
+  return gen.length ? "10+" : "";
+}
+function melhorDe3(votos) {
+  const v = votos.filter(x => IDADES.includes(x)); if (!v.length) return "";
+  const cont = {}; for (const x of v) cont[x] = (cont[x] || 0) + 1;
+  const dois = Object.keys(cont).find(k => cont[k] >= 2); if (dois) return dois;
+  const ord = v.map(x => IDADES.indexOf(x)).sort((a, b) => a - b);
+  return IDADES[ord[Math.floor(ord.length / 2)]];   // ninguém igual: a do meio (com duas, a mais alta)
+}
+async function aniListDe(c, mid) {
+  const arg = c.alId ? `id:${+c.alId}` : mid ? `idMal:${+mid}` : ""; if (!arg) return null;
+  try {
+    await espera(1200);
+    const r = await fetch("https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: `query{Media(${arg},type:MANGA){isAdult genres tags{name rank}}}` }), signal: AbortSignal.timeout(20000) });
+    return ((await r.json()).data || {}).Media || null;
+  } catch (e) { logDiag.push("AniList: " + e.message); return null; }
+}
+// ---------- último capítulo, data e ritmo de lançamento (MangaDex) ----------
+async function mdJSON(path) { await espera(400); const r = await fetch("https://api.mangadex.org" + path, { headers: { "User-Agent": "EstanteDeMangas/1.0" }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error("MangaDex " + r.status); return r.json(); }
+async function mangaDexId(c, docId, mid) {
+  const m = /^md([0-9a-f]{32})$/.exec(docId); if (m) return m[1].replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  if (c.mdId) return c.mdId;
+  const nomes = [...new Set([c.nomeEN, c.titulo, c.titulo2].filter(Boolean))].slice(0, 2);
+  for (const q of nomes) {
+    const j = await mdJSON("/manga?limit=10&title=" + encodeURIComponent(String(q).slice(0, 80)) + "&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica");
+    const x = (j.data || []).find(d => { const l = (d.attributes || {}).links || {}; return (mid && String(l.mal) === String(mid)) || (c.alId && String(l.al) === String(c.alId)); });
+    if (x) return x.id;
+  }
+  return "";
+}
+async function ritmoCapitulos(c, docId, mid) {
+  const id = await mangaDexId(c, docId, mid); if (!id) return { capEm: Date.now() };
+  const j = await mdJSON(`/manga/${id}/feed?limit=100&order[readableAt]=desc&translatedLanguage[]=pt-br&translatedLanguage[]=en&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic`);
+  const porCap = new Map();   // capítulo -> data em que saiu pela primeira vez
+  for (const ch of j.data || []) {
+    const a = ch.attributes || {}, n = parseFloat(a.chapter), t = Date.parse(a.readableAt || a.publishAt || "");
+    if (!isFinite(n) || !isFinite(t)) continue;
+    if (!porCap.has(n) || t < porCap.get(n)) porCap.set(n, t);
+  }
+  const caps = [...porCap.entries()].sort((a, b) => b[0] - a[0]);
+  if (!caps.length) return { mdId: id, capEm: Date.now() };
+  const ult = caps[0], datas = caps.slice(0, 10).map(x => x[1]).sort((a, b) => b - a);
+  const inter = []; for (let i = 0; i + 1 < datas.length; i++) inter.push((datas[i] - datas[i + 1]) / 864e5);
+  let freq = "";
+  if (inter.length >= 3) {
+    const o = [...inter].sort((a, b) => a - b), med = o[Math.floor(o.length / 2)], q1 = o[Math.floor(o.length / 4)], q3 = o[Math.floor(o.length * 3 / 4)];
+    if (q3 > 3 * Math.max(q1, 1) && q3 - q1 > 14) freq = "irr";      // sem padrão: às vezes 10 dias, às vezes 40
+    else freq = med <= 10 ? "sem" : med <= 20 ? "quin" : med <= 40 ? "men" : "irr";
+  }
+  return { mdId: id, capUlt: String(ult[0]), capUltEm: Math.max(...caps.map(x => x[1])), capFreq: freq, capEm: Date.now() };
 }
 // obra que entrou só pelo MangaDex (ou sem o número do MAL): procura no MyAnimeList pelo nome e só aceita
 // quando um dos nomes da obra bate com o título, o nome em inglês ou os sinônimos da página do MAL
@@ -106,7 +186,7 @@ async function animePorNome(c) {
       if (vistos.has(x.id)) continue; vistos.add(x.id);
       const h = await pagina(`/anime/${x.id}`);
       const fonte = (/Source:<\/span>\s*([^<]+)</.exec(h) || [])[1] || "";
-      if (/original/i.test(fonte) || !nomesPagina(h).some(n => nomes.includes(n))) continue;
+      if (/original/i.test(fonte) || !nomesPagina(h).some(n => nomes.includes(n)) || !animeValido(h)) continue;
       const sa = statusDe(h);
       if (sa === "Currently Airing" || sa === "Finished Airing") return { st: "dis", aid: +x.id, porNome: true };
       if (sa === "Not yet aired" && !achado) achado = { st: "anu", aid: +x.id, porNome: true };
@@ -126,10 +206,10 @@ async function situacaoMangaDex(id) {
   } catch (e) { logDiag.push("MangaDex " + id + ": " + e.message); return ""; }
 }
 const VALE = { anu: 20 * 3600e3, nada: 3 * 864e5, sit: 7 * 864e5 };
-const precisaAnime = (c) => { const a = c.anime || null; return !(a && (a.st === "dis" || Date.now() - (c.animeEm || 0) < (a.st === "anu" ? VALE.anu : VALE.nada))); };
+const precisaAnime = (c) => { if ((c.animeV || 0) < 2) return true; const a = c.anime || null; return !(a && (a.st === "dis" || Date.now() - (c.animeEm || 0) < (a.st === "anu" ? VALE.anu : VALE.nada))); };
 const precisa = (c) => {
   const a = c.anime || null, agora = Date.now();
-  const animeOk = a && (a.st === "dis" || agora - (c.animeEm || 0) < (a.st === "anu" ? VALE.anu : VALE.nada));
+  const animeOk = (c.animeV || 0) >= 2 && a && (a.st === "dis" || agora - (c.animeEm || 0) < (a.st === "anu" ? VALE.anu : VALE.nada));
   const sitOk = c.situacao && (["Finished", "Discontinued"].includes(c.situacao) || agora - (c.situacaoEm || 0) < VALE.sit);
   return !(animeOk && sitOk);
 };
@@ -184,7 +264,7 @@ const precisa = (c) => {
   for (const d of soNome) {
     try {
       const a = await animePorNome(d.data() || {});
-      const novo = { anime: a, animeEm: Date.now() };
+      const novo = { anime: a, animeEm: Date.now(), animeV: 2 };
       const sit = await situacaoMangaDex(d.id); if (sit) Object.assign(novo, { situacao: sit, situacaoEm: Date.now() });
       await d.ref.set(novo, { merge: true });
       console.log(`${d.id}: anime pelo nome ${a.st || "—"}`); n++;
@@ -194,9 +274,27 @@ const precisa = (c) => {
     const c = d.data() || {}, mid = +(c.malId || /^mal(\d+)$/.exec(d.id)[1]);
     try {
       const r = await conferir(mid);
-      await d.ref.set({ anime: r.anime, animeEm: Date.now(), situacao: r.situacao, situacaoEm: Date.now() }, { merge: true });
+      await d.ref.set({ anime: r.anime, animeEm: Date.now(), animeV: 2, classifAnime: r.classifAnime, situacao: r.situacao, situacaoEm: Date.now() }, { merge: true });
       console.log(`${d.id}: anime ${r.anime.st || "—"}, situação ${r.situacao || "—"}`); n++;
     } catch (e) { console.log(d.id + ": " + e.message); }
+  }
+  // classificação etária (melhor de 3): depois que o anime já foi conferido do jeito novo
+  const docs2 = (await db.collection("catalogo").get()).docs;
+  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.idadeV || 0) < 2 && ((c.animeV || 0) >= 2 || !(c.malId || /^mal\d+$/.test(d.id))); }).slice(0, 25)) {
+    const c = d.data() || {}, mid = c.malId || (/^mal(\d+)$/.exec(d.id) || [])[1] || 0;
+    try {
+      const base = c.idadeBase || c.idade || "";
+      const votos = [idadeMAL(c.classifAnime), idadeAniList(await aniListDe(c, mid)), base];
+      const idade = melhorDe3(votos);
+      await d.ref.set({ ...(idade ? { idade } : {}), idadeBase: base, idadeVotos: votos, idadeV: 2 }, { merge: true });
+      console.log(`${d.id}: idade ${idade || "—"} (votos ${votos.map(v => v || "—").join(" / ")})`);
+    } catch (e) { console.log(d.id + " (idade): " + e.message); }
+  }
+  // último capítulo, data e ritmo de lançamento (uma vez por dia)
+  for (const d of docs2.filter(d => Date.now() - ((d.data() || {}).capEm || 0) > 20 * 3600e3).slice(0, 20)) {
+    const c = d.data() || {}, mid = c.malId || (/^mal(\d+)$/.exec(d.id) || [])[1] || 0;
+    try { const r = await ritmoCapitulos(c, d.id, mid); await d.ref.set(r, { merge: true }); console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"})`); }
+    catch (e) { console.log(d.id + " (capítulos): " + e.message); }
   }
   console.log(`Catálogo: ${snap.size} obras; ${n} conferidas no MyAnimeList.`);
   process.exit(0);

@@ -2528,7 +2528,7 @@ function openInfo(mid) {
         <div class="substconf hidden" id="substConf"><b>Substituir a sua versão?</b><ul><li>Vem: nome, capa, catálogo e site de leitura</li><li>Seu capítulo, nota e comentário são apagados</li><li>Volta para "Na fila", no mesmo lugar da estante</li></ul>
         <div class="substbts"><button type="button" class="btn" id="substNao">Cancelar</button><button type="button" class="btn danger" id="substSim">Substituir</button></div></div></div>`
         : `<button class="btn primary" id="copyShelf">＋ Adicionar à minha estante (Na fila)</button>`}
-      ${safeCover(it.cover) && items.size ? `<button type="button" class="btn" id="copyImg">Copiar imagem para um card meu</button>` : ""}
+      ${safeCover(it.cover) && items.size ? `<button type="button" class="btn preto" id="copyImg">Copiar imagem para um card meu</button>` : ""}
       <button class="btn ghost denbtn" id="denIt">🚩 Denunciar</button>`
       : `<div class="visrow"><button type="button" class="mini ic vis ${it.privado ? "priv" : ""}" id="visInfo">${icoVis(it.privado)}</button><span><b>${it.privado ? "Privado" : "Visível"}</b><small>${it.privado ? "Só você vê. Fica fora da estante pública, da vitrine e do ranking." : "Aparece para quem visita sua estante (se o seu perfil for público)."}</small></span></div>
       ${marcoDoItem(mid) ? `<button class="btn ghost" id="reverMarco">Rever a animação do marco ${marcoDoItem(mid)}</button>` : ""}
@@ -2966,10 +2966,35 @@ function abrirQuemLe(ch, titulo, dados) {
   });
 }
 // ⓘ de uma obra do ranking (ou do Para você)
+// ---------- ficha da obra: situação, último capítulo e aviso de parada ----------
+// situação: só o que o MyAnimeList (ou o MangaDex) diz. Aviso "sem capítulo novo" pelo ritmo da obra:
+// semanal a partir do dia 31, quinzenal do dia 46, mensal e irregular do dia 61 (sem ritmo conhecido: 61).
+const LIMITE_PARADA = { sem: 31, quin: 46, men: 61, irr: 61 };
+function tempoDesde(ms) {
+  const dias = Math.floor((Date.now() - ms) / 864e5);
+  if (dias < 60) return dias === 1 ? "1 dia" : dias + " dias";
+  if (dias < 365) { const m = Math.floor(dias / 30), d = dias - m * 30; return `${m} meses${d ? ` e ${d} ${d === 1 ? "dia" : "dias"}` : ""}`; }
+  const a = Math.floor(dias / 365), m = Math.floor((dias - a * 365) / 30);
+  return `${a} ${a === 1 ? "ano" : "anos"}${m ? ` e ${m} ${m === 1 ? "mês" : "meses"}` : ""}`;
+}
+function fichaSituacaoHTML(c) {
+  const sit = c.situacao || "", ult = c.capUlt ? fmtCap(Number(c.capUlt)) : "";
+  const txt = sit === "Finished" ? "Mangá finalizado" : sit === "Discontinued" ? "Mangá cancelado" : sit === "On Hiatus" ? "Mangá em hiato" : sit ? "Mangá em andamento" : "";
+  if (!txt && !ult) return "";
+  const notas = [];
+  if (sit === "Discontinued") notas.push("A obra foi encerrada antes do fim." + (c.capUltEm ? ` O último capítulo saiu há ${tempoDesde(c.capUltEm)}.` : ""));
+  else if (sit !== "Finished") {
+    if (c.capFreq === "irr") notas.push("Lançamentos sem data certa.");
+    const dias = c.capUltEm ? (Date.now() - c.capUltEm) / 864e5 : 0;
+    if (c.capUltEm && dias >= (LIMITE_PARADA[c.capFreq] || 61)) notas.push(`Sem capítulo novo há ${tempoDesde(c.capUltEm)}.`);
+  }
+  return `<div class="fsit">${txt ? `<div><span>Situação:</span> <b>${txt}</b></div>` : ""}${ult ? `<div><span>Último capítulo:</span> <b>${esc(ult)}${sit === "Finished" ? " (final)" : ""}</b></div>` : ""}${notas.length ? `<div class="fnota">${esc(notas.join(" "))}</div>` : ""}</div>`;
+}
 async function openObra(x) {
   abrirFolha(`<div class="mhead"><h2 class="fh">${esc(x.titulo)}</h2><button type="button" class="icon-btn" data-fx>✕</button></div>
-    <div class="mbody"><div class="obra">${rkCapa(x, "o")}<div class="obrainfo"><div class="hint">Carregando informações do catálogo…</div></div></div>
-    <div class="obraacts"></div></div>`, async (f) => {
+    <div class="mbody"><div class="obra obra2">${rkCapa(x, "o")}<div class="obracol"><div class="obrainfo"><div class="hint">Carregando informações do catálogo…</div></div>
+    <div class="obraacts"></div></div></div></div>`, async (f) => {
+    f.classList.add("folha-obra");
     rkCarregaCapas(f);
     const acts = f.querySelector(".obraacts");
     const pintaBotao = () => { acts.innerHTML = naEstante(x) ? `<span class="btn" style="opacity:.7">✓ Na sua estante</span>` : `<button type="button" class="btn primary" id="obAdd">+ Adicionar à estante (Na fila)</button>`;
@@ -2982,8 +3007,12 @@ async function openObra(x) {
     if (!inf.isConnected) return;
     if (!c) { inf.innerHTML = `<p class="hint">Sem informações do catálogo para esta obra.</p>`; return; }
     const idd = idadeDe(c);
-    inf.innerHTML = `${idd ? `<div class="idaderow">${seloIdade(idd)}<span>${idd === "Livre" ? "Livre para todos" : "Não recomendado para menores de " + idd.replace("+", " anos")}</span></div>` : ""}
+    const outros = [...new Set([c.titulo, c.nomeEN, c.titulo2, c.nomePT].filter(n => n && norm(n) !== norm(x.titulo)))].slice(0, 2);
+    inf.innerHTML = `${outros.length ? `<p class="obalt">${outros.map(esc).join(" · ")}</p>` : ""}
+      ${idd ? `<div class="idaderow">${seloIdade(idd)}<span>${idd === "Livre" ? "Livre para todos" : "Não recomendado para menores de " + idd.replace("+", " anos")}</span></div>` : ""}
       ${(c.generos || []).length ? `<p class="gentxt">${c.generos.map(esc).join(" · ")}</p>` : ""}
+      ${fichaSituacaoHTML(c)}
+      ${c.anime && c.anime.st ? animeHTML(c.anime) : ""}
       <div class="sinopse">${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
   });
 }
