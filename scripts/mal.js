@@ -216,6 +216,66 @@ async function ritmoCapitulos(c, docId, mid, aparelhos) {
   const melhor = Object.values(fontes).sort((a, b) => b.filter(x => x.t).length - a.filter(x => x.t).length)[0] || [];
   return { ...(mdId ? { mdId } : {}), capUlt: String(ult), capUltEm: ultEm, capFreq: ritmoDe(melhor), capFontes: ultimos, capEm: Date.now() };
 }
+// obra que entrou só pelo MangaDex (ou sem o número do MAL): procura no MyAnimeList pelo nome e só aceita
+// quando um dos nomes da obra bate com o título, o nome em inglês ou os sinônimos da página do MAL
+const normNome = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\u1100-\u11ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]+/g, " ").trim();
+const nomesDe = (c) => [...new Set([c.titulo, c.titulo2, c.nomeEN, c.nomePT, ...(Array.isArray(c.nomes) ? c.nomes : [])].map(normNome).filter(n => n.length >= 3))];
+const nomesPagina = (h) => {
+  const out = [];
+  const t = /<span itemprop="name"[^>]*>([\s\S]*?)<\/span>/.exec(h || ""); if (t) out.push(t[1].replace(/<br[^>]*>[\s\S]*$/, "").replace(/<[^>]+>/g, ""));
+  const h1 = /<h1 class="title-name[^"]*"><strong>([^<]+)<\/strong>/.exec(h || ""); if (h1) out.push(h1[1]);
+  const te = /<p class="title-english[^"]*">([^<]+)<\/p>/.exec(h || ""); if (te) out.push(te[1]);
+  for (const m of (h || "").matchAll(/<span class="dark_text">(?:English|Synonyms|Japanese|Korean|Chinese|German|French|Spanish):<\/span>\s*([^<]+)</g)) out.push(...m[1].split(/,\s*/));
+  return out.map(x => normNome(x.replace(/&#039;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"'))).filter(Boolean);
+};
+async function acharMalId(c) {
+  const nomes = nomesDe(c); if (!nomes.length) return 0;
+  const consultas = [...new Set([c.nomeEN, c.titulo, c.titulo2].filter(Boolean).map(x => String(x).slice(0, 60)))].slice(0, 2);
+  const vistos = new Set();
+  for (const q of consultas) {
+    const itens = await prefixo("manga", q);
+    const direto = itens.find(x => nomes.includes(normNome(x.name))); if (direto) return +direto.id;
+    for (const x of itens.slice(0, 5)) {
+      if (vistos.has(x.id)) continue; vistos.add(x.id);
+      if (nomesPagina(await pagina(`/manga/${x.id}`)).some(n => nomes.includes(n))) return +x.id;
+    }
+  }
+  return 0;
+}
+async function prefixo(tipo, q) {
+  try { return (JSON.parse(await pagina(`/search/prefix.json?type=${tipo}&v=1&keyword=` + encodeURIComponent(String(q).slice(0, 60)))).categories || []).flatMap(k => k.items || []); }
+  catch (e) { logDiag.push(`busca ${tipo} ${q}: ${e.message}`); return []; }
+}
+// obra que não existe como mangá no MyAnimeList (ex.: webcomic americano): procura o anime direto pelo nome.
+// só vale se o nome bater com o título/inglês/sinônimos do anime e se o anime não for história original.
+async function animePorNome(c) {
+  const nomes = nomesDe(c).filter(n => n.length >= 6); if (!nomes.length) return { st: null, aid: 0 };
+  const consultas = [...new Set([c.nomeEN, c.titulo, c.titulo2].filter(Boolean))].slice(0, 2);
+  const vistos = new Set(); let achado = null;
+  for (const q of consultas) {
+    for (const x of (await prefixo("anime", q)).slice(0, 6)) {
+      if (vistos.has(x.id)) continue; vistos.add(x.id);
+      const h = await pagina(`/anime/${x.id}`);
+      const fonte = (/Source:<\/span>\s*([^<]+)</.exec(h) || [])[1] || "";
+      if (/original/i.test(fonte) || !nomesPagina(h).some(n => nomes.includes(n)) || !animeValido(h)) continue;
+      const sa = statusDe(h);
+      if (sa === "Currently Airing" || sa === "Finished Airing") return { st: "dis", aid: +x.id, porNome: true };
+      if (sa === "Not yet aired" && !achado) achado = { st: "anu", aid: +x.id, porNome: true };
+    }
+    if (achado) break;
+  }
+  return achado || { st: null, aid: 0 };
+}
+// situação das obras que só existem no MangaDex (chave md + código da obra)
+async function situacaoMangaDex(id) {
+  const m = /^md([0-9a-f]{32})$/.exec(id); if (!m) return "";
+  const u = m[1].replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  try {
+    const r = await fetch("https://api.mangadex.org/manga/" + u, { headers: { "User-Agent": "EstanteDeMangas/1.0" }, signal: AbortSignal.timeout(20000) });
+    const st = ((await r.json()).data || {}).attributes?.status;
+    return { ongoing: "Publishing", completed: "Finished", hiatus: "On Hiatus", cancelled: "Discontinued" }[st] || "";
+  } catch (e) { logDiag.push("MangaDex " + id + ": " + e.message); return ""; }
+}
 const VALE = { anu: 20 * 3600e3, nada: 3 * 864e5, sit: 7 * 864e5 };
 const precisaAnime = (c) => { if ((c.animeV || 0) < 2) return true; const a = c.anime || null; return !(a && (a.st === "dis" || Date.now() - (c.animeEm || 0) < (a.st === "anu" ? VALE.anu : VALE.nada))); };
 const precisa = (c) => {
