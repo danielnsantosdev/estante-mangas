@@ -11,7 +11,7 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, getDoc, getDocs, setDoc, deleteDoc, onSnapshot, writeBatch,
   query, where, addDoc, updateDoc, deleteField, orderBy, limit, serverTimestamp,
-  terminate, clearIndexedDbPersistence, arrayUnion, arrayRemove, documentId,
+  terminate, clearIndexedDbPersistence, arrayUnion, arrayRemove, documentId, increment,
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
@@ -332,6 +332,10 @@ function startSync(uid) {
     ui.sort = v.sort; try { localStorage.setItem("estante-sort", v.sort); localStorage.setItem("estante-sort-em", String(v.em)); } catch (e) {}
     const sel = $("#sort"); if (sel) sel.value = v.sort; render();
   }, () => {}));
+  leitMes = { id: mesDe(Date.now()), m: {} };
+  extraUnsubs.push(onSnapshot(doc(db, "users", uid, "leituras", leitMes.id), (d) => { const k = d.id; if (k === leitMes.id) leitMes = { id: k, m: (d.exists() && (d.data() || {}).m) || {} }; }, () => {}));
+  extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "spoiler"), (d) => { spoOff = (d.exists() && (d.data() || {}).off) || {}; }, () => {}));
+  extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "prefs"), (d) => { cfgPrefs = d.exists() ? d.data() || {} : {}; }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "forum"), (d) => { forumDnd = !!(d.exists() && (d.data() || {}).dnd); updateBell(); }, () => {}));
   try { if (!localStorage.getItem(AVAL_KEY)) localStorage.setItem(AVAL_KEY, String(Date.now())); } catch (e) {}
   limparLixeira(uid);
@@ -465,8 +469,9 @@ function converterCapitulosAntigos() {
 }
 let reconfT = 0;
 const reconferir = () => { clearTimeout(reconfT); reconfT = setTimeout(() => { if (!checkStarted) return; checkStarted = false; checkNewChapters(); }, 2500); };
-function commit(id, patch) {
+function commit(id, patch, antesEditor) {
   const old = items.get(id); if (!old) return;
+  registrarLeitura(antesEditor || old, patch);
   if (patch.link && patch.link !== old.link) reconferir();
   const antes = nConcluidos();
   if (patch.status === "concluido" && stOf(old) !== "concluido") reflexoPendente.add(id);
@@ -478,6 +483,17 @@ function create(data) {
   const id = doc(col).id; const now = Date.now();
   if (data.link) reconferir();
   if (!data.privado) delete data.privado;
+  // "Mangá novo entra no fim": ganha a última posição da "Minha ordem" do Todos e do filtro do status dele
+  // (quem substitui um mangá que já existia traz a posição dele e não entra aqui)
+  if (novoEntra() === "fim" && data.createdAt == null && data.ordem == null) {
+    const st = data.status || "fila";
+    let mx = -Infinity, mxS = -Infinity;
+    for (const x of items.values()) {
+      if (Number.isFinite(x.ordem)) mx = Math.max(mx, x.ordem);
+      if (x.ordemSt === st && Number.isFinite(x.ordemS)) mxS = Math.max(mxS, x.ordemS);
+    }
+    data = { ...data, ordem: Number.isFinite(mx) ? mx + 1 : items.size, ordemS: Number.isFinite(mxS) ? mxS + 1 : items.size, ordemSt: st };
+  }
   const antes = nConcluidos();
   items.set(id, { id, createdAt: now, updatedAt: now, lastReadAt: now, ...data });
   render(); scheduleWrite(id, 0);
@@ -996,9 +1012,30 @@ async function atualizarAnimes() {   // avisa no sino: mangá da estante ganhou 
   const av = lerJSON(AVISO_ANIME_KEY(), {}); av.estado = av.estado || {}; av.lista = av.lista || [];
   const primeira = !av.iniciado;   // na primeira vez só anota a situação, sem encher o sino com anúncios antigos
   let mudou = false;
+  av.prox = av.prox || {}; av.hoje = av.hoje || {};
+  const primeiraProx = !av.proxIniciado;   // os avisos de temporada também começam só anotando
+  const hoje = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  const dataBR = (x) => x.split("-").reverse().join("/");
+  const avisa = (it, chave, texto) => { av.lista.unshift({ key: "anime:" + it.catId + ":" + chave, mid: it.id, titulo: it.title, texto, em: Date.now() }); mudou = true; reflexoPendente.add(it.id); };
   for (const it of [...items.values()]) {
     if (!it.catId || !currentUser) continue;
     const c = await lerCatalogoAtual(it.catId); const v = c && c.anime;
+    // próxima temporada / data de estreia (vem da rotina, pelo AniList)
+    const p = c && c.animeProx, pa = av.prox[it.catId] || null;
+    if (p && p.n) {
+      const nome = p.n > 1 ? `a ${p.n}ª temporada do anime` : "o anime", Nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+      if (!primeiraProx) {
+        if (!pa || pa.n !== p.n) {
+          if (p.data === hoje) { /* estreia hoje: só o aviso de hoje, logo abaixo */ }
+          else if (p.data) avisa(it, `t${p.n}:${p.data}`, `${Nome} estreia em ${dataBR(p.data)}`);
+          else if (p.n > 1) avisa(it, `t${p.n}`, `Ganhou uma ${p.n}ª temporada do anime`);
+        } else if (p.data && pa.data !== p.data && p.data !== hoje) {
+          avisa(it, `t${p.n}:${p.data}`, pa.data ? `A estreia d${p.n > 1 ? `a ${p.n}ª temporada` : "o anime"} mudou: agora é ${dataBR(p.data)}` : `${Nome} estreia em ${dataBR(p.data)}`);
+        }
+        if (p.data === hoje && av.hoje[it.catId] !== p.n + ":" + hoje) { av.hoje[it.catId] = p.n + ":" + hoje; avisa(it, `t${p.n}:hoje`, `${Nome} estreia hoje`); }
+      } else if (p.data === hoje) av.hoje[it.catId] = p.n + ":" + hoje;
+      av.prox[it.catId] = { n: p.n, data: p.data || "" };
+    } else if (pa) delete av.prox[it.catId];
     if (!v || !v.st) continue;
     const antes = av.estado[it.catId] || null;
     if (v.st === antes) continue;
@@ -1009,7 +1046,7 @@ async function atualizarAnimes() {   // avisa no sino: mangá da estante ganhou 
     av.lista.unshift({ key: "anime:" + it.catId + ":" + v.aid + ":" + v.st, mid: it.id, titulo: it.title, texto, em: Date.now() }); mudou = true;
     reflexoPendente.add(it.id);
   }
-  av.iniciado = true; av.lista = av.lista.slice(0, 50);
+  av.iniciado = true; av.proxIniciado = true; av.lista = av.lista.slice(0, 50);
   salvarJSON(AVISO_ANIME_KEY(), av);
   if (mudou) { updateBell(); render(); }
 }
@@ -1124,18 +1161,31 @@ function render() {
 let modalCleanup = null;
 // Navegação entre janelas: quem abre uma janela a partir de outra ganha "‹ Voltar" (e o gesto de voltar do Android volta uma etapa).
 let navPilha = [], navAtual = null, navManter = false, navAlto = false, navProx = null, navChave = null;
+let navGaveta = false, navVoltando = false, gavSaiT = null;   // menu ☰ em gaveta: as telas abertas a partir dele abrem dentro dela
 function openModal(html, onMount, opts = {}) {
   // a mesma janela se redesenhando (troca de aba, salvar) mantém o caminho de volta
-  if (!navManter && !(opts.chave && opts.chave === navChave)) { navPilha = []; navAlto = !!opts.alto; }
+  if (!navManter && !(opts.chave && opts.chave === navChave)) { navPilha = []; navAlto = !!opts.alto; navGaveta = !!opts.gaveta; }
   navManter = false; navChave = opts.chave || null;
   navAtual = opts.reabrir || navProx || null; navProx = null;
-  const m = $("#modal");
-  m.classList.toggle("wide", !!opts.wide);
-  m.classList.toggle("alto", navAlto);
-  m.innerHTML = html; $("#bd").classList.add("open");
+  const m = $("#modal"), bd = $("#bd");
+  if (gavSaiT) { clearTimeout(gavSaiT); gavSaiT = null; bd.classList.remove("gvsai"); }
+  const jaAberta = bd.classList.contains("open") && m.classList.contains("gaveta");
+  m.classList.toggle("wide", !!opts.wide && !navGaveta);
+  m.classList.toggle("alto", navAlto && !navGaveta);
+  m.classList.toggle("gaveta", navGaveta); bd.classList.toggle("gvbd", navGaveta);
+  m.classList.remove("gvin", "gvfrente", "gvtras");
+  m.innerHTML = html; bd.classList.add("open");
+  if (navGaveta) {
+    // título vira a etiqueta vermelha; a gaveta desliza ao abrir, e as telas de dentro deslizam ao navegar
+    const h = m.querySelector(".mhead"), h2 = h && h.querySelector("h2");
+    if (h2 && !h2.querySelector(".mark")) { h2.classList.add("gvtit"); h2.innerHTML = `<span class="mark">${esc(tituloGaveta(h2.textContent))}</span>`; }
+    void m.offsetWidth;
+    m.classList.add(!jaAberta ? "gvin" : navVoltando ? "gvtras" : "gvfrente");
+  }
+  navVoltando = false;
   if (navPilha.length) {
     const h = m.querySelector(".mhead");
-    if (h) { h.insertAdjacentHTML("afterbegin", `<button type="button" class="voltar" data-voltar><b>‹</b> Voltar</button>`); h.querySelector("[data-voltar]").onclick = voltarModal; }
+    if (h) { h.insertAdjacentHTML("afterbegin", navGaveta ? `<button type="button" class="gvvolta" data-voltar aria-label="Voltar"><i></i></button>` : `<button type="button" class="voltar" data-voltar><b>‹</b> Voltar</button>`); h.querySelector("[data-voltar]").onclick = voltarModal; }
   }
   m.scrollTop = 0; const mb = m.querySelector(".mbody"); if (mb) mb.scrollTop = 0;
   modalCleanup = onMount ? onMount(m) : null;
@@ -1149,12 +1199,22 @@ function abrirFilho(fn, ...args) {
 function voltarModal() {
   const f = navPilha.pop();
   if (!f) { closeModal(); return; }
-  navManter = true; f();
+  navManter = true; navVoltando = true; f();
 }
 function closeModal() {
-  navPilha = []; navAtual = null; navManter = false; navProx = null; navAlto = false; navChave = null;
-  $("#bd").classList.remove("open"); $("#modal").innerHTML = ""; $("#modal").classList.remove("wide", "alto");
+  const eraGaveta = navGaveta && $("#bd").classList.contains("open");
+  navPilha = []; navAtual = null; navManter = false; navProx = null; navAlto = false; navChave = null; navGaveta = false; navVoltando = false;
+  const fim = () => { gavSaiT = null; $("#bd").classList.remove("open", "gvbd", "gvsai"); $("#modal").innerHTML = ""; $("#modal").classList.remove("wide", "alto", "gaveta", "gvin", "gvfrente", "gvtras"); };
   if (typeof modalCleanup === "function") modalCleanup(); modalCleanup = null;
+  if (gavSaiT) { clearTimeout(gavSaiT); gavSaiT = null; }
+  // a gaveta sai deslizando para a direita antes de sumir
+  if (eraGaveta && !matchMedia("(prefers-reduced-motion: reduce)").matches) { $("#bd").classList.add("gvsai"); gavSaiT = setTimeout(fim, 260); }
+  else fim();
+}
+// título das telas dentro da gaveta: sem emoji e mais curto, para caber na etiqueta
+function tituloGaveta(t) {
+  t = String(t || "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
+  return ({ "Excluir minha conta": "Excluir conta", "Créditos das músicas": "Créditos", "Administrador": "Quem pode usar" })[t] || t;
 }
 $("#bd").addEventListener("click", (e) => {
   if (e.target.id !== "bd") return;
@@ -1976,7 +2036,7 @@ function openEditor(id, opt = {}) {
         if (coverHD && cover.startsWith("data:")) patch.capaHD = salvarCapaHD(id, coverHD);
         else if (cover !== it.cover) patch.capaHD = 0;
         if (chapter !== (Number(it.chapter) || 0)) patch.lastReadAt = Date.now();
-        commit(id, patch); if (!capa18) { const n = items.get(id); if (n) delete n.capa18; }
+        commit(id, patch, it); if (!capa18) { const n = items.get(id); if (n) delete n.capa18; }
         toast(aviso || "Salvo!", aviso ? 6000 : 2000);
       } else {
         const novo = { ...data, privado: querPriv }; if (!capa18) delete novo.capa18;
@@ -2028,41 +2088,224 @@ async function copyText(t) {
     ta.remove(); return ok;
   }
 }
-function openMenu() {
-  const u = currentUser || {};
-  const it = (id, ic, t, cls = "") => `<button type="button" class="mit ${cls}" id="${id}"><span class="ic">${ic}</span><span class="tx">${t}</span><span class="ch">›</span></button>`;
+// ---------- Histórico de leitura ----------
+// Cada mês é um documento users/{uid}/leituras/AAAA-MM com { m: { idMangá: { t, c, de, para, n, em, fim } } }:
+// n = capítulos avançados no mês (voltar desconta), de/para = de qual capítulo a qual, fim = quando foi concluído.
+const HIST_DESDE = Date.parse("2026-12-21T12:00:00-03:00");   // antes disso o app não guardava cada avanço
+const MESES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const MESES_LONGO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const mesDe = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+let leitMes = { id: "", m: {} };
+function registrarLeitura(old, patch) {
+  if (!currentUser || ui.visit || !old) return;
+  const de = Number(old.chapter) || 0, para = "chapter" in patch ? Number(patch.chapter) || 0 : de;
+  const conclui = patch.status === "concluido" && stOf(old) !== "concluido";
+  if (para === de && !conclui) return;
+  const agora = Date.now(), k = mesDe(agora), ja = leitMes.id === k ? leitMes.m[old.id] : null;
+  const e = { t: String(old.title || "").slice(0, 200), c: String(old.catId || "").slice(0, 120), em: agora };
+  if (para !== de) { e.n = increment(Math.floor(para) - Math.floor(de)); e.para = para; if (!ja) e.de = de; }
+  if (conclui) e.fim = agora;
+  if (leitMes.id === k) leitMes.m[old.id] = { ...(ja || { de }), ...e, n: ((ja && ja.n) || 0) + (para !== de ? Math.floor(para) - Math.floor(de) : 0) };
+  setDoc(doc(db, "users", currentUser.uid, "leituras", k), { m: { [old.id]: e } }, { merge: true }).catch(() => {});
+}
+let histCache = null;   // { em, docs: { "AAAA-MM": { idMangá: {...} } } }
+async function lerHistorico() {
+  if (histCache && Date.now() - histCache.em < 30e3) return histCache.docs;
+  const docs = {};
+  try { (await getDocs(collection(db, "users", currentUser.uid, "leituras"))).forEach(d => { docs[d.id] = (d.data() || {}).m || {}; }); } catch (e) {}
+  if (leitMes.id) docs[leitMes.id] = { ...(docs[leitMes.id] || {}), ...leitMes.m };
+  histCache = { em: Date.now(), docs }; return docs;
+}
+// meses de um período, do mais antigo ao mais novo
+function mesesDoPeriodo(per, docs) {
+  const hoje = new Date(), y = hoje.getFullYear(), m = hoje.getMonth(), out = [];
+  const n = { mes: 1, tri: 3, sem: 6 }[per];
+  if (n) { for (let i = n - 1; i >= 0; i--) out.push(mesDe(new Date(y, m - i, 1))); return out; }
+  if (per === "ano") { for (let i = 0; i <= m; i++) out.push(mesDe(new Date(y, i, 1))); return out; }
+  if (typeof per === "number") { for (let i = 0; i < 12; i++) out.push(mesDe(new Date(per, i, 1))); return out; }
+  const ks = Object.keys(docs).sort(); if (!ks.length) return [mesDe(Date.now())];
+  const [a1, m1] = ks[0].split("-").map(Number);
+  for (let d = new Date(a1, m1 - 1, 1); mesDe(d) <= mesDe(Date.now()); d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) out.push(mesDe(d));
+  return out;
+}
+// soma o período: por mangá e por mês
+async function resumoPeriodo(per) {
+  const docs = await lerHistorico(), meses = mesesDoPeriodo(per, docs);
+  const ini = new Date(Number(meses[0].slice(0, 4)), Number(meses[0].slice(5)) - 1, 1).getTime();
+  const porMes = meses.map(k => Object.values(docs[k] || {}).reduce((x, e) => x + Math.max(0, Number(e.n) || 0), 0));
+  const obras = {};
+  for (const k of meses) for (const [id, e] of Object.entries(docs[k] || {})) {
+    const o = obras[id] || (obras[id] = { id, t: e.t, c: e.c, n: 0, de: null, para: null, fim: 0 });
+    o.n += Number(e.n) || 0; if (o.de == null && e.de != null) o.de = e.de; if (e.para != null) o.para = e.para; if (e.fim) o.fim = e.fim; if (e.t) o.t = e.t;
+  }
+  const lista = Object.values(obras).map(o => ({ ...o, n: Math.max(0, o.n) })).filter(o => o.n > 0 || o.fim).sort((a, b) => b.n - a.n || (b.fim || 0) - (a.fim || 0));
+  // mangás lidos antes do histórico existir: só a data da última leitura
+  const antigos = per === "mes" && mesDe(Date.now()) !== mesDe(HIST_DESDE) ? [] : [...items.values()].filter(it => !obras[it.id] && it.lastReadAt && it.lastReadAt < HIST_DESDE && it.lastReadAt >= ini && (typeof per !== "number" || new Date(it.lastReadAt).getFullYear() === per));
+  const gen = {};
+  for (const o of lista) { if (!o.n) continue; const c = o.c ? await lerCatalogoAtual(o.c) : null; ((c && c.generos) || []).slice(0, 3).forEach(g => gen[g] = (gen[g] || 0) + o.n); }
+  const gTop = Object.entries(gen).sort((a, b) => b[1] - a[1])[0];
+  return { meses, porMes, lista, antigos, caps: lista.reduce((x, o) => x + o.n, 0), concl: lista.filter(o => o.fim).length, genero: gTop ? gTop[0] : "" };
+}
+const retroAno = () => { const d = new Date(); return d.getMonth() === 11 ? d.getFullYear() : d.getMonth() === 0 ? d.getFullYear() - 1 : 0; };   // de 1º/12 a 31/1
+function openHistorico() {
+  let per = "mes";
   openModal(`
-    <div class="mhead"><h2>Menu</h2><button type="button" class="icon-btn" data-x>✕</button></div>
-    <div class="mbody menu2">
-      <div class="acct"><div><b>${esc(u.email || "Sua conta")}</b><small class="${isAdmin(u) ? "adm" : ""}">${isAdmin(u) ? "👑 Administrador" : "Conta conectada"}</small></div></div>
-      ${isAdmin(u) ? it("mAdmin", "👑", "Administrador — quem pode usar", "adm") : ""}
-      <button type="button" class="modobt ${modoLeve ? "on" : ""}" id="mLeve"><span class="tx"><b>Modo leve</b><small>Capas mais leves. Para aparelhos mais simples ou estantes grandes.</small></span><span class="est">${modoLeve ? "Ativado" : "Desativado"}</span></button>
-      <p class="modohint">Vale só para este aparelho. Ao trocar, o app reinicia.</p>
-      ${isAdmin(u) ? `<div class="secth">Administração</div>
-      ${it("mReports", "🛠️", "Relatos de problemas")}${it("mDen", "🚩", "Denúncias")}${it("mLab", "🧪", "Laboratório")}` : ""}
-      <div class="secth">Seu app</div>
-      ${it("mMarcos", "🏅", "Seus marcos")}${it("mGuia", "📖", "Guia do app")}${it("mLix", "🗑️", "Lixeira")}
-      <div class="temabox"><b>Tema</b><div class="temaops">${[["claro", "☀️ Claro"], ["escuro", "🌙 Escuro"], ["sistema", "📱 Do sistema"]].map(([k, v]) => `<button type="button" data-tema="${k}" class="${(apar.tema || "sistema") === k ? "on" : ""}">${v}</button>`).join("")}</div></div>
-      <button type="button" class="mit" id="mSom" aria-pressed="${somLigado()}"><span class="ic">🔊</span><span class="tx">Sons das animações</span><span class="somst ${somLigado() ? "on" : ""}">${somLigado() ? "Ligado" : "Desligado"}</span></button>
-      ${it("mCred", "🎵", "Créditos das músicas")}
-      <div class="secth">Ajuda</div>
-      ${it("mSupport", "🛠️", "Reportar problema")}
-      <div class="secth">Seus dados</div>
-      ${it("mExport", "💾", isNativeApp ? "Copiar backup" : "Baixar backup (arquivo .json)")}${it("mImport", "📂", "Restaurar backup")}
-      <div class="secth">Conta</div>
-      ${it("mSenha", "🔑", "Trocar senha")}${it("mOut", "🚪", "Sair / trocar de conta", "verm")}${it("mDel", "✖", "Excluir minha conta", "verm")}
-      <p class="hint">Seus mangás ficam salvos na sua conta e sincronizam entre todos os aparelhos em que você entrar. Sem internet, o app continua funcionando e envia as mudanças depois.</p>
-      ${window.APP_VERSION ? `<p class="hint versao">Versão 1.${esc(String(window.APP_VERSION))}</p>` : ""}
+    <div class="mhead"><h2>Histórico</h2><button type="button" class="icon-btn" data-x aria-label="Fechar">✕</button></div>
+    <div class="mbody hist"><div class="hper">${[["mes", "Este mês"], ["tri", "3 meses"], ["sem", "6 meses"], ["ano", "Este ano"], ["tudo", "Tudo"]].map(([k, v]) => `<button type="button" data-per="${k}" class="${k === per ? "on" : ""}">${v}</button>`).join("")}</div>
+    <div id="hCorpo"><div class="hint">Carregando…</div></div></div>`, (root) => {
+    root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
+    const corpo = root.querySelector("#hCorpo");
+    const desenha = async () => {
+      const r = await resumoPeriodo(per); if (!corpo.isConnected) return;
+      const mx = Math.max(1, ...r.porMes);
+      const capa = (id, t) => { const it = items.get(id), c = it && safeCover(it.cover); return `<span class="hcapa">${c ? `<img src="${esc(c)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc((t || "?").trim().charAt(0).toUpperCase())}</span>`; };
+      const ra = retroAno();
+      corpo.innerHTML = `
+        <div class="hnums"><div><b>${r.caps}</b><span>capítulos lidos</span></div><div><b>${r.lista.filter(o => o.n).length}</b><span>mangás lidos</span></div><div><b>${r.concl}</b><span>${r.concl === 1 ? "concluído" : "concluídos"}</span></div></div>
+        ${r.genero ? `<p class="hgen">Gênero mais lido: <b>${esc(r.genero)}</b></p>` : ""}
+        ${r.meses.length > 1 ? `<div class="gvtag htag"><span>CAPÍTULOS POR MÊS</span></div>
+          <div class="hgraf">${r.meses.slice(-12).map((k, i, a) => { const v = r.porMes[r.porMes.length - a.length + i]; return `<div class="c"><span class="v">${v || ""}</span><div class="b ${v ? "" : "z"}" style="height:${Math.round(v / mx * 62)}px"></div><span class="m">${MESES_CURTO[Number(k.slice(5)) - 1]}</span></div>`; }).join("")}</div>` : ""}
+        <div class="gvtag htag"><span>MANGÁS DO PERÍODO</span></div>
+        ${r.lista.length || r.antigos.length ? `<div class="hlista">${r.lista.map(o => `<div class="hrow">${capa(o.id, o.t)}<span class="tx">${esc((items.get(o.id) || {}).title || o.t || "")}<small>${o.n ? `cap. ${fmtCap(o.de || 0)} → ${fmtCap(o.para || 0)} · +${o.n}` : "Concluído no período"}</small></span>${o.fim ? `<span class="hfim">Concluído</span>` : ""}</div>`).join("")}
+          ${r.antigos.map(it => `<div class="hrow">${capa(it.id, it.title)}<span class="tx">${esc(it.title)}<small class="hant">Antes do histórico: última leitura em ${new Date(it.lastReadAt).toLocaleDateString("pt-BR")}</small></span></div>`).join("")}</div>`
+          : `<div class="nvazio">Nenhuma leitura neste período.</div>`}
+        ${ra ? `<button type="button" class="hretbt" id="hRet"><span class="tg">${ra}</span><span class="tx">Retrospectiva do ano<small>Seu ano de leitura numa imagem para compartilhar</small></span><span class="gvch"></span></button>` : ""}`;
+      const rb = corpo.querySelector("#hRet"); if (rb) rb.onclick = () => abrirRetrospectiva(ra);
+    };
+    root.querySelectorAll("[data-per]").forEach(b => b.onclick = () => { per = b.dataset.per; root.querySelectorAll("[data-per]").forEach(x => x.classList.toggle("on", x === b)); desenha(); });
+    desenha();
+  }, { reabrir: openHistorico });
+}
+async function dadosRetro(ano) {
+  const r = await resumoPeriodo(ano), docs = await lerHistorico();
+  const mais = r.lista.filter(o => o.n)[0];
+  let melhor = null;
+  for (const o of r.lista) { const it = items.get(o.id), nt = it && parseNota(it.nota); if (nt != null && (!melhor || nt > melhor.nota)) melhor = { t: it.title, nota: nt }; }
+  let mf = -1, mfv = 0; r.porMes.forEach((v, i) => { if (v > mfv) { mfv = v; mf = i; } });
+  return { ano, caps: r.caps, lidos: r.lista.filter(o => o.n).length, concl: r.concl, mais: mais ? { t: (items.get(mais.id) || {}).title || mais.t, n: mais.n } : null,
+    genero: r.genero, melhor, mes: mf >= 0 ? { nome: MESES_LONGO[Number(r.meses[mf].slice(5)) - 1], n: mfv } : null, ap: (myProfile && myProfile.apelido) || "", vazio: !Object.keys(docs).length };
+}
+async function abrirRetrospectiva(ano) {
+  const d = await dadosRetro(ano);
+  const old = document.querySelector(".retbd"); if (old) old.remove();
+  const bd = document.createElement("div"); bd.className = "retbd telacheia";
+  const ln = (a, b) => b ? `<div class="ln">${a}<span>${esc(b)}</span></div>` : "";
+  bd.innerHTML = `<div class="retw"><div class="retc">
+      <div class="h"><span>SUA ESTANTE</span><br>EM ${ano}</div>
+      ${d.ap ? `<div class="ap">@${esc(d.ap)}</div>` : ""}
+      <div class="big">${d.caps}</div><div class="lb">capítulos lidos no ano</div>
+      <div class="g2"><div><b>${d.lidos}</b><span>${d.lidos === 1 ? "mangá lido" : "mangás lidos"}</span></div><div><b>${d.concl}</b><span>${d.concl === 1 ? "concluído" : "concluídos"}</span></div></div>
+      ${ln("Mais lido", d.mais ? `${d.mais.t} · ${d.mais.n} caps.` : "")}${ln("Gênero favorito", d.genero)}${ln("Melhor nota", d.melhor ? `${d.melhor.t} · ${fmtNota(d.melhor.nota)}` : "")}${ln("Mês mais forte", d.mes ? `${d.mes.nome} · ${d.mes.n} caps.` : "")}
+      ${ano === 2026 ? `<p class="retobs">O histórico começou em dezembro de 2026, então este ano conta só daí em diante.</p>` : ""}
+      <div class="rod2"><span class="logo"><span class="mark">ESTANTE</span> de mangás</span><span>${ano}</span></div>
+    </div><div class="reta"><button type="button" class="btn" data-n>Fechar</button><button type="button" class="btn primary" data-s>Compartilhar</button></div></div>`;
+  bd.onclick = (e) => { if (e.target === bd) bd.remove(); };
+  bd.querySelector("[data-n]").onclick = () => bd.remove();
+  bd.querySelector("[data-s]").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { await salvarRetro(d); } finally { b.disabled = false; } };
+  document.body.appendChild(bd);
+}
+// desenha a retrospectiva numa imagem 1080×1920 (mesmo visual da tela)
+async function imagemRetro(d) {
+  try { await Promise.all([document.fonts.load("80px Bangers"), document.fonts.load("800 40px Inter"), document.fonts.load("600 40px Inter")]); } catch (e) {}
+  const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), ink = "#141414", paper = "#f4efe5", card = "#fffdf8", muted = "#6d675d", red = "#e0312b", P = 70;
+  g.fillStyle = paper; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(20,20,20,.09)"; for (let y = 0; y < H; y += 44) for (let x = 0; x < W; x += 44) { g.beginPath(); g.arc(x + 4, y + 4, 3.2, 0, 7); g.fill(); }
+  g.lineWidth = 10; g.strokeStyle = ink; g.strokeRect(5, 5, W - 10, H - 10);
+  const etiqueta = (txt, x, y, size, ang, pad) => {
+    g.save(); g.font = `${size}px Bangers, Impact, sans-serif`; const w = g.measureText(txt).width + pad * 2, h = size * 1.12;
+    g.translate(x, y); g.rotate(ang);
+    g.fillStyle = ink; g.fillRect(size * .1, size * .1, w, h);
+    g.fillStyle = red; g.fillRect(0, 0, w, h); g.lineWidth = size * .07; g.strokeStyle = ink; g.strokeRect(0, 0, w, h);
+    g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(txt, pad, h / 2 + size * .06); g.restore();
+    return w;
+  };
+  g.textBaseline = "alphabetic";
+  etiqueta("SUA ESTANTE", P, 150, 112, -0.05, 26);
+  g.fillStyle = ink; g.font = "112px Bangers, Impact, sans-serif"; g.fillText("EM " + d.ano, P, 400);
+  let y = 470;
+  if (d.ap) { g.fillStyle = muted; g.font = "700 40px Inter, sans-serif"; g.fillText("@" + d.ap, P, y); y += 40; }
+  g.fillStyle = ink; g.font = "260px Bangers, Impact, sans-serif"; g.fillText(String(d.caps), P - 6, y + 230); y += 290;
+  g.font = "800 42px Inter, sans-serif"; g.fillText("capítulos lidos no ano", P, y); y += 50;
+  const bx = P, bw = W - P * 2, bh = 170;
+  g.fillStyle = card; g.fillRect(bx, y, bw, bh); g.lineWidth = 7; g.strokeStyle = ink; g.strokeRect(bx, y, bw, bh);
+  g.beginPath(); g.moveTo(bx + bw / 2, y); g.lineTo(bx + bw / 2, y + bh); g.stroke();
+  const cel = (x, n, txt) => { g.fillStyle = ink; g.font = "110px Bangers, Impact, sans-serif"; g.fillText(String(n), x + 34, y + 108); g.fillStyle = muted; g.font = "700 34px Inter, sans-serif"; g.fillText(txt, x + 34, y + 150); };
+  cel(bx, d.lidos, d.lidos === 1 ? "mangá lido" : "mangás lidos"); cel(bx + bw / 2, d.concl, d.concl === 1 ? "concluído" : "concluídos");
+  y += bh + 40;
+  const linhas = [["Mais lido", d.mais ? `${d.mais.t} · ${d.mais.n} caps.` : ""], ["Gênero favorito", d.genero], ["Melhor nota", d.melhor ? `${d.melhor.t} · ${fmtNota(d.melhor.nota)}` : ""], ["Mês mais forte", d.mes ? `${d.mes.nome} · ${d.mes.n} caps.` : ""]].filter(x => x[1]);
+  for (const [a, b] of linhas) {
+    g.fillStyle = "rgba(20,20,20,.18)"; g.fillRect(P, y, W - P * 2, 4); y += 72;
+    g.fillStyle = ink; g.font = "800 40px Inter, sans-serif"; g.fillText(a, P, y);
+    g.fillStyle = muted; g.font = "600 38px Inter, sans-serif"; let t = b; const maxW = W - P * 2 - g.measureText(a).width - 40;
+    while (g.measureText(t).width > maxW && t.length > 4) t = t.slice(0, -2).trimEnd() + "…";
+    g.textAlign = "right"; g.fillText(t, W - P, y); g.textAlign = "left"; y += 34;
+  }
+  const we = etiqueta("ESTANTE", P, H - 170, 70, -0.05, 18);
+  g.fillStyle = ink; g.font = "70px Bangers, Impact, sans-serif"; g.fillText("de mangás", P + we + 28, H - 98);
+  g.fillStyle = muted; g.font = "800 40px Inter, sans-serif"; g.textAlign = "right"; g.fillText(String(d.ano), W - P, H - 100); g.textAlign = "left";
+  return cv;
+}
+async function salvarRetro(d) {
+  const cv = await imagemRetro(d), nome = `Retrospectiva-${d.ano}.png`;
+  // 1º tenta abrir o compartilhar do aparelho (WhatsApp, Instagram…); onde não existir, salva a imagem
+  try {
+    const blob = await new Promise(r => cv.toBlob(r, "image/png"));
+    const arq = blob && new File([blob], nome, { type: "image/png" });
+    if (arq && navigator.canShare && navigator.canShare({ files: [arq] })) { await navigator.share({ files: [arq], title: `Sua estante em ${d.ano}` }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  if (isNativeApp) {
+    const FS = capPlugin("Filesystem");
+    try {
+      await FS.writeFile({ path: "EstanteMangas/" + nome, data: cv.toDataURL("image/png").split(",")[1], directory: "DOCUMENTS", recursive: true });
+      toast("Este aparelho não abre o compartilhar direto: a imagem foi salva em Documentos › EstanteMangas para você mandar de lá.", 7000);
+    } catch (e) { toast("Não consegui salvar a imagem neste aparelho.", 4000); }
+    return;
+  }
+  const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove(); toast("Imagem salva! Mande de onde ela foi salva.", 5000);
+}
+
+function openMenu() {
+  const u = currentUser || {}, adm = isAdmin(u), ap = myProfile && myProfile.apelido;
+  const row = (id, t, sub = "", extra = "") => `<button type="button" class="gvrow" id="${id}"><span class="tx">${t}${sub ? `<small>${sub}</small>` : ""}</span>${extra}<span class="gvch"></span></button>`;
+  const sw = (on) => `<span class="gvsw ${on ? "on" : ""}"></span>`;
+  const sec = (t, corpo, cls = "") => `<div class="gvsec ${cls}"><div class="gvtag"><span>${t}</span></div>${corpo}</div>`;
+  const tema = apar.tema || "sistema";
+  openModal(`
+    <div class="mhead"><h2>Menu</h2><button type="button" class="icon-btn" data-x aria-label="Fechar">✕</button></div>
+    <div class="mbody gvmenu">
+      <div class="gvperfil">${avatarHTML(myProfile && myProfile.foto, ap || u.email || "?", "gvav")}
+        <div class="gvnm"><div class="gvap">${ap ? "@" + esc(ap) : esc(u.email || "Sua conta")}<span class="gvselo hidden" id="mSelo"></span></div>${ap ? `<div class="gvem">${esc(u.email || "")}</div>` : ""}</div></div>
+      ${sec("SUA ESTANTE", row("mHist", "Histórico de leitura", "O que você leu por período") + row("mMarcos", "Seus marcos", "Conquistas da sua leitura") + row("mLix", "Lixeira", "O que você apagou fica " + LIX_DIAS + " dias")
+        + `<div class="gvrow gvrot"><span class="tx">Mangá novo entra<small>Onde ele aparece na Minha ordem</small></span></div>
+        <div class="gvseg gvseg2" id="mNovo">${[["fim", "No fim"], ["topo", "No topo"]].map(([k, v]) => `<button type="button" data-novo="${k}" class="${novoEntra() === k ? "on" : ""}">${v}</button>`).join("")}</div>`)}
+      ${sec("APARÊNCIA", `<div class="gvrow gvrot"><span class="tx">Tema</span></div>
+        <div class="gvseg" id="mTema">${[["claro", "Claro"], ["escuro", "Escuro"], ["sistema", "Do sistema"]].map(([k, v]) => `<button type="button" data-tema="${k}" class="${tema === k ? "on" : ""}">${v}</button>`).join("")}</div>
+        <button type="button" class="gvrow" id="mLeve"><span class="tx">Modo leve<small>Capas mais leves. Só neste aparelho.</small></span>${sw(modoLeve)}</button>
+        <button type="button" class="gvrow" id="mSom" aria-pressed="${somLigado()}"><span class="tx">Sons das animações</span>${sw(somLigado())}</button>`)}
+      ${sec("AJUDA", row("mGuia", "Guia do app") + row("mSupport", "Reportar problema"))}
+      ${sec("SEUS DADOS E CONTA", row("mExport", "Salvar cópia da estante", isNativeApp ? "Copia todos os seus mangás para colar onde quiser" : "Um arquivo com todos os seus mangás") + row("mImport", "Restaurar cópia") + row("mSenha", "Trocar senha"))}
+      ${adm ? sec("ADMINISTRAÇÃO", `<button type="button" class="gvrow gvcab" id="mAdmCab"><span class="tx">Painel do administrador<small>Só você vê esta parte</small></span><span class="gvval">4 itens</span><span class="gvch"></span></button>
+        <div class="gvsub">${row("mAdmin", "Quem pode usar") + row("mReports", "Relatos de problemas") + row("mDen", "Denúncias") + row("mLab", "Laboratório")}</div>`, "gvadm") : ""}
+      <div class="gvsair"><button type="button" class="gvrow" id="mOut"><span class="tx">Sair da conta</span></button><button type="button" class="gvrow" id="mDel"><span class="tx">Excluir minha conta</span></button></div>
+      <div class="gvrod">Seus mangás sincronizam em todos os aparelhos.
+        <div class="l">${window.APP_VERSION ? `<span class="v">Versão 1.${esc(String(window.APP_VERSION))}</span>` : "<span></span>"}<button type="button" id="mCred">Créditos das músicas</button></div></div>
     </div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
-    const ab = root.querySelector("#mAdmin"); if (ab) ab.onclick = () => abrirFilho(openAdmin);
-    const rb = root.querySelector("#mReports"); if (rb) rb.onclick = () => abrirFilho(openReports);
-    const db2 = root.querySelector("#mDen"); if (db2) db2.onclick = () => abrirFilho(openDenuncias);
-    const lb = root.querySelector("#mLab"); if (lb) lb.onclick = () => abrirFilho(openLab);
-    root.querySelector("#mGuia").onclick = () => abrirFilho(openGuia);
+    eFundador(u.uid).then(t => { const el = root.querySelector("#mSelo"); if (t && el && el.isConnected) { el.textContent = t; el.classList.remove("hidden"); } });
+    const ir = (id, fn) => { const b = root.querySelector("#" + id); if (b) b.onclick = () => abrirFilho(fn); };
+    ir("mHist", openHistorico); ir("mMarcos", openMarcos); ir("mLix", openLixeira); ir("mGuia", openGuia); ir("mSupport", openSupport);
+    ir("mSenha", openSenha); ir("mDel", openExcluirConta); ir("mCred", openCreditos);
+    ir("mAdmin", openAdmin); ir("mReports", openReports); ir("mDen", openDenuncias); ir("mLab", openLab);
+    const cab = root.querySelector("#mAdmCab"); if (cab) cab.onclick = () => cab.closest(".gvadm").classList.toggle("aberto");
     root.querySelectorAll("[data-tema]").forEach(b => b.onclick = () => {
       apar.tema = b.dataset.tema; salvarAparencia();
       root.querySelectorAll("[data-tema]").forEach(x => x.classList.toggle("on", x === b));
+    });
+    root.querySelectorAll("[data-novo]").forEach(b => b.onclick = () => {
+      salvarNovoEntra(b.dataset.novo);
+      root.querySelectorAll("[data-novo]").forEach(x => x.classList.toggle("on", x === b));
     });
     root.querySelector("#mLeve").onclick = () => {
       const old = document.querySelector(".confm"); if (old) old.remove();
@@ -2073,26 +2316,19 @@ function openMenu() {
       cf.querySelector("[data-s]").onclick = () => { try { if (modoLeve) localStorage.removeItem(MODO_LEVE_KEY); else localStorage.setItem(MODO_LEVE_KEY, "1"); } catch (e) {} location.reload(); };
       document.body.appendChild(cf);
     };
-    root.querySelector("#mSupport").onclick = () => abrirFilho(openSupport);
-    root.querySelector("#mLix").onclick = () => abrirFilho(openLixeira);
-    root.querySelector("#mMarcos").onclick = () => abrirFilho(openMarcos);
-    root.querySelector("#mCred").onclick = () => abrirFilho(openCreditos);
     root.querySelector("#mSom").onclick = (e) => {
       const b = e.currentTarget, liga = !somLigado(); definirSom(liga);
-      b.setAttribute("aria-pressed", String(liga));
-      const st = b.querySelector(".somst"); st.textContent = liga ? "Ligado" : "Desligado"; st.classList.toggle("on", liga);
+      b.setAttribute("aria-pressed", String(liga)); b.querySelector(".gvsw").classList.toggle("on", liga);
     };
-    root.querySelector("#mSenha").onclick = () => abrirFilho(openSenha);
-    root.querySelector("#mDel").onclick = () => abrirFilho(openExcluirConta);
     root.querySelector("#mExport").onclick = async () => {
       const data = JSON.stringify({ app: "estante-mangas", exportedAt: new Date().toISOString(), mangas: [...items.values()].map(clean) }, null, 2);
-      if (isNativeApp) { toast(await copyText(data) ? "Backup copiado! Cole num bloco de notas ou mande para você mesmo." : "Não consegui copiar.", 5000); return; }
+      if (isNativeApp) { toast(await copyText(data) ? "Cópia da estante copiada! Cole num bloco de notas ou mande para você mesmo." : "Não consegui copiar.", 5000); return; }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
       a.download = `estante-mangas-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      toast("Backup baixado!");
+      toast("Cópia da estante salva!");
     };
     root.querySelector("#mImport").onclick = () => {
       const f = $("#importFile"); f.value = "";
@@ -2115,13 +2351,20 @@ function openMenu() {
       f.click();
     };
     root.querySelector("#mOut").onclick = (e) => {   // confirmação ali mesmo, no lugar do botão
-      const b = e.currentTarget, box = document.createElement("div"); box.className = "sairconf";
+      const b = e.currentTarget, box = document.createElement("div"); box.className = "gvconf";
       box.innerHTML = `<b>Tem certeza que deseja sair?</b><div class="two"><button type="button" class="btn" data-n>Cancelar</button><button type="button" class="btn primary" data-s>Sair</button></div>`;
       b.replaceWith(box);
       box.querySelector("[data-n]").onclick = () => box.replaceWith(b);
       box.querySelector("[data-s]").onclick = () => { closeModal(); fullSignOut(); };
     };
-  }, { reabrir: openMenu, alto: true, chave: "menu" });
+  }, { reabrir: openMenu, gaveta: true, chave: "menu" });
+}
+// "Mangá novo entra": no fim ou no topo da "Minha ordem" (da conta, vale em todos os aparelhos)
+let cfgPrefs = {};
+const novoEntra = () => cfgPrefs.novo === "topo" ? "topo" : "fim";
+function salvarNovoEntra(v) {
+  cfgPrefs = { ...cfgPrefs, novo: v === "topo" ? "topo" : "fim" };
+  if (currentUser) setDoc(doc(db, "users", currentUser.uid, "config", "prefs"), { novo: cfgPrefs.novo }).catch(() => {});
 }
 
 // ---------- administrador ----------
@@ -2458,7 +2701,7 @@ function openExcluirConta() {
       <div class="mhead"><h2>⚠️ Excluir minha conta</h2><button type="button" class="icon-btn" data-x>✕</button></div>
       <div class="mbody">
         <p><b>Isso apaga para sempre:</b> sua estante, sua lixeira, seu perfil, seu apelido e as notas que você deu nos mangás de outras pessoas. As estantes dos outros não são alteradas.</p>
-        <p class="hint">Quer guardar seus mangás? Antes, use "Baixar backup" no menu.</p>
+        <p class="hint">Quer guardar seus mangás? Antes, use "Salvar cópia da estante" no menu.</p>
         <label class="f">Sua senha<input name="a" type="password" autocomplete="current-password" required></label>
         <label class="f">Digite EXCLUIR para confirmar<input name="c" required placeholder="EXCLUIR"></label>
       </div>
@@ -2490,7 +2733,7 @@ function openExcluirConta() {
           }
         } catch (x) {}
         // 2) apaga os meus dados
-        for (const c of ["minhasNotas", "mangas", "privados", "lixeira", "avaliacoes"]) await apagarColecao(["users", me, c]).catch(() => {});
+        for (const c of ["minhasNotas", "mangas", "privados", "lixeira", "avaliacoes", "leituras"]) await apagarColecao(["users", me, c]).catch(() => {});
         if (myProfile && myProfile.apelido) await deleteDoc(doc(db, "apelidos", apKey(myProfile.apelido))).catch(() => {});
         await deleteDoc(doc(db, "perfis", me)).catch(() => {});
         // 3) apaga o login
@@ -2505,6 +2748,17 @@ function alertaFinal() {
   document.body.innerHTML = `<div class="login"><div class="login-box"><h1 class="logo"><span class="mark">ATÉ</span> logo</h1><p>Sua conta foi excluída. Obrigado por ter usado a Estante de Mangás.</p><button class="gbtn" onclick="location.reload()">Fechar</button></div></div>`;
 }
 
+// comentário na estante de alguém: coberto quando a pessoa está à frente de você nessa obra (sem chave: sempre protegido)
+function comentarioHTML(it, visit) {
+  if (!it.comentario) return `<div class="comment"><span class="hint">Sem comentário.</span></div>`;
+  const txt = "💬 " + esc(it.comentario);
+  if (visit) {
+    const mc = meuCapDe({ c: it.catId, t: it.title }), dela = Number(it.chapter) || 0;
+    if (mc != null && dela > mc) return `<div class="comment cspo fspo2" role="button" tabindex="0"><b>Comentário de quem está no cap. ${fmtCap(dela)}</b><small>Você está no ${fmtCap(mc)}. Toque para ver.</small><span class="t">${txt}</span></div>`;
+  }
+  return `<div class="comment">${txt}</div>`;
+}
+document.addEventListener("click", (e) => { const c = e.target.closest(".comment.cspo"); if (c && !c.classList.contains("ver")) c.classList.add("ver"); });
 // ---------- ⓘ detalhes do mangá (nota, comentário, link, notas dos visitantes) ----------
 function avalsOf(mid) { return ui.visit ? (ui.visit.avals[mid] || {}) : (myAvals[mid] || {}); }
 function openInfo(mid) {
@@ -2526,7 +2780,7 @@ function openInfo(mid) {
         <div class="ibox"><small>STATUS</small><b>${STATUS[stOf(it)].label}</b></div>
       </div>
       ${!visit && chk[mid] && chk[mid].latest != null ? (() => { const n = acumulados(it); return `<div class="iacum"><b>${n ? n + (n === 1 ? " capítulo acumulado" : " capítulos acumulados") : "Em dia"}</b><div>Último lançado: ${fmtCap(chk[mid].latest)}</div></div>`; })() : ""}
-      <div class="comment">${it.comentario ? "💬 " + esc(it.comentario) : `<span class="hint">Sem comentário.</span>`}</div>
+      ${comentarioHTML(it, visit)}
       ${lk ? `<a class="btn" href="${esc(lk)}" target="_blank" rel="noopener noreferrer" ${visit ? "" : `data-seen="${esc(mid)}"`}>🔗 Abrir o site onde ${visit ? "ele lê" : "você lê"} ↗</a>` : ""}
       <div class="sect">
         <div class="secth">Notas dos visitantes <span>${lista.length}/10</span></div>
@@ -3541,6 +3795,35 @@ function pedirRegras(box, depois) {   // primeira entrada no fórum: lê e conco
 }
 // sininho de cada sala: as públicas começam desligadas
 const SINOS_KEY = () => "estante-forum-sinos-" + (currentUser ? currentUser.uid : "");
+// ---------- proteção contra spoiler ----------
+// Chave por sala, guardada na conta (config/spoiler { off: { sala: true } }); começa ligada em todas.
+let spoOff = {};
+const protecaoLigada = (k) => !spoOff[k];
+function trocarProtecao(k) {
+  const liga = !protecaoLigada(k); spoOff = { ...spoOff };
+  if (liga) delete spoOff[k]; else spoOff[k] = true;
+  if (currentUser) setDoc(doc(db, "users", currentUser.uid, "config", "spoiler"), { off: spoOff }).catch(() => {});
+  return liga;
+}
+// o meu capítulo na obra do spoiler (null = não tenho essa obra na estante)
+function meuCapDe(o) {
+  if (!o) return null;
+  const t = norm(o.t || ""), it = [...items.values()].find(x => (o.c && x.catId === o.c) || (t && norm(x.title) === t));
+  return it ? Number(it.chapter) || 0 : null;
+}
+function spoilerHTML(m, sala, txt) {
+  const gif = m.gif ? `<img class="fgif" src="${esc(m.gif)}" alt="GIF" loading="lazy" referrerpolicy="no-referrer">` : "";
+  if (!m.spoiler) return (m.texto ? `<div class="fbal">${txt}</div>` : "") + (gif ? `<div class="fbal">${gif}</div>` : "");
+  const so = m.spoObra && m.spoObra.t ? m.spoObra : null, corpo = (m.texto ? `<div>${txt}</div>` : "") + gif;
+  const rot = so ? `Spoiler de ${esc(so.t)} até o cap. ${fmtCap(so.cap)}` : "Spoiler";
+  if (!protecaoLigada(sala)) return `<div class="fbal"><span class="flib off">${rot}</span>${corpo}</div>`;
+  if (so) {
+    const mc = meuCapDe(so);
+    if (mc != null && mc >= so.cap) return `<div class="fbal"><span class="flib"><i></i>${rot} · você já leu</span>${corpo}</div>`;
+    return `<div class="fbal"><span class="fspo fspo2"><b>Spoiler de ${esc(so.t)} · cap. ${fmtCap(so.cap)}</b><small>${mc != null ? `Você está no ${fmtCap(mc)}. Toque para ver.` : "Você não lê essa obra. Toque para ver."}</small><span class="t">${corpo}</span></span></div>`;
+  }
+  return `<div class="fbal"><span class="fspo fspo2"><b>Spoiler</b><small>Toque para ver.</small><span class="t">${corpo}</span></span></div>`;
+}
 const sinoLigado = (k) => { const v = lerJSON(SINOS_KEY(), {}); return k in v ? !!v[k] : !ehPublica(k); };   // privadas começam ligadas
 function trocarSino(k) { const v = lerJSON(SINOS_KEY(), {}); v[k] = !sinoLigado(k); salvarJSON(SINOS_KEY(), v); return v[k]; }
 let forumNovas = {}, forumConferido = 0;
@@ -3564,7 +3847,7 @@ function montarForum(root) {
   const box = root.querySelector("#forum"), me = currentUser.uid;
   const msgs = { geral: [], rec: [], spo: [] }, unsubs = [], subs = new Map();
   let membrosAberto = false, confirma = "";
-  let silAte = 0, espera = 0, esperaT = null, resp = null, spoiler = false, gifAberto = false, rascunho = "";
+  let silAte = 0, espera = 0, esperaT = null, resp = null, spoiler = false, gifAberto = false, rascunho = "", spoSel = null, spoCap = "";
   if (!forumEstado.sala && forumPC()) forumEstado.sala = "geral";
   const naoLidas = (k) => { const v = vistoLer()[k] || 0; return (msgs[k] || []).filter(m => (m.criadoEm || 0) > v && m.uid !== me).length; };
   const salaBtn = (x) => {
@@ -3582,8 +3865,7 @@ function montarForum(root) {
     return `<div class="fmsg ${praMim ? "pramim" : ""}" data-id="${esc(m.id)}"><span class="fav" data-fav="${esc(m.uid)}" style="background:${corDe(m.uid)}">${fotoCache[m.uid] ? `<img src="${esc(fotoCache[m.uid])}" alt="">` : esc((m.apelido || "?").slice(0, 1).toUpperCase())}</span><div class="fmc">
       <div class="fmt"><b>@${esc(m.apelido)}</b><time>${horaDe(m.criadoEm)}</time></div>
       ${m.resp ? `<div class="fcit">Respondendo @${esc(m.resp.apelido)}: ${esc(m.resp.trecho || "")}</div>` : ""}
-      ${m.texto ? `<div class="fbal">${m.spoiler ? `<span class="fspo">${txt}</span>` : txt}</div>` : ""}
-      ${m.gif ? `<div class="fbal">${m.spoiler && !m.texto ? `<span class="fspo"><img class="fgif" src="${esc(m.gif)}" alt="GIF" loading="lazy" referrerpolicy="no-referrer"></span>` : `<img class="fgif" src="${esc(m.gif)}" alt="GIF" loading="lazy" referrerpolicy="no-referrer">`}</div>` : ""}
+      ${spoilerHTML(m, forumEstado.sala, txt)}
       </div><div class="facoes"><button type="button" data-a="resp">Responder</button>${m.uid !== me ? `<button type="button" data-a="den">Denunciar</button>` : ""}</div></div>`;
   };
   const listaHTML = () => {
@@ -3596,7 +3878,13 @@ function montarForum(root) {
     if (!podeEscrever()) return `<div class="fcomp"><p class="fhint">Para escrever no fórum, crie seu apelido em Meu perfil.</p></div>`;
     if (silAte > Date.now()) return `<div class="fcomp"><p class="fhint">Você está silenciado no fórum até ${diaDe(silAte) === "Hoje" ? "" : diaDe(silAte) + " às "}${horaDe(silAte)}.</p></div>`;
     const temGif = temBuscaGif(), spo = forumEstado.sala === "spo";
-    return `<div class="fcomp">
+    const meus = [...items.values()].filter(x => x.title).sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0)).slice(0, 300);
+    if (spoSel == null) { spoSel = meus[0] ? meus[0].id : ""; spoCap = meus[0] ? fmtCap(meus[0].chapter || 0) : ""; }
+    if (spoSel && !items.get(spoSel)) { spoSel = ""; spoCap = ""; }
+    const spoBox = `<div class="fspobox ${spo || spoiler ? "on" : ""}"><div class="l">De qual mangá é o spoiler?<small>Quem já passou do capítulo vê direto. Quem está atrás vê coberto.</small></div>
+      <div class="frow2"><select id="fSpoObra"><option value="">Outro / sem mangá</option>${meus.map(x => `<option value="${esc(x.id)}" ${x.id === spoSel ? "selected" : ""}>${esc(x.title.slice(0, 60))}</option>`).join("")}</select>
+      <span class="ate ${spoSel ? "" : "hidden"}">até o cap.</span><input id="fSpoCap" class="${spoSel ? "" : "hidden"}" inputmode="decimal" maxlength="8" value="${esc(spoCap)}"></div></div>`;
+    return `<div class="fcomp">${spoBox}
       ${resp ? `<div class="fresp"><span>Respondendo @${esc(resp.apelido)}</span><button type="button" data-c="cancresp">✕</button></div>` : ""}
       ${gifAberto ? `<div class="fgifbox"><div class="fgifbusca"><input id="fGifQ" placeholder="Buscar GIF (ex.: one piece)" autocomplete="off"><button type="button" class="fbt" data-c="gifbusca">Buscar</button><button type="button" class="fbt" data-c="gif">Fechar</button></div><div class="fgifs" id="fGifs"><p class="fhint">Busque um GIF para enviar.</p></div><p class="fcred">GIFs: Powered by GIPHY · KLIPY</p></div>` : ""}
       <div class="flinha"><textarea id="fTxt" maxlength="500" rows="1" placeholder="${forumPC() ? "Escreva uma mensagem…  (@ para mencionar)" : "Escreva uma mensagem…"}">${esc(rascunho)}</textarea>
@@ -3618,9 +3906,15 @@ function montarForum(root) {
     const k = forumEstado.sala, sp = salaPriv(k);
     const sino = `<button type="button" class="fsino ${sinoLigado(k) ? "on" : ""}" data-c="sino" title="Avisar no sino">${ICO_SINO}${sinoLigado(k) ? "Avisos ligados" : "Avisos desligados"}</button>`;
     const nMemb = sp ? (sp.membros || []).length : 0;
-    const head = !sp ? `<div class="fconvh">${forumPC() ? "" : `<button type="button" class="fvoltar" data-c="voltar">‹ Salas</button>`}<b>${esc(nomeSala(k))}</b><small>Mensagens somem 7 dias depois</small>${sino}</div>`
-      : forumPC() ? `<div class="fconvh"><b>${esc(sp.nome)}</b>${sino}<button type="button" class="fsino ${membrosAberto ? "on" : ""}" data-c="membros">Membros · ${nMemb}</button></div>`
-      : `<div class="fconvh fconvh3"><div class="l1"><button type="button" class="fvoltar" data-c="voltar">‹ Salas</button>${sino}</div><b>${esc(sp.nome)}</b><button type="button" class="fmembn" data-c="membros">${nMemb} ${nMemb === 1 ? "membro" : "membros"} ${membrosAberto ? "▴" : "▾"}</button></div>`;
+    const prot = `<button type="button" class="fsino ${protecaoLigada(k) ? "on" : ""}" data-c="prot">Proteção contra spoiler ${protecaoLigada(k) ? "ligada" : "desligada"}</button>`;
+    // topo da sala em duas linhas, igual no PC e no celular: nome (e aviso) em cima, botões embaixo
+    const volta = forumPC() ? "" : `<button type="button" class="fvoltar" data-c="voltar">‹ Salas</button>`;
+    const head = !sp
+      ? `<div class="fconvh fconvh2">${forumPC() ? `<div class="l1"><b>${esc(nomeSala(k))}</b><small>Mensagens somem 7 dias depois</small></div>`
+          : `<div class="l1">${volta}<small>Mensagens somem 7 dias depois</small></div><b>${esc(nomeSala(k))}</b>`}<div class="l2">${sino}${prot}</div></div>`
+      : `<div class="fconvh fconvh2">${forumPC() ? `<div class="l1"><b>${esc(sp.nome)}</b></div>` : `<div class="l1">${volta}</div><b>${esc(sp.nome)}</b>`}
+          <div class="l2">${sino}${prot}${forumPC() ? `<button type="button" class="fsino ${membrosAberto ? "on" : ""}" data-c="membros">Membros · ${nMemb}</button>` : ""}</div>
+          ${forumPC() ? "" : `<button type="button" class="fmembn" data-c="membros">${nMemb} ${nMemb === 1 ? "membro" : "membros"} ${membrosAberto ? "▴" : "▾"}</button>`}</div>`;
     return `<div class="fconv">${head}${sp && membrosAberto ? membrosHTML(sp) : ""}
     <div class="fmsgs">${listaHTML()}</div>${compHTML()}</div>`; };
   const pintaLista = () => {
@@ -3683,12 +3977,17 @@ function montarForum(root) {
     const sala = forumEstado.sala;
     const m = { uid: me, apelido: myProfile.apelido, texto: r.texto, spoiler: sala === "spo" || spoiler, criadoEm: Date.now(), ts: serverTimestamp() };
     if (gif) m.gif = String(gif).slice(0, 600);
+    if (m.spoiler && spoSel && items.get(spoSel)) {
+      const it = items.get(spoSel), cap = parseCap(spoCap);
+      m.spoObra = { t: String(it.title).slice(0, 120), cap: Math.min(99999, Math.max(0, Number(cap) || 0)) };
+      if (it.catId) m.spoObra.c = String(it.catId).slice(0, 120);
+    }
     if (resp) m.resp = { uid: resp.uid, apelido: String(resp.apelido || "").slice(0, 30), trecho: String(resp.trecho || "").slice(0, 120) };
     const b = writeBatch(db);
     b.set(doc(colMsgs(sala)), m);
     b.set(doc(db, "forumUsers", me), { ultima: serverTimestamp() }, { merge: true });
     comeca5s();
-    const alvoResp = resp; rascunho = ""; resp = null; spoiler = false; gifAberto = false; desenha();
+    const alvoResp = resp; rascunho = ""; resp = null; spoiler = false; gifAberto = false; spoSel = null; desenha();
     try { await b.commit(); }
     catch (e) {
       toast(e && e.code === "permission-denied" ? "Não foi possível enviar. Espere alguns segundos (ou você pode estar silenciado)." : "Não foi possível enviar. Verifique a internet.", 4500);
@@ -3703,6 +4002,14 @@ function montarForum(root) {
       try { const d = await getDoc(doc(db, "apelidos", ap.toLowerCase())); if (d.exists()) avisa((d.data() || {}).uid, "mencao"); } catch (e) {}
     }
   }
+  // "de qual mangá é o spoiler?": ao trocar o mangá, o capítulo vira o seu capítulo atual nele
+  box.addEventListener("change", (e) => {
+    if (e.target.id !== "fSpoObra") return;
+    spoSel = e.target.value; const it = items.get(spoSel); spoCap = it ? fmtCap(it.chapter || 0) : "";
+    const cap = box.querySelector("#fSpoCap"), ate = box.querySelector(".fspobox .ate");
+    if (cap) { cap.value = spoCap; cap.classList.toggle("hidden", !spoSel); } if (ate) ate.classList.toggle("hidden", !spoSel);
+  });
+  box.addEventListener("input", (e) => { if (e.target.id === "fSpoCap") spoCap = e.target.value; });
   box.addEventListener("click", (e) => {
     const sp = e.target.closest(".fspo"); if (sp && !sp.classList.contains("ver")) { sp.classList.add("ver"); return; }
     const s = e.target.closest("[data-sala]"); if (s) { forumEstado.sala = s.dataset.sala; resp = null; rascunho = ""; gifAberto = false; membrosAberto = false; confirma = ""; desenha(); return; }
@@ -3737,8 +4044,9 @@ function montarForum(root) {
       else if (sp && k === "sair") { if (confirma !== "sair") { confirma = "sair"; desenha(); } else { confirma = ""; membrosAberto = false; forumEstado.sala = forumPC() ? "geral" : null; sairDaSala(sp); } }
       else if (sp && k === "apagar") { if (confirma !== "apagar") { confirma = "apagar"; desenha(); } else { confirma = ""; membrosAberto = false; forumEstado.sala = forumPC() ? "geral" : null; apagarSala(sp); } }
       else if (k === "sino") { const on = trocarSino(forumEstado.sala); toast(on ? `Avisos ligados: o sino avisa as mensagens novas da ${nomeSala(forumEstado.sala)}.` : "Avisos desta sala desligados.", 3200); desenha(); }
+      else if (k === "prot") { const on = trocarProtecao(forumEstado.sala); toast(on ? "Proteção contra spoiler ligada nesta sala." : "Proteção contra spoiler desligada: nesta sala você vê tudo aberto.", 3200); desenha(); }
       else if (k === "cancresp") { resp = null; desenha(); }
-      else if (k === "spo") { spoiler = !spoiler; box.querySelectorAll('[data-c="spo"]').forEach(x => x.classList.toggle("on", spoiler)); }
+      else if (k === "spo") { spoiler = !spoiler; box.querySelectorAll('[data-c="spo"]').forEach(x => x.classList.toggle("on", spoiler)); const sb = box.querySelector(".fspobox"); if (sb) sb.classList.toggle("on", spoiler); }
       else if (k === "gif") { gifAberto = !gifAberto; desenha(); const q = box.querySelector("#fGifQ"); if (q) q.focus(); }
       else if (k === "gifbusca") buscarGif();
       else if (k === "env") enviar();
@@ -3947,7 +4255,7 @@ function iniciarTutorial(rever) {
     { alvo: () => cardDoExemplo(), t: "Seu card de leitura", icones: true,
       ul: [tic("−") + "volta um capítulo", tic("+", "pl") + "avança um capítulo", tic("1", "num") + "toque no número para digitar o capítulo", tic("Ler ↗", "ler") + "abre o site onde você lê",
         tic("i", "inf") + "detalhes, sinopse e sua nota", tic("✎") + "edita o mangá", tic(ICO_TUT) + "deixa este mangá privado: só você vê, mesmo com perfil público"] },
-    { alvo: () => $("#bellBtn"), mostraSino: true, t: "Novidades", p: "O sino avisa capítulo novo, menção no fórum e anime anunciado. “Limpar” esvazia a lista." },
+    { alvo: () => $("#bellBtn"), mostraSino: true, t: "Novidades", p: "O sino avisa capítulo novo, menção no fórum, anime anunciado, nova temporada e data de estreia. “Limpar” esvazia a lista." },
     { alvo: () => $("#peopleBtn"), t: "Social", ul: ["<b>Meu perfil</b>: sua vitrine, foto e favoritos", "<b>Comunidade</b>: visite estantes de outros leitores", "<b>Ranking</b> e <b>Fórum</b>"] },
     { alvo: () => $("#peopleBtn"), t: "Sua estante pública", p: "Sua estante é pública: outros leitores podem visitá-la e se inspirar. Prefere só para você? Em Social › Meu perfil, feche o perfil quando quiser." },
     { alvo: () => $("#menuBtn"), t: "Menu", p: "Toque no ☰ para abrir o menu.",
@@ -4037,7 +4345,7 @@ const GUIA = [
   ["Adicionar e editar mangá", "adicionar", "<ol><li>Toque em <b>+ Adicionar</b>.</li><li>Escreva o nome e escolha a obra no catálogo.</li><li>Ajuste capítulo, status e site e salve. Para editar depois, toque no ✎ do card.</li></ol>"],
   ["Capítulos e status", "card", "<ol><li>Use <b>−</b> e <b>+</b> para mudar o capítulo, ou toque no número para digitar.</li><li>O <b>+</b> e o <b>−</b> seguem os capítulos que o site tem: se o capítulo vem em partes (175,1 · 175,5 · 175,10…), eles passam por cada parte.</li><li>Para digitar uma parte, use vírgula: <b>175,10</b>.</li><li>O status (Lendo, Na fila, Pausado, Concluído) muda no editor.</li></ol>"],
   ["Site de leitura e Ler", "sino", "<ol><li>No editor, toque em escolher o site: o app procura a obra em todos os sites e mostra onde ela está.</li><li>O botão <b>Ler</b> abre o capítulo em que você está, dentro do app.</li><li>Lendo pelo app, o capítulo do card se atualiza sozinho, e o sino avisa quando sai capítulo novo.</li></ol>"],
-  ["Ordenar a estante", "card", "<ol><li>No seletor ao lado da busca: <b>Minha ordem</b>, <b>Melhores notas</b>, <b>Mais acumulados</b> e outros.</li><li><b>Minha ordem</b>: arraste os cards; cada filtro (Todos, Lendo, Pausado…) guarda a sua própria ordem.</li><li><b>Mais acumulados</b>: mostra primeiro os mangás com mais capítulos para ler, com a etiqueta <b>+N CAPÍTULOS</b>.</li><li>Tocar no logo <b>Estante de Mangás</b> volta ao início (Todos + Minha ordem).</li></ol>"],
+  ["Ordenar a estante", "card", "<ol><li>No seletor ao lado da busca: <b>Minha ordem</b>, <b>Melhores notas</b>, <b>Mais acumulados</b> e outros.</li><li><b>Minha ordem</b>: arraste os cards; cada filtro (Todos, Lendo, Pausado…) guarda a sua própria ordem.</li><li><b>Mais acumulados</b>: mostra primeiro os mangás com mais capítulos para ler, com a etiqueta <b>+N CAPÍTULOS</b>.</li><li>Mangá novo entra no fim da Minha ordem. Para mudar: menu ☰ › Sua estante › <b>Mangá novo entra</b> (No fim ou No topo).</li><li>Tocar no logo <b>Estante de Mangás</b> volta ao início (Todos + Minha ordem).</li></ol>"],
   ["Nota e comentário", "nota", "<ol><li>No editor, dê uma nota de 0 a 10 e escreva um comentário curto.</li><li>As notas entram no ranking “Os mais bem avaliados”.</li></ol>"],
   ["Capa", "card", "<ol><li>No editor, na parte da capa: <b>Galeria</b> (foto do aparelho) ou <b>Buscar imagem</b>.</li><li>A capa enviada da galeria fica em alta qualidade (Quad HD).</li><li>Toque na capa, ali no editor, para ver em tela cheia.</li></ol>"],
   ["Catálogo", "info", "<ol><li>Ao escolher a obra no catálogo, vêm capa, nomes, gêneros e sinopse.</li><li>Toque no <b>ⓘ</b> do card para ver tudo, inclusive quantos capítulos você tem acumulados.</li></ol>"],
@@ -4048,11 +4356,12 @@ const GUIA = [
   ["Comunidade e visitas", "comunidade", "<ol><li>Em Social › <b>Comunidade</b>, veja os leitores.</li><li>Na estante de alguém, adicione um mangá dela à sua (vem completo, com o capítulo zerado).</li><li>Se você já tem a obra, use <b>Substituir pela versão de @fulano</b> ou <b>Copiar imagem para um card meu</b>.</li></ol>"],
   ["Ranking", "ranking", "<ol><li>Em Social › <b>Ranking</b>: Todos os tempos, Em alta (os mais lidos em 7 dias), Este mês e Por gênero.</li><li><b>Para você</b> traz sugestões pelo que você lê.</li></ol>"],
   ["Privacidade", "privacidade", "<ol><li>O ícone de mangá no card deixa aquele mangá privado: só você vê.</li><li>Em Meu perfil, escolha estante pública ou fechada.</li></ol>"],
-  ["Fórum e regras", "forum", "<ol><li>Em Social › <b>Fórum</b>: Sala geral, Sala de recomendações e Sala de spoilers.</li><li>Use Spoiler para cobrir revelações. As mensagens somem em 7 dias.</li><li>Dentro de cada sala, ligue os <b>Avisos</b> para o sino avisar as mensagens novas.</li></ol>"],
+  ["Fórum e regras", "forum", "<ol><li>Em Social › <b>Fórum</b>: Sala geral, Sala de recomendações e Sala de spoilers.</li><li>Use Spoiler para cobrir revelações e escolha de qual mangá e até qual capítulo: quem já passou desse capítulo vê direto, quem está atrás vê coberto. As mensagens somem em 7 dias.</li><li>No topo de cada sala: <b>Avisos</b> (o sino avisa as mensagens novas) e <b>Proteção contra spoiler</b> (desligada, você vê tudo aberto naquela sala).</li><li>Na estante de alguém, o comentário de quem está à frente de você na obra aparece coberto.</li></ol>"],
   ["Amigos e salas privadas", "comunidade", "<ol><li>Adicione amigos na estante deles (<b>Adicionar amigo</b>) ou em Meu perfil › Amigos, pelo @apelido.</li><li>No Fórum, <b>Criar sala</b> monta uma sala só com amigos: até 15 pessoas, e cada um participa de até 3 salas.</li><li>Quem cria a sala é o administrador: só ele convida, renomeia e remove pessoas.</li></ol>"],
-  ["Tema e Modo leve", "menu", "<ol><li>No menu ☰ › <b>Tema</b>: Claro, Escuro ou Do sistema.</li><li>No topo do menu ☰, o <b>Modo leve</b> deixa o app mais leve para aparelhos simples ou estantes grandes. Ao trocar, o app reinicia.</li><li>Valem só para o aparelho em que você escolheu.</li></ol>"],
+  ["Tema e Modo leve", "menu", "<ol><li>No menu ☰ › Aparência › <b>Tema</b>: Claro, Escuro ou Do sistema.</li><li>No menu ☰ › Aparência, o <b>Modo leve</b> deixa o app mais leve para aparelhos simples ou estantes grandes. Ao trocar, o app reinicia.</li><li>Valem só para o aparelho em que você escolheu.</li></ol>"],
   ["Aparência", "aparencia", "<ol><li>No botão de quadradinhos ao lado dos filtros.</li><li>Escolha cards por linha, tamanho do texto, tema e a abertura do app.</li></ol>"],
-  ["Lixeira", "lixeira", "<ol><li>No menu ☰ › <b>Lixeira</b>.</li><li>O que você apagou fica lá por 30 dias e pode ser restaurado.</li><li>Para apagar de vez, use a lixeirinha do mangá ou <b>Esvaziar lixeira</b>.</li></ol>"],
+  ["Lixeira", "lixeira", "<ol><li>No menu ☰ › Sua estante › <b>Lixeira</b>.</li><li>O que você apagou fica lá por 30 dias e pode ser restaurado.</li><li>Para apagar de vez, use a lixeirinha do mangá ou <b>Esvaziar lixeira</b>.</li></ol>"],
+  ["Histórico de leitura", "menu", "<ol><li>No menu ☰ › Sua estante › <b>Histórico de leitura</b>.</li><li>Escolha o período: Este mês, 3 meses, 6 meses, Este ano ou Tudo.</li><li>Veja quantos capítulos leu, os mangás do período e os capítulos por mês.</li><li>De 1º de dezembro a 31 de janeiro aparece a <b>Retrospectiva do ano</b>, que você pode compartilhar como imagem.</li></ol>"],
   ["Conta (senha, excluir)", "menu", "<ol><li>No menu ☰: <b>Trocar senha</b> e <b>Excluir minha conta</b>.</li><li>Excluir apaga a conta e todos os seus dados.</li></ol>"],
   ["Instalar e atualizar", "menu", "<ol><li>Quando sai uma versão nova, aparece um aviso no topo com o botão <b>Atualizar</b>: ele baixa, mostra a porcentagem e reabre o app sozinho.</li><li><b>iPhone:</b> abra danielnsantosdev.github.io/estante-mangas no Safari, toque em Compartilhar e em <b>Adicionar à Tela de Início</b>.</li></ol>"],
 ];
@@ -4150,7 +4459,7 @@ function openGuia() {
     <div class="mbody guia">
       <div class="gtop"><label class="gbusca"><input id="gq" type="search" placeholder="Busque: como trocar a capa?" autocomplete="off"></label><button type="button" class="btn primary" id="gRever">Rever o tutorial</button></div>
       <div class="secth">Tópicos</div>
-      <div class="glista">${GUIA.map(([t, img, tx], i) => `<div class="git" data-i="${i}"><button type="button" class="gith"><span class="gn">${i + 1}</span>${esc(t)}<span class="gch">▾</span></button>
+      <div class="glista">${GUIA.map(([t, img, tx], i) => `<div class="git" data-i="${i}"><button type="button" class="gith"><span class="gn">${String(i + 1).padStart(2, "0")}</span>${esc(t)}<span class="gch">▾</span></button>
         <div class="gcont"><div class="gimg"><img data-src="guia/${img}.webp" alt=""></div><div class="gtxt">${tx}</div></div></div>`).join("")}</div>
       <p class="hint" id="gVazio" style="display:none;text-align:center">Nada encontrado. Tente outra palavra.</p>
     </div>`, (root) => {

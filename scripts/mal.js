@@ -111,6 +111,30 @@ async function aniListDe(c, mid) {
     return ((await r.json()).data || {}).Media || null;
   } catch (e) { logDiag.push("AniList: " + e.message); return null; }
 }
+// ---------- próxima temporada do anime e data de estreia (AniList) ----------
+// Segue as continuações (SEQUEL) do anime do mangá; a primeira ainda não lançada é a "próxima".
+// Só contam temporadas (TV, TV curta, ONA); filmes e especiais ficam de fora.
+const TEMPORADA = ["TV", "TV_SHORT", "ONA"];
+async function alAnime(arg) {
+  await espera(1300);
+  const q = `query{Media(${arg},type:ANIME){id idMal status format startDate{year month day} relations{edges{relationType node{id type format status}}}}}`;
+  const r = await fetch("https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: q }), signal: AbortSignal.timeout(20000) });
+  if (r.status === 429) { await espera(60000); return alAnime(arg); }
+  const j = await r.json(); return (j.data || {}).Media || null;
+}
+const dataAL = (d) => d && d.year && d.month && d.day ? `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}` : "";
+const vizinho = (m, tipo) => ((m.relations || {}).edges || []).find(e => e.relationType === tipo && e.node && e.node.type === "ANIME" && TEMPORADA.includes(e.node.format));
+async function proximaTemporada(aidMal) {
+  let m = await alAnime(`idMal:${+aidMal}`); if (!m) return null;
+  // volta até a 1ª temporada para numerar certo
+  for (let i = 0; i < 10; i++) { const p = vizinho(m, "PREQUEL"); if (!p) break; const x = await alAnime(`id:${p.node.id}`); if (!x) break; m = x; }
+  for (let n = 1; n <= 12 && m; n++) {
+    if (m.status === "NOT_YET_RELEASED") return { n, alId: m.id, data: dataAL(m.startDate) };
+    const s = vizinho(m, "SEQUEL"); if (!s) return null;
+    m = await alAnime(`id:${s.node.id}`);
+  }
+  return null;
+}
 // ---------- último capítulo, data e ritmo de lançamento (MangaDex) ----------
 async function mdJSON(path) { await espera(400); const r = await fetch("https://api.mangadex.org" + path, { headers: { "User-Agent": "EstanteDeMangas/1.0" }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error("MangaDex " + r.status); return r.json(); }
 async function mangaDexId(c, docId, mid) {
@@ -364,6 +388,15 @@ const precisa = (c) => {
       await d.ref.set({ ...(idade ? { idade } : {}), idadeBase: base, idadeVotos: votos, idadeV: 2 }, { merge: true });
       console.log(`${d.id}: idade ${idade || "—"} (votos ${votos.map(v => v || "—").join(" / ")})`);
     } catch (e) { console.log(d.id + " (idade): " + e.message); }
+  }
+  // próxima temporada do anime e data de estreia (a cada 20 horas, 12 obras por rodada)
+  for (const d of docs2.filter(d => { const c = d.data() || {}; return c.anime && c.anime.aid && Date.now() - (c.animeProxEm || 0) > 20 * 3600e3; }).sort((a, b) => ((a.data() || {}).animeProxEm || 0) - ((b.data() || {}).animeProxEm || 0)).slice(0, 12)) {
+    const c = d.data() || {};
+    try {
+      const prox = await proximaTemporada(c.anime.aid);
+      await d.ref.set({ animeProx: prox, animeProxEm: Date.now() }, { merge: true });
+      console.log(`${d.id}: próxima temporada ${prox ? `${prox.n}ª ${prox.data || "(sem data)"}` : "—"}`);
+    } catch (e) { console.log(d.id + " (temporada): " + e.message); }
   }
   // último capítulo, data e ritmo de lançamento (uma vez por dia)
   const aparelhos = {}; (await db.collection("capSites").get()).docs.forEach(x => aparelhos[x.id] = x.data() || {});

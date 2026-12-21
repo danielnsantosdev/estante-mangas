@@ -270,7 +270,11 @@ service cloud.firestore {
     function fu(uid) { return /databases/$(database)/documents/forumUsers/$(uid); }
     function msgOk(spo) {
       return true
-        && request.resource.data.keys().hasOnly(['uid', 'apelido', 'texto', 'spoiler', 'gif', 'resp', 'criadoEm', 'ts'])
+        && request.resource.data.keys().hasOnly(['uid', 'apelido', 'texto', 'spoiler', 'spoObra', 'gif', 'resp', 'criadoEm', 'ts'])
+        // spoiler de um mangá até um capítulo: quem já passou vê direto
+        && (!('spoObra' in request.resource.data) || (request.resource.data.spoiler == true && request.resource.data.spoObra is map
+            && request.resource.data.spoObra.keys().hasOnly(['c', 't', 'cap']) && texto(request.resource.data.spoObra, 't', 120) && texto(request.resource.data.spoObra, 'c', 120)
+            && request.resource.data.spoObra.cap is number && request.resource.data.spoObra.cap >= 0 && request.resource.data.spoObra.cap <= 99999))
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.ts == request.time
         && request.resource.data.criadoEm is number
@@ -384,6 +388,12 @@ service cloud.firestore {
             && uid in get(salaPriv(request.resource.data.sala)).data.membros && request.auth.uid in get(salaPriv(request.resource.data.sala)).data.membros))
         && texto(request.resource.data, 'apelido', 30) && texto(request.resource.data, 'trecho', 120) && request.resource.data.em is number;
     }
+    // histórico de leitura: um documento por mês (AAAA-MM), com o que cada mangá avançou
+    match /users/{uid}/leituras/{mes} {
+      allow read: if dono(uid);
+      allow write: if dono(uid) && mes.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && request.resource.data.keys().hasOnly(['m']) && request.resource.data.m is map && request.resource.data.m.size() <= 3000;
+    }
     // preferências do fórum (Não perturbe)
     match /users/{uid}/config/{id} {
       allow read: if dono(uid);
@@ -391,7 +401,9 @@ service cloud.firestore {
         (id == 'forum' && request.resource.data.keys().hasOnly(['dnd']) && request.resource.data.dnd is bool)
         || (id == 'tutorial' && request.resource.data.keys().hasOnly(['visto']) && request.resource.data.visto is bool)
         || (id == 'regras' && request.resource.data.keys().hasOnly(['aceito']) && request.resource.data.aceito is bool)
-        || (id == 'estante' && request.resource.data.keys().hasOnly(['sort', 'em']) && request.resource.data.sort in ['recent', 'meu', 'name', 'stale', 'nota'] && request.resource.data.em is number)
+        || (id == 'estante' && request.resource.data.keys().hasOnly(['sort', 'em']) && request.resource.data.sort in ['recent', 'meu', 'name', 'stale', 'nota', 'acum'] && request.resource.data.em is number)
+        || (id == 'prefs' && request.resource.data.keys().hasOnly(['novo']) && request.resource.data.novo in ['fim', 'topo'])
+        || (id == 'spoiler' && request.resource.data.keys().hasOnly(['off']) && request.resource.data.off is map && request.resource.data.off.size() <= 60)
         || (id == 'marcos' && request.resource.data.keys().hasOnly(['vistos']) && request.resource.data.vistos is map && request.resource.data.vistos.size() <= 20));
     }
 
