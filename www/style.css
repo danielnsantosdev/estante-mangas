@@ -1577,3 +1577,49 @@ button.gvrow:active{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .pt{margin-top:6px;font-size:12.5px;font-weight:800;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pg{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-top:2px}
 @media (max-width:520px){ .pit{width:96px} .pcapa{width:96px;height:136px} }
+/* ---------- ⓘ do card no formato da ficha (v1.162) ---------- */
+#modal.infoficha{max-width:880px;zoom:1;max-height:calc((100vh - 32px) / var(--z,1))}
+@media (max-width:520px){ #modal.infoficha{max-height:calc(92vh / var(--z,1))} }
+#modal.infoficha .mhead h2.ifh{font-family:Inter,sans-serif;font-weight:800;font-size:18px;letter-spacing:0;line-height:1.25}
+#modal.infoficha .mhead h2.ifh .h2sub{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:2px}
+.mbody.infobody{gap:18px}
+.infobody .obra2 .rkc.o.ifcapa{cursor:zoom-in;display:grid;place-items:center;overflow:hidden}
+.infobody .obra2 .rkc.o.ifcapa img{width:100%;height:100%;object-fit:cover;display:block}
+.infobody .obra2 .rkc.o.ifcapa i{font:400 64px Bangers,Impact,sans-serif;font-style:normal}
+@media (max-width:520px){ .infobody .obra2 .obracol{align-self:stretch} }
+.ifsec{display:flex;flex-direction:column}
+.ifsec .gvtag{margin:0 0 6px;height:auto}
+.ifthead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ifthead .gvtag{margin-bottom:6px}
+.ifthead small{font-size:12.5px;font-weight:700;color:var(--muted)}
+.iflin{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 0;font-size:14px}
+.iflin + .iflin{border-top:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}
+.iflin span{color:var(--muted);font-weight:600}
+.iflin b{font-weight:800;text-align:right}
+.iflin b small{font-weight:600;color:var(--muted);font-size:12.5px}
+.ifsec .comment:not(.cspo){border:0;background:none;padding:6px 0 0;font-style:italic;font-size:14px;line-height:1.5}
+.ifsec .comment:not(.cspo)::before{content:"“";font:400 26px/0 Bangers,Impact,sans-serif;color:var(--red);margin-right:3px;vertical-align:-6px;font-style:normal}
+.ifsec .comment:not(.cspo) .hint{font-style:italic}
+.ifsec .comment.cspo{margin-top:8px}
+.ifviz{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;font-size:14px;font-weight:700}
+.ifviz + .ifviz{border-top:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}
+.ifviz span{font-weight:800;display:flex;align-items:center;gap:8px}
+.ifviz.extra{display:none}
+.ifnotas.aberto .ifviz.extra{display:flex}
+.ifrm{width:24px;height:24px;padding:0;font-size:12px;border:0!important;background:none!important;box-shadow:none!important;color:var(--muted)}
+.ifmais{align-self:flex-start;margin:4px 0 0;padding:6px 0;border:0;background:none;font:800 13px Inter,sans-serif;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ifvazio{margin:4px 0 0;font-size:12.5px;font-weight:600;color:var(--muted)}
+.ifavaliar{display:flex;gap:8px;align-items:center;margin-top:8px}
+.ifavaliar select{flex:1;min-width:0;height:32px;border:var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:0 9px;font:700 13px Inter,sans-serif}
+.ifavaliar button{height:32px;border:var(--line);border-radius:8px;background:var(--red);color:#fff;font:800 13px Inter,sans-serif;padding:0 13px;cursor:pointer}
+.ifacoes{margin:0 -16px -16px;border-top:var(--line)}
+.ifacao{display:flex;align-items:center;gap:12px;padding:12px 16px;width:100%;border:0;background:none;text-align:left;text-decoration:none;color:var(--ink);font:inherit;cursor:pointer}
+.ifacao + .ifacao,.substconf + .ifacao{border-top:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}
+.ifacao .tx{flex:1;min-width:0;font-size:14.5px;font-weight:700;line-height:1.25}
+.ifacao .tx small{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:2px}
+.ifacao.verm .tx{color:var(--red)}
+.ifacao.ifinfo{cursor:default}
+.ifacao.ifinfo .tx{color:var(--muted)}
+@media (hover:hover){ button.ifacao:hover,a.ifacao:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)} }
+.ifseta{width:22px;height:22px;flex:none;color:var(--ink)}
+.ifacoes .substconf{margin:0 16px 12px}

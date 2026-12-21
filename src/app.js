@@ -1173,6 +1173,7 @@ function openModal(html, onMount, opts = {}) {
   m.classList.toggle("wide", !!opts.wide && !navGaveta);
   m.classList.toggle("alto", navAlto && !navGaveta);
   m.classList.toggle("gaveta", navGaveta); bd.classList.toggle("gvbd", navGaveta);
+  m.classList.toggle("infoficha", !!opts.info && !navGaveta);   // ⓘ do card: largura da ficha da lupa
   m.classList.remove("gvin", "gvfrente", "gvtras");
   m.innerHTML = html; bd.classList.add("open");
   if (navGaveta) {
@@ -1204,7 +1205,7 @@ function voltarModal() {
 function closeModal() {
   const eraGaveta = navGaveta && $("#bd").classList.contains("open");
   navPilha = []; navAtual = null; navManter = false; navProx = null; navAlto = false; navChave = null; navGaveta = false; navVoltando = false;
-  const fim = () => { gavSaiT = null; $("#bd").classList.remove("open", "gvbd", "gvsai"); $("#modal").innerHTML = ""; $("#modal").classList.remove("wide", "alto", "gaveta", "gvin", "gvfrente", "gvtras"); };
+  const fim = () => { gavSaiT = null; $("#bd").classList.remove("open", "gvbd", "gvsai"); $("#modal").innerHTML = ""; $("#modal").classList.remove("wide", "alto", "gaveta", "gvin", "gvfrente", "gvtras", "infoficha"); };
   if (typeof modalCleanup === "function") modalCleanup(); modalCleanup = null;
   if (gavSaiT) { clearTimeout(gavSaiT); gavSaiT = null; }
   // a gaveta sai deslizando para a direita antes de sumir
@@ -2688,7 +2689,7 @@ function alertaFinal() {
 // comentário na estante de alguém: coberto quando a pessoa está à frente de você nessa obra (sem chave: sempre protegido)
 function comentarioHTML(it, visit) {
   if (!it.comentario) return `<div class="comment"><span class="hint">Sem comentário.</span></div>`;
-  const txt = "💬 " + esc(it.comentario);
+  const txt = esc(it.comentario);
   if (visit) {
     const mc = meuCapDe({ c: it.catId, t: it.title }), dela = Number(it.chapter) || 0;
     if (mc != null && dela > mc) return `<div class="comment cspo fspo2" role="button" tabindex="0"><b>Comentário de quem está no cap. ${fmtCap(dela)}</b><small>Você está no ${fmtCap(mc)}. Toque para ver.</small><span class="t">${txt}</span></div>`;
@@ -2696,6 +2697,8 @@ function comentarioHTML(it, visit) {
   return `<div class="comment">${txt}</div>`;
 }
 document.addEventListener("click", (e) => { const c = e.target.closest(".comment.cspo"); if (c && !c.classList.contains("ver")) c.classList.add("ver"); });
+// seta das linhas de ação (ponta de quadrinho)
+const SETA_INFO = `<svg class="ifseta" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l11.5 7.5L7 19.5l2.5-7.5z" fill="currentColor" transform="rotate(-4 12 12)"/></svg>`;
 // ---------- ⓘ detalhes do mangá (nota, comentário, link, notas dos visitantes) ----------
 function avalsOf(mid) { return ui.visit ? (ui.visit.avals[mid] || {}) : (myAvals[mid] || {}); }
 function openInfo(mid) {
@@ -2707,57 +2710,60 @@ function openInfo(mid) {
   const minha = visit ? avals[me] : null;
   const cheio = lista.length >= 10 && !minha;
   const jaTenho = visit && [...items.values()].some(x => (it.catId && x.catId === it.catId) || norm(x.title) === norm(it.title));
+  const capa = capaCard(it), dono = visit ? "@" + (visit.apelido || "") : "";
+  const n0 = !visit && chk[mid] && chk[mid].latest != null ? acumulados(it) : null;
+  const seta = SETA_INFO, linha = (id, t, sub = "", extra = seta, cls = "") => `<button type="button" class="ifacao ${cls}" id="${id}"><span class="tx">${t}${sub ? `<small>${sub}</small>` : ""}</span>${extra}</button>`;
   openModal(`
-    <div class="mhead"><h2>${esc(it.title)}${it.titulo2 ? `<small class="h2sub">${esc(it.titulo2)}</small>` : ""}</h2><button type="button" class="icon-btn" data-x>✕</button></div>
-    <div class="mbody">
-      ${it.catId ? `<div id="catInfo" class="catinfo"><div class="hint">Carregando informações do catálogo…</div></div>` : ""}
-      <div class="infogrid">
-        <div class="ibox"><small>${visit ? "NOTA DE @" + esc(visit.apelido).toUpperCase() : "SUA NOTA"}</small><b>${nota ? fmtNota(nota) : "—"}</b></div>
-        <div class="ibox"><small>LEU ATÉ O CAP.</small><b>${fmtCap(it.chapter)}</b></div>
-        <div class="ibox"><small>STATUS</small><b>${STATUS[stOf(it)].label}</b></div>
+    <div class="mhead"><h2 class="ifh">${esc(it.title)}${it.titulo2 ? `<small class="h2sub">${esc(it.titulo2)}</small>` : ""}</h2><button type="button" class="icon-btn" data-x>✕</button></div>
+    <div class="mbody infobody">
+      <div class="obra obra2"><span class="rkc o ifcapa" id="ifCapa" role="button" tabindex="0" aria-label="Ver a capa em tela cheia">${capa ? `<img src="${esc(capa)}" alt="" referrerpolicy="no-referrer">` : `<i>${esc((it.title || "?").slice(0, 1))}</i>`}</span>
+        <div class="obracol"><div class="obrainfo" id="catInfo">${it.catId ? `<div class="hint">Carregando informações do catálogo…</div>` : ""}</div></div></div>
+      <div class="ifsec"><div class="gvtag"><span>${visit ? "LEITURA DE " + esc(dono).toUpperCase() : "SUA LEITURA"}</span></div>
+        <div class="iflin"><span>Nota</span><b>${nota ? fmtNota(nota) : "—"}</b></div>
+        <div class="iflin"><span>Capítulo</span><b>${fmtCap(it.chapter)}${n0 != null ? ` <small>· ${n0 ? n0 + (n0 === 1 ? " acumulado" : " acumulados") + ` (último: ${fmtCap(chk[mid].latest)})` : "em dia"}</small>` : ""}</b></div>
+        <div class="iflin"><span>Status</span><b>${STATUS[stOf(it)].label}</b></div>
+        ${comentarioHTML(it, visit)}</div>
+      <div class="ifsec ifnotas"><div class="ifthead"><div class="gvtag"><span>NOTAS DOS VISITANTES</span></div>${lista.length ? `<small>média ${fmtNota(m)}</small>` : ""}</div>
+        ${lista.length ? lista.map((v, i) => `<div class="ifviz ${i >= 2 ? "extra" : ""}" data-uid="${esc(v.uid)}">@${esc(v.apelido || "?")}<span>★ ${fmtNota(parseNota(v.nota))}${!visit ? `<button type="button" class="mini ifrm" data-rm="${esc(v.uid)}" title="Remover esta nota">✕</button>` : ""}</span></div>`).join("")
+          + (lista.length > 2 ? `<button type="button" class="ifmais" id="ifMais">Ver mais notas (${lista.length - 2})</button>` : "")
+          : `<p class="ifvazio">${visit ? "Ninguém avaliou ainda. Seja o primeiro!" : "Quando alguém visitar seu perfil público, as notas aparecem aqui."}</p>`}
+        ${visit ? (!myProfile || !myProfile.apelido ? `<p class="ifvazio">Para avaliar, crie seu apelido em Social › Meu perfil.</p>`
+          : cheio ? `<p class="ifvazio">Este mangá já recebeu 10 notas, o limite.</p>`
+          : `<div class="ifavaliar"><select id="myNota"><option value="">Sua nota para este mangá…</option>${NOTAS.map(n => `<option value="${n}" ${minha && parseNota(minha.nota) === n ? "selected" : ""}>★ ${fmtNota(n)}</option>`).join("")}</select><button type="button" id="saveNota">${minha ? "Atualizar" : "Avaliar"}</button></div>
+             ${minha ? `<button type="button" class="ifmais" id="rmNota">Remover minha nota</button>` : ""}`) : ""}
       </div>
-      ${!visit && chk[mid] && chk[mid].latest != null ? (() => { const n = acumulados(it); return `<div class="iacum"><b>${n ? n + (n === 1 ? " capítulo acumulado" : " capítulos acumulados") : "Em dia"}</b><div>Último lançado: ${fmtCap(chk[mid].latest)}</div></div>`; })() : ""}
-      ${comentarioHTML(it, visit)}
-      ${lk ? `<a class="btn" href="${esc(lk)}" target="_blank" rel="noopener noreferrer" ${visit ? "" : `data-seen="${esc(mid)}"`}>🔗 Abrir o site onde ${visit ? "ele lê" : "você lê"} ↗</a>` : ""}
-      <div class="sect">
-        <div class="secth">Notas dos visitantes <span>${lista.length}/10</span></div>
-        ${lista.length ? `<div class="menu-list">${lista.map(v => `
-          <div class="acct rrow" data-uid="${esc(v.uid)}"><div><b>@${esc(v.apelido || "?")}</b></div><div class="rv">⭐ ${fmtNota(parseNota(v.nota))}${!visit ? `<button class="mini" data-rm="${esc(v.uid)}" title="Remover esta nota">✕</button>` : ""}</div></div>`).join("")}</div>
-          <div class="avg">Média dos visitantes: <b>⭐ ${fmtNota(m)}</b></div>`
-          : `<p class="hint">${visit ? "Ninguém avaliou ainda. Seja o primeiro!" : "Quando alguém visitar seu perfil público, as notas aparecem aqui."}</p>`}
+      <div class="ifacoes">
+        ${visit ? `${jaTenho ? `<div class="ifacao ifinfo"><span class="tx">Já está na sua estante</span></div>${linha("substShelf", "Substituir pela versão de " + esc(dono), "Fica igual à desta estante")}
+            <div class="substconf hidden" id="substConf"><b>Substituir a sua versão?</b><ul><li>Vem: nome, capa, catálogo e site de leitura</li><li>Seu capítulo, nota e comentário são apagados</li><li>Volta para "Na fila", no mesmo lugar da estante</li></ul>
+            <div class="substbts"><button type="button" class="btn" id="substNao">Cancelar</button><button type="button" class="btn danger" id="substSim">Substituir</button></div></div>`
+            : linha("copyShelf", "Adicionar à minha estante", "Entra em Na fila")}
+          ${lk ? `<a class="ifacao" href="${esc(lk)}" target="_blank" rel="noopener noreferrer"><span class="tx">Abrir o site onde ${esc(dono)} lê</span>${seta}</a>` : ""}
+          ${safeCover(it.cover) && items.size ? linha("copyImg", "Copiar imagem para um card meu") : ""}
+          ${linha("denIt", "Denunciar", "", "", "verm")}`
+        : `${lk ? `<a class="ifacao" href="${esc(lk)}" target="_blank" rel="noopener noreferrer" data-seen="${esc(mid)}"><span class="tx">Abrir o site onde você lê</span>${seta}</a>` : ""}
+          ${linha("visInfo", it.privado ? "Privado" : "Visível", it.privado ? "Só você vê. Fica fora da estante pública, da vitrine e do ranking." : "Aparece para quem visita sua estante", `<span class="gvsw ${it.privado ? "" : "on"}"></span>`)}
+          ${marcoDoItem(mid) ? linha("reverMarco", "Rever a animação do marco " + marcoDoItem(mid)) : ""}
+          ${linha("editIt", "Editar este mangá")}`}
       </div>
-      ${visit ? `
-      <div class="sect">
-        <div class="secth">Sua nota para este mangá</div>
-        ${!myProfile || !myProfile.apelido ? `<p class="hint">Para avaliar, crie seu apelido em 👤 Social → Meu perfil.</p>`
-          : cheio ? `<p class="hint">Este mangá já recebeu 10 notas, o limite.</p>`
-          : `<div class="urlrow"><select id="myNota" class="f-sel"><option value="">Escolha…</option>${NOTAS.map(n => `<option value="${n}" ${minha && parseNota(minha.nota) === n ? "selected" : ""}>⭐ ${fmtNota(n)}</option>`).join("")}</select><button class="btn primary" id="saveNota">${minha ? "Atualizar" : "Avaliar"}</button></div>
-             ${minha ? `<button class="btn ghost" id="rmNota">Remover minha nota</button>` : ""}`}
-      </div>
-      ${jaTenho ? `<div class="jatem"><span class="jatemok">✓ Já está na sua estante</span><button type="button" class="btn" id="substShelf">Substituir pela versão de @${esc(ui.visit.apelido || "")}</button>
-        <div class="substconf hidden" id="substConf"><b>Substituir a sua versão?</b><ul><li>Vem: nome, capa, catálogo e site de leitura</li><li>Seu capítulo, nota e comentário são apagados</li><li>Volta para "Na fila", no mesmo lugar da estante</li></ul>
-        <div class="substbts"><button type="button" class="btn" id="substNao">Cancelar</button><button type="button" class="btn danger" id="substSim">Substituir</button></div></div></div>`
-        : `<button class="btn primary" id="copyShelf">＋ Adicionar à minha estante (Na fila)</button>`}
-      ${safeCover(it.cover) && items.size ? `<button type="button" class="btn preto" id="copyImg">Copiar imagem para um card meu</button>` : ""}
-      <button class="btn ghost denbtn" id="denIt">🚩 Denunciar</button>`
-      : `<div class="visrow"><button type="button" class="mini ic vis ${it.privado ? "priv" : ""}" id="visInfo">${icoVis(it.privado)}</button><span><b>${it.privado ? "Privado" : "Visível"}</b><small>${it.privado ? "Só você vê. Fica fora da estante pública, da vitrine e do ranking." : "Aparece para quem visita sua estante (se o seu perfil for público)."}</small></span></div>
-      ${marcoDoItem(mid) ? `<button class="btn ghost" id="reverMarco">Rever a animação do marco ${marcoDoItem(mid)}</button>` : ""}
-      <button class="btn" id="editIt">✎ Editar este mangá</button>`}
     </div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     root.querySelectorAll("[data-seen]").forEach(a => a.addEventListener("click", () => markSeen(a.dataset.seen)));
     const vi = root.querySelector("#visInfo"); if (vi) vi.onclick = () => { trocarPrivado(mid, !it.privado); closeModal(); };
+    // capa em tela cheia (na sua estante usa a capa Quad HD, quando tiver)
+    const ic = root.querySelector("#ifCapa"); if (ic) ic.onclick = () => { const h = !ui.visit && hdMem.get(it.id); telaCheia((h && h.t === it.capaHD && h.url) || capaCard(it) || it.cover); };
+    // notas dos visitantes: mostra as 2 mais recentes; "Ver mais notas" abre as outras e vira "Ver menos notas"
+    const vm = root.querySelector("#ifMais"); if (vm) vm.onclick = () => { const box = vm.closest(".ifnotas"), ab = box.classList.toggle("aberto"); vm.textContent = ab ? "Ver menos notas" : `Ver mais notas (${box.querySelectorAll(".ifviz.extra").length})`; };
     const rm2 = root.querySelector("#reverMarco"); if (rm2) rm2.onclick = () => mostrarMarco(marcoDoItem(mid));
     const ci = root.querySelector("#catInfo");
     if (ci) lerCatalogo(it.catId).then(c => completarSinopse(it.catId, c)).then(c => {
       if (!ci.isConnected) return;
       if (!c) { ci.innerHTML = navigator.onLine ? "" : `<div class="hint">Sem internet: gêneros e sinopse aparecem quando conectar.</div>`; return; }
       const idd = idadeDe(c);
-      ci.innerHTML = `${idd ? `<div class="idaderow">${seloIdade(idd)}<span>Classificação indicativa: <b>${idd === "Livre" ? "Livre para todos" : "não recomendado para menores de " + idd.replace("+", " anos")}</b></span></div>` : ""}
+      ci.innerHTML = `${idd ? `<div class="idaderow">${seloIdade(idd)}<span>${idd === "Livre" ? "Livre para todos" : "Não recomendado para menores de " + idd.replace("+", " anos")}</span></div>` : ""}
         ${(c.generos || []).length ? `<p class="gentxt">${c.generos.map(esc).join(" · ")}</p>` : ""}
-        <div class="infoanime" id="infoAnime"></div>
-        <div class="sinopse"><b>Sinopse</b>${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
-      preencherAnime(ci.querySelector("#infoAnime"), it.catId);
+        ${fichaSituacaoHTML(c)}
+        ${c.anime && c.anime.st ? animeHTML(c.anime) : ""}
+        <div class="sinopse">${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
     });
     const ed = root.querySelector("#editIt"); if (ed) ed.onclick = () => abrirFilho(openEditor, mid);
     const dn = root.querySelector("#denIt"); if (dn) dn.onclick = () => abrirFilho(openDenuncia, visit, mid, it);
@@ -2810,7 +2816,7 @@ function openInfo(mid) {
         } catch (e2) { ev.currentTarget.disabled = false; toast("Não foi possível agora. Verifique a internet."); }
       };
     }
-  }, { reabrir: () => openInfo(mid), chave: "info:" + mid });
+  }, { reabrir: () => openInfo(mid), chave: "info:" + mid, info: true });
 }
 
 // ---------- 👤 pessoas: seu perfil + busca ----------
