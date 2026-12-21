@@ -3230,11 +3230,55 @@ async function openObra(x) {
     inf.innerHTML = `${outros.length ? `<p class="obalt">${outros.map(esc).join(" · ")}</p>` : ""}
       ${idd ? `<div class="idaderow">${seloIdade(idd)}<span>${idd === "Livre" ? "Livre para todos" : "Não recomendado para menores de " + idd.replace("+", " anos")}</span></div>` : ""}
       ${(c.generos || []).length ? `<p class="gentxt">${c.generos.map(esc).join(" · ")}</p>` : ""}
-      ${fichaSituacaoHTML(c)}
+      <div id="obSit">${fichaSituacaoHTML(c)}</div>
       ${c.anime && c.anime.st ? animeHTML(c.anime) : ""}
       <div class="sinopse">${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
+    situacaoAoVivo(inf.querySelector("#obSit"), x, c);
     parecidosNaFicha(f, x, c);
   });
+}
+// ---------- obra que a rotina ainda não conferiu: situação (AniList) e último capítulo (lido na hora nos sites) ----------
+const SIT_AL = { RELEASING: "Publishing", FINISHED: "Finished", HIATUS: "On Hiatus", CANCELLED: "Discontinued" };
+const aoVivoCache = {};
+async function situacaoAoVivo(el, x, c) {
+  if (!el || !c) return;
+  const temSit = !!c.situacao, temCap = (c.capV || 0) >= 3 && c.capUlt;
+  if (temSit && temCap) return;
+  const chave = x.catId || c.alId || c.malId || c.titulo;
+  let r = aoVivoCache[chave];
+  const pinta = (buscando) => {
+    if (!el.isConnected) return;
+    const c2 = { ...c, situacao: c.situacao || (r && r.sit) || "", ...(temCap ? {} : { capUlt: (r && r.cap) || "", capUltEm: 0, capFreq: "", capV: 4 }) };
+    el.innerHTML = fichaSituacaoHTML(c2) + (buscando && !c2.capUlt && c2.situacao !== "Finished" ? `<div class="fsit fsitbusca"><div><span>Último capítulo:</span> <i>procurando…</i></div></div>` : "");
+  };
+  if (r) { pinta(false); return; }
+  r = { sit: "", cap: "" };
+  // 1) situação e total de capítulos (quando terminada) pelo AniList
+  const m = /^(al|mal)(\d+)$/.exec(x.catId || ""), arg = c.alId ? `id:${+c.alId}` : c.malId ? `idMal:${+c.malId}` : m ? (m[1] === "al" ? `id:${m[2]}` : `idMal:${m[2]}`) : "";
+  if (arg) try {
+    const j = await httpJSON("https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ query: `query{Media(${arg},type:MANGA){status chapters}}` }) });
+    const md = j && j.data && j.data.Media;
+    if (md) { r.sit = SIT_AL[md.status] || ""; if (md.status === "FINISHED" && md.chapters > 0) r.cap = String(md.chapters); }
+  } catch (e) {}
+  pinta(!temCap && !r.cap);
+  // 2) em andamento: último capítulo lido agora no Mangá Livre e no MangaFreak (só quando o nome no site bate com a obra)
+  if (!temCap && !r.cap && (r.sit || c.situacao) !== "Finished") {
+    const nomes = [...new Set([c.titulo, c.nomeEN, c.titulo2, c.nomePT, ...(Array.isArray(c.nomes) ? c.nomes : [])].filter(Boolean))].slice(0, 6);
+    const alvos = nomes.map(n => norm(n).replace(/[^a-z0-9]/g, "")).filter(n => n.length >= 3);
+    const bate = (t) => { const n = norm(t || "").replace(/[^a-z0-9]/g, ""); return !!n && alvos.some(a => n === a || ((n.includes(a) || a.includes(n)) && Math.min(n.length, a.length) / Math.max(n.length, a.length) >= 0.8)); };
+    let max = 0;
+    for (const st of SITES_LEITURA.filter(z => z.id === "ml" || z.id === "mf")) {
+      try {
+        const res = await buscarObra(st, nomes, fetchSite, httpSite);
+        const r0 = (res || []).find(o => bate(o.titulo) || bate(o.alt)); if (!r0) continue;
+        const cap = capitulosDaObra(await fetchSite(r0.href), r0.href).max;
+        if (cap > max) max = cap;
+      } catch (e) {}
+    }
+    if (max > 0) r.cap = String(max);
+  }
+  aoVivoCache[chave] = r;
+  pinta(false);
 }
 // ---------- "Parecidos com este": recomendações de leitores no AniList (até 10), no fim da ficha da obra ----------
 const parecidosCache = {};

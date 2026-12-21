@@ -1623,3 +1623,4 @@ button.gvrow:active{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 @media (hover:hover){ button.ifacao:hover,a.ifacao:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)} }
 .ifseta{width:22px;height:22px;flex:none;color:var(--ink)}
 .ifacoes .substconf{margin:0 16px 12px}
+.fsitbusca{margin-top:-2px}.fsitbusca i{color:var(--muted);font-weight:600}
