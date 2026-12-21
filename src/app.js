@@ -2169,7 +2169,7 @@ function openHistorico() {
         ${r.lista.length || r.antigos.length ? `<div class="hlista">${r.lista.map(o => `<div class="hrow">${capa(o.id, o.t)}<span class="tx">${esc((items.get(o.id) || {}).title || o.t || "")}<small>${o.n ? `cap. ${fmtCap(o.de || 0)} → ${fmtCap(o.para || 0)} · +${o.n}` : "Concluído no período"}</small></span>${o.fim ? `<span class="hfim">Concluído</span>` : ""}</div>`).join("")}
           ${r.antigos.map(it => `<div class="hrow">${capa(it.id, it.title)}<span class="tx">${esc(it.title)}<small class="hant">Antes do histórico: última leitura em ${new Date(it.lastReadAt).toLocaleDateString("pt-BR")}</small></span></div>`).join("")}</div>`
           : `<div class="nvazio">Nenhuma leitura neste período.</div>`}
-        ${ra ? `<button type="button" class="hretbt" id="hRet"><span class="tg">${ra}</span><span class="tx">Retrospectiva do ano<small>Seu ano de leitura numa imagem para compartilhar</small></span><span class="gvch"></span></button>` : ""}`;
+        ${ra ? `<button type="button" class="hretbt" id="hRet"><span class="tg">${ra}</span><span class="tx">Retrospectiva do ano<small>Seu ano de leitura em resumo</small></span><span class="gvch"></span></button>` : ""}`;
       const rb = corpo.querySelector("#hRet"); if (rb) rb.onclick = () => abrirRetrospectiva(ra);
     };
     root.querySelectorAll("[data-per]").forEach(b => b.onclick = () => { per = b.dataset.per; root.querySelectorAll("[data-per]").forEach(x => x.classList.toggle("on", x === b)); desenha(); });
@@ -2198,74 +2198,11 @@ async function abrirRetrospectiva(ano) {
       ${ln("Mais lido", d.mais ? `${d.mais.t} · ${d.mais.n} caps.` : "")}${ln("Gênero favorito", d.genero)}${ln("Melhor nota", d.melhor ? `${d.melhor.t} · ${fmtNota(d.melhor.nota)}` : "")}${ln("Mês mais forte", d.mes ? `${d.mes.nome} · ${d.mes.n} caps.` : "")}
       ${ano === 2026 ? `<p class="retobs">O histórico começou em dezembro de 2026, então este ano conta só daí em diante.</p>` : ""}
       <div class="rod2"><span class="logo"><span class="mark">ESTANTE</span> de mangás</span><span>${ano}</span></div>
-    </div><div class="reta"><button type="button" class="btn" data-n>Fechar</button><button type="button" class="btn primary" data-s>Compartilhar</button></div></div>`;
+    </div><div class="reta"><button type="button" class="btn" data-n>Fechar</button></div></div>`;
   bd.onclick = (e) => { if (e.target === bd) bd.remove(); };
   bd.querySelector("[data-n]").onclick = () => bd.remove();
-  bd.querySelector("[data-s]").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { await salvarRetro(d); } finally { b.disabled = false; } };
   document.body.appendChild(bd);
 }
-// desenha a retrospectiva numa imagem 1080×1920 (mesmo visual da tela)
-async function imagemRetro(d) {
-  try { await Promise.all([document.fonts.load("80px Bangers"), document.fonts.load("800 40px Inter"), document.fonts.load("600 40px Inter")]); } catch (e) {}
-  const W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  const g = cv.getContext("2d"), ink = "#141414", paper = "#f4efe5", card = "#fffdf8", muted = "#6d675d", red = "#e0312b", P = 70;
-  g.fillStyle = paper; g.fillRect(0, 0, W, H);
-  g.fillStyle = "rgba(20,20,20,.09)"; for (let y = 0; y < H; y += 44) for (let x = 0; x < W; x += 44) { g.beginPath(); g.arc(x + 4, y + 4, 3.2, 0, 7); g.fill(); }
-  g.lineWidth = 10; g.strokeStyle = ink; g.strokeRect(5, 5, W - 10, H - 10);
-  const etiqueta = (txt, x, y, size, ang, pad) => {
-    g.save(); g.font = `${size}px Bangers, Impact, sans-serif`; const w = g.measureText(txt).width + pad * 2, h = size * 1.12;
-    g.translate(x, y); g.rotate(ang);
-    g.fillStyle = ink; g.fillRect(size * .1, size * .1, w, h);
-    g.fillStyle = red; g.fillRect(0, 0, w, h); g.lineWidth = size * .07; g.strokeStyle = ink; g.strokeRect(0, 0, w, h);
-    g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(txt, pad, h / 2 + size * .06); g.restore();
-    return w;
-  };
-  g.textBaseline = "alphabetic";
-  etiqueta("SUA ESTANTE", P, 150, 112, -0.05, 26);
-  g.fillStyle = ink; g.font = "112px Bangers, Impact, sans-serif"; g.fillText("EM " + d.ano, P, 400);
-  let y = 470;
-  if (d.ap) { g.fillStyle = muted; g.font = "700 40px Inter, sans-serif"; g.fillText("@" + d.ap, P, y); y += 40; }
-  g.fillStyle = ink; g.font = "260px Bangers, Impact, sans-serif"; g.fillText(String(d.caps), P - 6, y + 230); y += 290;
-  g.font = "800 42px Inter, sans-serif"; g.fillText("capítulos lidos no ano", P, y); y += 50;
-  const bx = P, bw = W - P * 2, bh = 170;
-  g.fillStyle = card; g.fillRect(bx, y, bw, bh); g.lineWidth = 7; g.strokeStyle = ink; g.strokeRect(bx, y, bw, bh);
-  g.beginPath(); g.moveTo(bx + bw / 2, y); g.lineTo(bx + bw / 2, y + bh); g.stroke();
-  const cel = (x, n, txt) => { g.fillStyle = ink; g.font = "110px Bangers, Impact, sans-serif"; g.fillText(String(n), x + 34, y + 108); g.fillStyle = muted; g.font = "700 34px Inter, sans-serif"; g.fillText(txt, x + 34, y + 150); };
-  cel(bx, d.lidos, d.lidos === 1 ? "mangá lido" : "mangás lidos"); cel(bx + bw / 2, d.concl, d.concl === 1 ? "concluído" : "concluídos");
-  y += bh + 40;
-  const linhas = [["Mais lido", d.mais ? `${d.mais.t} · ${d.mais.n} caps.` : ""], ["Gênero favorito", d.genero], ["Melhor nota", d.melhor ? `${d.melhor.t} · ${fmtNota(d.melhor.nota)}` : ""], ["Mês mais forte", d.mes ? `${d.mes.nome} · ${d.mes.n} caps.` : ""]].filter(x => x[1]);
-  for (const [a, b] of linhas) {
-    g.fillStyle = "rgba(20,20,20,.18)"; g.fillRect(P, y, W - P * 2, 4); y += 72;
-    g.fillStyle = ink; g.font = "800 40px Inter, sans-serif"; g.fillText(a, P, y);
-    g.fillStyle = muted; g.font = "600 38px Inter, sans-serif"; let t = b; const maxW = W - P * 2 - g.measureText(a).width - 40;
-    while (g.measureText(t).width > maxW && t.length > 4) t = t.slice(0, -2).trimEnd() + "…";
-    g.textAlign = "right"; g.fillText(t, W - P, y); g.textAlign = "left"; y += 34;
-  }
-  const we = etiqueta("ESTANTE", P, H - 170, 70, -0.05, 18);
-  g.fillStyle = ink; g.font = "70px Bangers, Impact, sans-serif"; g.fillText("de mangás", P + we + 28, H - 98);
-  g.fillStyle = muted; g.font = "800 40px Inter, sans-serif"; g.textAlign = "right"; g.fillText(String(d.ano), W - P, H - 100); g.textAlign = "left";
-  return cv;
-}
-async function salvarRetro(d) {
-  const cv = await imagemRetro(d), nome = `Retrospectiva-${d.ano}.png`;
-  // 1º tenta abrir o compartilhar do aparelho (WhatsApp, Instagram…); onde não existir, salva a imagem
-  try {
-    const blob = await new Promise(r => cv.toBlob(r, "image/png"));
-    const arq = blob && new File([blob], nome, { type: "image/png" });
-    if (arq && navigator.canShare && navigator.canShare({ files: [arq] })) { await navigator.share({ files: [arq], title: `Sua estante em ${d.ano}` }); return; }
-  } catch (e) { if (e && e.name === "AbortError") return; }
-  if (isNativeApp) {
-    const FS = capPlugin("Filesystem");
-    try {
-      await FS.writeFile({ path: "EstanteMangas/" + nome, data: cv.toDataURL("image/png").split(",")[1], directory: "DOCUMENTS", recursive: true });
-      toast("Este aparelho não abre o compartilhar direto: a imagem foi salva em Documentos › EstanteMangas para você mandar de lá.", 7000);
-    } catch (e) { toast("Não consegui salvar a imagem neste aparelho.", 4000); }
-    return;
-  }
-  const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = nome;
-  document.body.appendChild(a); a.click(); a.remove(); toast("Imagem salva! Mande de onde ela foi salva.", 5000);
-}
-
 function openMenu() {
   const u = currentUser || {}, adm = isAdmin(u), ap = myProfile && myProfile.apelido;
   const row = (id, t, sub = "", extra = "") => `<button type="button" class="gvrow" id="${id}"><span class="tx">${t}${sub ? `<small>${sub}</small>` : ""}</span>${extra}<span class="gvch"></span></button>`;
@@ -3290,7 +3227,41 @@ async function openObra(x) {
       ${fichaSituacaoHTML(c)}
       ${c.anime && c.anime.st ? animeHTML(c.anime) : ""}
       <div class="sinopse">${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
+    parecidosNaFicha(f, x, c);
   });
+}
+// ---------- "Parecidos com este": recomendações de leitores no AniList (até 10), no fim da ficha da obra ----------
+const parecidosCache = {};
+async function parecidosDe(x, c) {
+  const m = /^(al|mal)(\d+)$/.exec(x.catId || ""), arg = c.alId ? `id:${+c.alId}` : c.malId ? `idMal:${+c.malId}` : m ? (m[1] === "al" ? `id:${m[2]}` : `idMal:${m[2]}`) : "";
+  if (!arg) return [];
+  if (parecidosCache[arg]) return parecidosCache[arg];
+  const j = await httpJSON("https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ query: `query{Media(${arg},type:MANGA){recommendations(sort:RATING_DESC,perPage:15){nodes{rating mediaRecommendation{id idMal type isAdult title{romaji english} coverImage{large} genres}}}}}` }) });
+  const nos = (((j && j.data && j.data.Media) || {}).recommendations || {}).nodes || [];
+  const lista = nos.filter(n => n && n.rating > 0 && n.mediaRecommendation && n.mediaRecommendation.type === "MANGA" && !n.mediaRecommendation.isAdult).slice(0, 10).map(n => {
+    const r = n.mediaRecommendation;
+    return { titulo: ((r.title && (r.title.english || r.title.romaji)) || "").trim(), capa: (r.coverImage && r.coverImage.large) || "", catId: r.idMal ? "mal" + r.idMal : "al" + r.id, g: generosPT(r.genres).slice(0, 2) };
+  }).filter(o => o.titulo);
+  return (parecidosCache[arg] = lista);
+}
+async function parecidosNaFicha(f, x, c) {
+  let lista = []; try { lista = await parecidosDe(x, c); } catch (e) {}
+  const mb = f.querySelector(".mbody"); if (!lista.length || !mb || !mb.isConnected || mb.querySelector(".obrapar")) return;
+  mb.insertAdjacentHTML("beforeend", `<div class="obrapar"><div class="gvtag"><span>PARECIDOS COM ESTE</span></div><p class="psub">Recomendados por leitores no AniList.</p>
+    <div class="prow">${lista.map((o, i) => `<button type="button" class="pit" data-par="${i}"><span class="pcapa">${o.capa ? `<img src="${esc(o.capa)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<i>${esc(o.titulo.slice(0, 1))}</i>`}${naEstante(o) ? `<span class="pest">Na estante</span>` : ""}</span><span class="pt">${esc(o.titulo)}</span>${o.g.length ? `<span class="pg">${esc(o.g.join(" · "))}</span>` : ""}</button>`).join("")}</div></div>`);
+  const row = mb.querySelector(".prow");
+  arrastarParaOLado(row);
+  row.addEventListener("click", (e) => { if (row.dataset.arrastou === "1") return; const b = e.target.closest("[data-par]"); if (b) openObra(lista[+b.dataset.par]); });
+}
+// no PC: clicar e arrastar com o mouse para o lado (no celular o dedo já desliza sozinho)
+function arrastarParaOLado(el) {
+  let x0 = 0, s0 = 0, ativo = false;
+  const fim = () => { if (!ativo) return; ativo = false; el.classList.remove("arrastando"); setTimeout(() => { el.dataset.arrastou = "0"; }, 0); };
+  el.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.button !== 0) return; ativo = true; x0 = e.clientX; s0 = el.scrollLeft; el.dataset.arrastou = "0"; });
+  el.addEventListener("pointermove", (e) => { if (!ativo) return; const dx = e.clientX - x0; if (Math.abs(dx) > 5) { el.dataset.arrastou = "1"; el.classList.add("arrastando"); } el.scrollLeft = s0 - dx; });
+  el.addEventListener("pointerup", fim); el.addEventListener("pointerleave", fim);
+  el.addEventListener("dragstart", (e) => e.preventDefault());
 }
 // catálogo a partir da chave (al123 / mal123), quando a obra ainda não está no catálogo do app
 async function catalogoPorChave(k) {
@@ -4361,7 +4332,7 @@ const GUIA = [
   ["Tema e Modo leve", "menu", "<ol><li>No menu ☰ › Aparência › <b>Tema</b>: Claro, Escuro ou Do sistema.</li><li>No menu ☰ › Aparência, o <b>Modo leve</b> deixa o app mais leve para aparelhos simples ou estantes grandes. Ao trocar, o app reinicia.</li><li>Valem só para o aparelho em que você escolheu.</li></ol>"],
   ["Aparência", "aparencia", "<ol><li>No botão de quadradinhos ao lado dos filtros.</li><li>Escolha cards por linha, tamanho do texto, tema e a abertura do app.</li></ol>"],
   ["Lixeira", "lixeira", "<ol><li>No menu ☰ › Sua estante › <b>Lixeira</b>.</li><li>O que você apagou fica lá por 30 dias e pode ser restaurado.</li><li>Para apagar de vez, use a lixeirinha do mangá ou <b>Esvaziar lixeira</b>.</li></ol>"],
-  ["Histórico de leitura", "menu", "<ol><li>No menu ☰ › Sua estante › <b>Histórico de leitura</b>.</li><li>Escolha o período: Este mês, 3 meses, 6 meses, Este ano ou Tudo.</li><li>Veja quantos capítulos leu, os mangás do período e os capítulos por mês.</li><li>De 1º de dezembro a 31 de janeiro aparece a <b>Retrospectiva do ano</b>, que você pode compartilhar como imagem.</li></ol>"],
+  ["Histórico de leitura", "menu", "<ol><li>No menu ☰ › Sua estante › <b>Histórico de leitura</b>.</li><li>Escolha o período: Este mês, 3 meses, 6 meses, Este ano ou Tudo.</li><li>Veja quantos capítulos leu, os mangás do período e os capítulos por mês.</li><li>De 1º de dezembro a 31 de janeiro aparece a <b>Retrospectiva do ano</b>, com o resumo do seu ano.</li></ol>"],
   ["Conta (senha, excluir)", "menu", "<ol><li>No menu ☰: <b>Trocar senha</b> e <b>Excluir minha conta</b>.</li><li>Excluir apaga a conta e todos os seus dados.</li></ol>"],
   ["Instalar e atualizar", "menu", "<ol><li>Quando sai uma versão nova, aparece um aviso no topo com o botão <b>Atualizar</b>: ele baixa, mostra a porcentagem e reabre o app sozinho.</li><li><b>iPhone:</b> abra danielnsantosdev.github.io/estante-mangas no Safari, toque em Compartilhar e em <b>Adicionar à Tela de Início</b>.</li></ol>"],
 ];

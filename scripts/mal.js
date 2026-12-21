@@ -218,11 +218,13 @@ async function capitulosNosSites(c) {
 // junta tudo: o que os sites mostram daqui + o que os aparelhos viram nos outros sites (capSites) + MangaDex (reserva)
 function ritmoDe(lista) {
   const datas = [...lista].filter(x => x.t).sort((a, b) => b.n - a.n).slice(0, 10).map(x => x.t).sort((a, b) => b - a);
-  const inter = []; for (let i = 0; i + 1 < datas.length; i++) inter.push((datas[i] - datas[i + 1]) / 864e5);
+  // intervalos entre capítulos (os do mesmo dia não contam: o site às vezes sobe vários juntos)
+  const inter = []; for (let i = 0; i + 1 < datas.length; i++) { const d = (datas[i] - datas[i + 1]) / 864e5; if (d >= 1) inter.push(d); }
   if (inter.length < 3) return "";
-  const o = [...inter].sort((a, b) => a - b), med = o[Math.floor(o.length / 2)], q1 = o[Math.floor(o.length / 4)], q3 = o[Math.floor(o.length * 3 / 4)];
+  // o ritmo é o intervalo "normal" (o quartil de baixo): as pausas do autor (uma semana sem capítulo) não viram outro ritmo
+  const o = [...inter].sort((a, b) => a - b), q1 = o[Math.floor(o.length / 4)], q3 = o[Math.floor(o.length * 3 / 4)];
   if (q3 > 3 * Math.max(q1, 1) && q3 - q1 > 14) return "irr";
-  return med <= 10 ? "sem" : med <= 20 ? "quin" : med <= 40 ? "men" : "irr";
+  return q1 <= 10 ? "sem" : q1 <= 20 ? "quin" : q1 <= 40 ? "men" : "irr";
 }
 async function ritmoCapitulos(c, docId, mid, aparelhos) {
   const fontes = await capitulosNosSites(c);   // { ml: [{n,t}], mf: [...] }
@@ -400,9 +402,9 @@ const precisa = (c) => {
   }
   // último capítulo, data e ritmo de lançamento (uma vez por dia)
   const aparelhos = {}; (await db.collection("capSites").get()).docs.forEach(x => aparelhos[x.id] = x.data() || {});
-  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.capV || 0) < 3 || Date.now() - (c.capEm || 0) > 6 * 3600e3; }).slice(0, 15)) {
+  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.capV || 0) < 4 || Date.now() - (c.capEm || 0) > 6 * 3600e3; }).slice(0, 15)) {
     const c = d.data() || {}, mid = c.malId || (/^mal(\d+)$/.exec(d.id) || [])[1] || 0;
-    try { const r = await ritmoCapitulos(c, d.id, mid, aparelhos[d.id]); r.capV = 3; await d.ref.set(r, { merge: true }); console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"}) fontes ${JSON.stringify(r.capFontes || {})}`); }
+    try { const r = await ritmoCapitulos(c, d.id, mid, aparelhos[d.id]); r.capV = 4; await d.ref.set(r, { merge: true }); console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"}) fontes ${JSON.stringify(r.capFontes || {})}`); }
     catch (e) { console.log(d.id + " (capítulos): " + e.message); }
   }
   console.log(`Catálogo: ${snap.size} obras; ${n} conferidas no MyAnimeList.`);
