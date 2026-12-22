@@ -236,7 +236,10 @@ async function mangaUpdates(c) {
   if (!id) return null;
   const sr = await muJSON("/series/" + id);
   const status = String(sr.status || "");
-  return { muId: id, ultimo: Number(sr.latest_chapter) || 0, completo: !!sr.completed, temporadas: /season\s*\d|\bS\d+\s*:/i.test(status) };
+  // quase toda obra coreana lista temporadas no status, mas o "último capítulo" dele costuma ser o total.
+  // Só desconfia quando o último é bem menor que o total escrito no status (ex.: Gosu: 231 no total, último 145 = da temporada 2)
+  const ultimo = Number(sr.latest_chapter) || 0, total = Number((status.match(/(\d+)\s*Chapters/i) || [])[1]) || 0;
+  return { muId: id, ultimo, completo: !!sr.completed, temporadas: total > 0 && ultimo > 0 && ultimo < total * 0.8 };
 }
 // junta tudo: o que os sites mostram daqui + o que os aparelhos viram nos outros sites (capSites) + MangaDex (reserva)
 function ritmoDe(lista) {
@@ -438,9 +441,9 @@ const precisa = (c) => {
   // último capítulo, data e ritmo de lançamento (uma vez por dia)
   const aparelhos = {}; (await db.collection("capSites").get()).docs.forEach(x => aparelhos[x.id] = x.data() || {});
   const confAtual = {};
-  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.capV || 0) < 5 || Date.now() - (c.capEm || 0) > 6 * 3600e3; }).sort((a, b) => ((a.data() || {}).capV || 0) - ((b.data() || {}).capV || 0)).slice(0, 15)) {
+  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.capV || 0) < 6 || Date.now() - (c.capEm || 0) > 6 * 3600e3; }).sort((a, b) => ((a.data() || {}).capV || 0) - ((b.data() || {}).capV || 0)).slice(0, 15)) {
     const c = d.data() || {}, mid = c.malId || (/^mal(\d+)$/.exec(d.id) || [])[1] || 0;
-    try { const r = await ritmoCapitulos(c, d.id, mid, aparelhos[d.id]); r.capV = 5; await d.ref.set(r, { merge: true }); confAtual[d.id] = r.capConf ? { t: c.titulo || c.nomeEN || d.id, ...r.capConf } : null; console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"}) fontes ${JSON.stringify(r.capFontes || {})}`); }
+    try { const r = await ritmoCapitulos(c, d.id, mid, aparelhos[d.id]); r.capV = 6; await d.ref.set(r, { merge: true }); confAtual[d.id] = r.capConf ? { t: c.titulo || c.nomeEN || d.id, ...r.capConf } : null; console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"}) fontes ${JSON.stringify(r.capFontes || {})}`); }
     catch (e) { console.log(d.id + " (capítulos): " + e.message); }
   }
   // lista de conferência (só o administrador vê, no Laboratório)
