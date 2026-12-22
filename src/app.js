@@ -2658,11 +2658,11 @@ function alertaFinal() {
 
 // comentário na estante de alguém: coberto quando a pessoa está à frente de você nessa obra (sem chave: sempre protegido)
 function comentarioHTML(it, visit) {
-  if (!it.comentario) return `<div class="comment"><span class="hint">Sem comentário.</span></div>`;
+  if (!it.comentario) return `<div class="comment"><span class="hint">Sem resenha.</span></div>`;
   const txt = esc(it.comentario);
   if (visit) {
     const mc = meuCapDe({ c: it.catId, t: it.title }), dela = Number(it.chapter) || 0;
-    if (mc != null && dela > mc) return `<div class="comment cspo fspo2" role="button" tabindex="0"><b>Comentário de quem está no cap. ${fmtCap(dela)}</b><small>Você está no ${fmtCap(mc)}. Toque para ver.</small><span class="t">${txt}</span></div>`;
+    if (mc != null && dela > mc) return `<div class="comment cspo fspo2" role="button" tabindex="0"><b>Resenha de quem está no cap. ${fmtCap(dela)}</b><small>Você está no ${fmtCap(mc)}. Toque para ver.</small><span class="t">${txt}</span></div>`;
   }
   return `<div class="comment">${txt}</div>`;
 }
@@ -2692,6 +2692,7 @@ function openInfo(mid) {
         <div class="iflin"><span>Nota</span><b>${nota ? fmtNota(nota) : "—"}</b></div>
         <div class="iflin"><span>Capítulo</span><b>${fmtCap(it.chapter)}${n0 != null ? ` <small>· ${n0 ? n0 + (n0 === 1 ? " acumulado" : " acumulados") + ` (último: ${fmtCap(chk[mid].latest)})` : "em dia"}</small>` : ""}</b></div>
         <div class="iflin"><span>Status</span><b>${STATUS[stOf(it)].label}</b></div>
+        <div class="iflin ifres"><span>${visit ? "Resenha de " + esc(visit.apelido || "") : "Sua resenha"}</span></div>
         ${comentarioHTML(it, visit)}</div>
       <div class="ifsec ifnotas"><div class="ifthead"><div class="gvtag"><span>NOTAS DOS VISITANTES</span></div>${lista.length ? `<small>média ${fmtNota(m)}</small>` : ""}</div>
         ${lista.length ? lista.map((v, i) => `<div class="ifviz ${i >= 2 ? "extra" : ""}" data-uid="${esc(v.uid)}">@${esc(v.apelido || "?")}<span>★ ${fmtNota(parseNota(v.nota))}${!visit ? `<button type="button" class="mini ifrm" data-rm="${esc(v.uid)}" title="Remover esta nota">✕</button>` : ""}</span></div>`).join("")
@@ -3177,6 +3178,7 @@ function fichaSituacaoHTML(c) {
     const dias = c.capUltEm ? (Date.now() - c.capUltEm) / 864e5 : 0;
     if (c.capUltEm && dias >= (LIMITE_PARADA[c.capFreq] || 61)) notas.push(`Sem capítulo novo há ${tempoDesde(c.capUltEm)}.`);
   }
+  if (ult && Number(c.capOutros) > Number(c.capUlt)) notas.push(`Em outros idiomas já saiu o cap. ${fmtCap(Number(c.capOutros))}.`);
   return `<div class="fsit">${txt ? `<div><span>Situação:</span> <b>${txt}</b></div>` : ""}${ult ? `<div><span>Último capítulo:</span> <b>${esc(ult)}${sit === "Finished" ? " (final)" : ""}</b></div>` : ""}${notas.length ? `<div class="fnota">${esc(notas.join(" "))}</div>` : ""}</div>`;
 }
 async function openObra(x) {
@@ -4378,6 +4380,7 @@ function openLab() {
       ${sec("Sites de leitura")}
       ${bt("labSites", "🔎", "Testar a busca nos sites", "Procura “One Piece” em cada site")}
       <div id="labSitesRes" class="hint"></div>
+      ${bt("labConf", "📋", "Conferência do último capítulo", "Obras em que o português e o MangaUpdates não batem")}
       ${sec("Avisos")}
       ${bt("labUpd", "📦", "Aviso de atualização", "Simulação: não baixa nada")}
     </div>`, (root) => {
@@ -4414,6 +4417,23 @@ function openLab() {
       }
     };
     root.querySelector("#labUpd").onclick = () => { closeModal(); setTimeout(simularAviso, 260); };
+    root.querySelector("#labConf").onclick = () => abrirFilho(openLabConf);
+  });
+}
+// lista feita pela rotina: diferença de mais de 10 capítulos, status que não bate ou MangaUpdates contando por temporada
+function openLabConf() {
+  openModal(`
+    <div class="mhead"><h2>Conferência do último capítulo</h2><button type="button" class="icon-btn" data-x>✕</button></div>
+    <div class="mbody"><p class="hint">Carregando…</p></div>`, async (root) => {
+    root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
+    const body = root.querySelector(".mbody");
+    try {
+      const d = await getDoc(doc(db, "admin", "conferencia"));
+      const l = (d.exists() && d.data().obras) || [];
+      body.innerHTML = l.length ? `<p class="hint">${l.length} obra${l.length === 1 ? "" : "s"} para conferir. Atualizada pela rotina ${d.data().em ? tempoDesde(d.data().em) + " atrás" : ""}.</p>`
+        + l.map(o => `<div class="confit"><b>${esc(o.t || o.id)}</b>${(o.motivos || []).map(m => `<small>${esc(m)}</small>`).join("")}</div>`).join("")
+        : `<p class="hint">Nenhuma obra para conferir agora.</p>`;
+    } catch (e) { body.innerHTML = `<p class="hint">Não deu para abrir a lista (${esc(String(e && e.message || e))}).</p>`; }
   });
 }
 function openLabCorte() {

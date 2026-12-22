@@ -229,6 +229,10 @@ service cloud.firestore {
     }
 
     // ---------- ranking (calculado todo dia 1 pelo GitHub; o app só lê) ----------
+    // lista de conferência do último capítulo (escrita pela rotina; só o administrador lê)
+    match /admin/{id} {
+      allow read: if admin();
+    }
     match /ranking/{id} {
       allow read: if acesso();
       allow write: if false;

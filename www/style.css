@@ -1624,3 +1624,11 @@ button.gvrow:active{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .ifseta{width:22px;height:22px;flex:none;color:var(--ink)}
 .ifacoes .substconf{margin:0 16px 12px}
 .fsitbusca{margin-top:-2px}.fsitbusca i{color:var(--muted);font-weight:600}
+/* ⓘ: textos e etiquetas maiores, resenha igual ao Status */
+.ifsec .gvtag span{font-size:17.5px;letter-spacing:1.5px;padding:4px 8px 2px}
+.iflin{font-size:15.5px;padding:12px 0}
+.iflin b small{font-size:13.5px}
+.ifsec .comment:not(.cspo){font-size:15px;padding-top:2px}
+.iflin.ifres{padding-bottom:4px}
+.confit{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--ink) 16%,transparent);font-size:14px}
+.confit small{color:var(--muted);font-weight:600;font-size:12.5px}

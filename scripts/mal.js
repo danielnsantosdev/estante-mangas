@@ -215,6 +215,29 @@ async function capitulosNosSites(c) {
   }
   return out;
 }
+// MangaUpdates: segunda fonte (lançamentos do mundo todo, quase sempre em inglês). Só aceita a obra com o mesmo nome.
+async function muJSON(path, body) {
+  await espera(1100);
+  const r = await fetch("https://api.mangaupdates.com/v1" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) } : { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("MangaUpdates http " + r.status);
+  return r.json();
+}
+async function mangaUpdates(c) {
+  const nomes = [...new Set([c.nomeEN, c.titulo, c.titulo2, c.nomePT, ...(Array.isArray(c.nomes) ? c.nomes : [])].filter(Boolean))];
+  const alvos = nomes.map(n => normNome(n).replace(/ /g, "")).filter(n => n.length >= 2);
+  let id = c.muId || 0;
+  if (!id) {
+    for (const n of nomes.slice(0, 3)) {
+      const s = await muJSON("/series/search", { search: n, perpage: 8 });
+      const ok = (s.results || []).find(x => [x.hit_title, x.record && x.record.title].some(t => alvos.includes(normNome(t).replace(/ /g, ""))));
+      if (ok) { id = ok.record.series_id; break; }
+    }
+  }
+  if (!id) return null;
+  const sr = await muJSON("/series/" + id);
+  const status = String(sr.status || "");
+  return { muId: id, ultimo: Number(sr.latest_chapter) || 0, completo: !!sr.completed, temporadas: /season\s*\d|\bS\d+\s*:/i.test(status) };
+}
 // junta tudo: o que os sites mostram daqui + o que os aparelhos viram nos outros sites (capSites) + MangaDex (reserva)
 function ritmoDe(lista) {
   const datas = [...lista].filter(x => x.t).sort((a, b) => b.n - a.n).slice(0, 10).map(x => x.t).sort((a, b) => b - a);
@@ -233,18 +256,30 @@ async function ritmoCapitulos(c, docId, mid, aparelhos) {
     const hn = Array.isArray(v.hn) ? v.hn : [], he = Array.isArray(v.he) ? v.he : [];
     fontes[sid] = hn.length ? hn.map((n, i) => ({ n, t: he[i] || null })) : [{ n: v.n, t: v.em || null }];
   }
+  // 1º o português (Mangá Livre, MangaFreak e os sites que os aparelhos leem): vale o MAIOR número
+  // 2º o MangaUpdates (sempre comparado); 3º o MangaDex, só se não houver nenhum dos dois
   let mdId = c.mdId || "";
-  if (!Object.keys(fontes).length) { const md = await capitulosMangaDex(c, docId, mid).catch(() => ({ lista: [] })); mdId = md.mdId || mdId; if (md.lista.length) fontes.mdx = md.lista; }
+  const mu = await mangaUpdates(c).catch(e => { console.log(docId + " (MangaUpdates): " + e.message); return null; });
+  const muOk = mu && mu.ultimo > 0 && !mu.temporadas;
+  const temPT = Object.keys(fontes).length > 0;
+  if (!temPT && muOk) fontes.mu = [{ n: mu.ultimo, t: null }];
+  if (!temPT && !muOk) { const md = await capitulosMangaDex(c, docId, mid).catch(() => ({ lista: [] })); mdId = md.mdId || mdId; if (md.lista.length) fontes.mdx = md.lista; }
   const ultimos = Object.fromEntries(Object.entries(fontes).map(([k, l]) => [k, Math.max(...l.map(x => x.n))]));
-  const vals = Object.values(ultimos); if (!vals.length) return { capEm: Date.now(), capFontes: {} };
-  const cont = {}; vals.forEach(v => cont[v] = (cont[v] || 0) + 1);
-  const iguais = Object.keys(cont).filter(k => cont[k] >= 2).map(Number);
-  const ult = iguais.length ? Math.max(...iguais) : Math.max(...vals);
+  const vals = Object.values(ultimos);
+  // conferência: diferença de mais de 10 capítulos, status que não bate ou MangaUpdates contando por temporada
+  const pt = temPT ? Math.max(...vals) : 0, conf = [];
+  if (temPT && muOk && Math.abs(mu.ultimo - pt) > 10) conf.push(`diferença: português ${pt}, MangaUpdates ${mu.ultimo}`);
+  if (mu && mu.temporadas) conf.push(`MangaUpdates conta por temporada (${mu.ultimo || "?"}): número dele ignorado`);
+  if (mu && ["Finished", "Publishing"].includes(c.situacao) && mu.completo !== (c.situacao === "Finished")) conf.push(`status: aqui ${c.situacao}, MangaUpdates ${mu.completo ? "completo" : "em andamento"}`);
+  const extra = { muId: mu ? mu.muId : (c.muId || 0), muUlt: mu ? mu.ultimo : 0, capConf: conf.length ? { motivos: conf, pt, mu: mu ? mu.ultimo : 0, em: Date.now() } : null,
+    capOutros: temPT && muOk && mu.ultimo - pt > 10 ? mu.ultimo : 0 };
+  if (!vals.length) return { capEm: Date.now(), capFontes: {}, ...extra };
+  const ult = Math.max(...vals);
   // data do último: a mais antiga entre as fontes que têm esse capítulo; sem data, o dia em que foi visto pela 1ª vez
   const datas = Object.values(fontes).flatMap(l => l.filter(x => x.n === ult && x.t).map(x => x.t));
   const ultEm = datas.length ? Math.min(...datas) : (String(c.capUlt) === String(ult) && c.capUltEm ? c.capUltEm : Date.now());
   const melhor = Object.values(fontes).sort((a, b) => b.filter(x => x.t).length - a.filter(x => x.t).length)[0] || [];
-  return { ...(mdId ? { mdId } : {}), capUlt: String(ult), capUltEm: ultEm, capFreq: ritmoDe(melhor), capFontes: ultimos, capEm: Date.now() };
+  return { ...(mdId ? { mdId } : {}), capUlt: String(ult), capUltEm: ultEm, capFreq: ritmoDe(melhor), capFontes: ultimos, capEm: Date.now(), ...extra };
 }
 // obra que entrou só pelo MangaDex (ou sem o número do MAL): procura no MyAnimeList pelo nome e só aceita
 // quando um dos nomes da obra bate com o título, o nome em inglês ou os sinônimos da página do MAL
@@ -402,11 +437,18 @@ const precisa = (c) => {
   }
   // último capítulo, data e ritmo de lançamento (uma vez por dia)
   const aparelhos = {}; (await db.collection("capSites").get()).docs.forEach(x => aparelhos[x.id] = x.data() || {});
-  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.capV || 0) < 4 || Date.now() - (c.capEm || 0) > 6 * 3600e3; }).slice(0, 15)) {
+  const confAtual = {};
+  for (const d of docs2.filter(d => { const c = d.data() || {}; return (c.capV || 0) < 5 || Date.now() - (c.capEm || 0) > 6 * 3600e3; }).sort((a, b) => ((a.data() || {}).capV || 0) - ((b.data() || {}).capV || 0)).slice(0, 15)) {
     const c = d.data() || {}, mid = c.malId || (/^mal(\d+)$/.exec(d.id) || [])[1] || 0;
-    try { const r = await ritmoCapitulos(c, d.id, mid, aparelhos[d.id]); r.capV = 4; await d.ref.set(r, { merge: true }); console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"}) fontes ${JSON.stringify(r.capFontes || {})}`); }
+    try { const r = await ritmoCapitulos(c, d.id, mid, aparelhos[d.id]); r.capV = 5; await d.ref.set(r, { merge: true }); confAtual[d.id] = r.capConf ? { t: c.titulo || c.nomeEN || d.id, ...r.capConf } : null; console.log(`${d.id}: último cap. ${r.capUlt || "—"} (${r.capFreq || "?"}) fontes ${JSON.stringify(r.capFontes || {})}`); }
     catch (e) { console.log(d.id + " (capítulos): " + e.message); }
   }
+  // lista de conferência (só o administrador vê, no Laboratório)
+  const lista = [];
+  for (const d of docs2) { const c = d.data() || {}; const v = d.id in confAtual ? confAtual[d.id] : (c.capConf ? { t: c.titulo || c.nomeEN || d.id, ...c.capConf } : null); if (v) lista.push({ id: d.id, ...v }); }
+  lista.sort((a, b) => (b.em || 0) - (a.em || 0));
+  await db.doc("admin/conferencia").set({ obras: lista.slice(0, 300), em: Date.now() });
+  console.log(`Conferência: ${lista.length} obras na lista.`);
   console.log(`Catálogo: ${snap.size} obras; ${n} conferidas no MyAnimeList.`);
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
