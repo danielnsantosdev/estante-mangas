@@ -396,14 +396,14 @@ function safeCover(c) {
 // ---------- tags (opcionais, de 0 a 6 por mangá) ----------
 const TAG_MAX = 6;
 const TAG_GRUPOS = [
-  { n: "História", c: "#1f9d55", t: ["Boa história", "História mediana", "História fraca", "Reviravoltas", "Final marcante", "Final ruim"] },
-  { n: "Ritmo", c: "#2563eb", t: ["Avança rápido", "Ritmo lento", "Enrolado", "Viciante", "Repetitivo", "Muito diálogo"] },
-  { n: "Personagens", c: "#c48a00", t: ["MC foda", "MC inteligente", "MC chato", "MC amadurece", "Do zero ao topo", "Desenvolvimento de personagem", "Vilão marcante", "Bons secundários", "Sem mocinho"] },
-  { n: "Lutas", c: "#ea580c", g: ["Ação", "Artes marciais"], t: ["Lutas épicas", "Lutas táticas", "Lutas arrastadas", "Lutas fracas"] },
-  { n: "Cara da obra", c: "#e0312b", g: ["Ação", "Terror", "Mistério", "Suspense", "Psicológico", "Thriller"], t: ["Violento", "Psicológico", "Épico", "Estratégico", "Tenso", "Assustador"] },
+  { n: "História", c: "#1f9d55", t: ["Obra-prima", "Boa história", "História mediana", "História fraca", "Reviravoltas", "Final marcante", "Final ruim"] },
+  { n: "Ritmo", c: "#2563eb", t: ["Avança rápido", "Ritmo equilibrado", "Ritmo lento", "Enrolado", "Viciante", "Repetitivo", "Muito diálogo"] },
+  { n: "Personagens", c: "#c48a00", t: ["MC foda", "MC inteligente", "MC chato", "MC amadurece", "Do zero ao topo", "Desenvolvimento de personagem", "MC anti-herói", "MC frio e calculista", "Vilão marcante", "Bons secundários", "Elenco carismático", "Personagens rasos", "Sem mocinho"] },
+  { n: "Lutas", c: "#ea580c", g: ["Ação", "Artes marciais"], t: ["Lutas épicas", "Boas lutas", "Lutas táticas", "Lutas arrastadas", "Lutas fracas"] },
+  { n: "Cara da obra", c: "#e0312b", g: ["Ação", "Terror", "Mistério", "Suspense", "Psicológico", "Thriller"], t: ["Ação frenética", "Bem movimentada", "Violento", "Psicológico", "Épico", "Estratégico", "Política", "Tenso", "Assustador", "Realista", "Exagerado", "Descontraído", "Relaxante"] },
   { n: "Arte e mundo", c: "#7c3aed", g: ["Fantasia", "Aventura", "Ficção científica", "Sobrenatural"], t: ["Arte bonita", "Arte feia", "Mundo incrível", "Mundo genérico"] },
-  { n: "Emoção", c: "#0e9f9a", g: ["Drama", "Comédia", "Slice of Life", "Cotidiano"], t: ["Emocionante", "Triste", "Trágico", "Me fez chorar", "Leve e divertido", "Hilário"] },
-  { n: "Romance", c: "#db2777", g: ["Romance"], t: ["Romance lento", "Romance rápido", "Casal com química", "Triângulo amoroso"] },
+  { n: "Emoção", c: "#0e9f9a", g: ["Drama", "Comédia", "Slice of Life", "Cotidiano"], t: ["Emocionante", "Triste", "Trágico", "Me fez chorar", "Drama pesado", "Drama leve", "Leve e divertido", "Hilário"] },
+  { n: "Romance", c: "#db2777", g: ["Romance"], t: ["Romance lento", "Romance rápido", "Romance maduro", "Casal com química", "Triângulo amoroso"] },
   { n: "Esporte", c: "#8a4b12", g: ["Esportes", "Esporte"], t: ["Trabalho em equipe", "Inspirador", "Rivalidade forte", "Jogos eletrizantes"] },
 ];
 const TAG_COR = {}; TAG_GRUPOS.forEach(g => g.t.forEach(t => TAG_COR[t] = g.c));
@@ -5368,7 +5368,7 @@ $("#grid").addEventListener("click", (e) => {
       e.preventDefault(); const href = btn.getAttribute("href");
       // Manga Dash não abre dentro do app no PC: vai direto para o navegador do computador (Chrome)
       const site = SITES_LEITURA.find(x => String(href || "").startsWith(x.url));
-      if (site && BARRAM_NO_PC.includes(site.id)) { window.open(href, "_blank"); markSeen(id); return; }
+      if (window.estanteNative && site && BARRAM_NO_PC.includes(site.id)) { window.open(href, "_blank"); markSeen(id); return; }   // só no PC; no celular abre no app
       (async () => {
         const ok = await abrirLeitor(id, href);
         if (!ok) window.open(href, "_blank");
