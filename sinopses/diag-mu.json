@@ -1,0 +1,860 @@
+{
+ "em": "2026-12-22T16:17:33.418Z",
+ "total": 45,
+ "obras": [
+  {
+   "id": "mal11",
+   "titulo": "NARUTO",
+   "situacao": "Finished",
+   "capUlt": "700",
+   "pt": 700,
+   "fontes": {
+    "mf": 700,
+    "ml": 80
+   },
+   "mu": {
+    "id": 17360452316,
+    "titulo": "Naruto",
+    "ultimo": 700,
+    "completo": true,
+    "status": "72 Volumes (Complete) 24 Combini-ban Volumes (Complete)",
+    "atualizado": "November 27th, 2026 4:33pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal112268",
+   "titulo": "Sono Bisque Doll wa Koi wo Suru",
+   "situacao": "Finished",
+   "capUlt": "116",
+   "pt": 116,
+   "fontes": {
+    "mf": 116
+   },
+   "mu": {
+    "id": 13952982910,
+    "titulo": "Sono Bisque Doll wa Koi o Suru",
+    "ultimo": 115,
+    "completo": true,
+    "status": "15 Volumes (Complete) ",
+    "atualizado": "August 5th, 2026 2:14am PDT"
+   },
+   "dif": -1
+  },
+  {
+   "id": "mal112589",
+   "titulo": "Tonikaku Kawaii",
+   "situacao": "Publishing",
+   "capUlt": "369",
+   "pt": 369,
+   "fontes": {
+    "mf": 369
+   },
+   "mu": {
+    "id": 47897284496,
+    "titulo": "Fly Me to the Moon",
+    "ultimo": 243,
+    "completo": true,
+    "status": "90 Chapters + Prologue (Complete) S1: 47 Chapters (1-47) S2: 25 Chapters (48-72) S3: 18 Chapters (73-90)",
+    "atualizado": "February 3rd, 2026 9:05pm PST"
+   },
+   "dif": -126
+  },
+  {
+   "id": "mal112807",
+   "titulo": "Boku no Kokoro no Yabai Yatsu",
+   "situacao": "Finished",
+   "capUlt": "199",
+   "pt": 199,
+   "fontes": {
+    "md": 191,
+    "mf": 199,
+    "ap_md": 191
+   },
+   "mu": {
+    "id": 9143777514,
+    "titulo": "Boku no Kokoro no Yabai Yatsu",
+    "ultimo": 199,
+    "completo": true,
+    "status": "14 Volumes (Complete)",
+    "atualizado": "November 17th, 2026 1:46am PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal117840",
+   "titulo": "Ase to Sekken",
+   "situacao": "Finished",
+   "capUlt": "83",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 52840794953,
+    "titulo": "Ase to Sekken",
+    "ultimo": 97,
+    "completo": true,
+    "status": "11 Volumes (Complete)",
+    "atualizado": "December 18th, 2026 12:06pm PST"
+   }
+  },
+  {
+   "id": "mal118196",
+   "titulo": "Kawaii dake ja Nai Shikimori-san",
+   "situacao": "Finished",
+   "capUlt": "178",
+   "pt": 178,
+   "fontes": {
+    "mf": 178
+   },
+   "mu": {
+    "id": 11880466295,
+    "titulo": "Kawaii Dake ja nai Shikimori-san",
+    "ultimo": 178,
+    "completo": true,
+    "status": "20 Volumes (Complete)",
+    "atualizado": "October 25th, 2025 8:29pm PDT"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal118803",
+   "titulo": "Fechippuru: Bokura no Junsui na Koi",
+   "situacao": "Finished",
+   "capUlt": "39.5",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 17850042122,
+    "titulo": "Fechippuru - Bokura no Junsui na Koi",
+    "ultimo": 124,
+    "completo": true,
+    "status": "9 Volumes (Complete) S1: 73 Chapters (1-73) S2: 72 Chapters (74-145) ",
+    "atualizado": "September 16th, 2026 9:01am PDT"
+   }
+  },
+  {
+   "id": "mal120367",
+   "titulo": "Futari Ashita mo Sorenari ni",
+   "situacao": "Finished",
+   "capUlt": "87.5",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 54166680352,
+    "titulo": "Futari Ashitamo Sorenarini",
+    "ultimo": 1,
+    "completo": true,
+    "status": "5 Volumes (Complete)",
+    "atualizado": "June 28th, 2026 11:05pm PDT"
+   }
+  },
+  {
+   "id": "mal121496",
+   "titulo": "Na Honjaman Level Up",
+   "situacao": "Finished",
+   "capUlt": "200",
+   "pt": 200,
+   "fontes": {
+    "mf": 200,
+    "ml": 200
+   },
+   "mu": {
+    "id": 15180124327,
+    "titulo": "Solo Leveling",
+    "ultimo": 201,
+    "completo": true,
+    "status": "200 Chapters + Prologue (Complete) 15 Volumes (Complete) S1: Prologue + 110 Chapters (1-110) S2: 69 Chapters (111-179) E",
+    "atualizado": "December 19th, 2026 12:50pm PST"
+   },
+   "dif": 1
+  },
+  {
+   "id": "mal122305",
+   "titulo": "One Piece Academy",
+   "situacao": "Publishing",
+   "capUlt": "1202",
+   "pt": 1202,
+   "fontes": {
+    "mf": 1202
+   },
+   "mu": {
+    "id": 15967490973,
+    "titulo": "One Piece Gakuen",
+    "ultimo": 5,
+    "completo": false,
+    "status": "11 Volumes (Ongoing)",
+    "atualizado": "September 14th, 2026 9:28am PDT"
+   },
+   "dif": -1197
+  },
+  {
+   "id": "mal122663",
+   "titulo": "Sinui Tap",
+   "situacao": "Publishing",
+   "capUlt": "",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 13015731700,
+    "titulo": "Tower of God",
+    "ultimo": 235,
+    "completo": false,
+    "status": "652 Chapters (Ongoing) 20 Volumes (Ongoing) S1: 78 Chapters + Prologue S2: 337 Chapters + Prologue S3: 235 Chapters ",
+    "atualizado": "November 6th, 2026 9:33am PST"
+   }
+  },
+  {
+   "id": "mal13",
+   "titulo": "ONE PIECE",
+   "situacao": "Publishing",
+   "capUlt": "1202",
+   "pt": 1202,
+   "fontes": {
+    "mf": 1202,
+    "ml": 1188,
+    "md": 1201,
+    "ap_md": 1201
+   },
+   "mu": {
+    "id": 55099564912,
+    "titulo": "One Piece",
+    "ultimo": 1202,
+    "completo": false,
+    "status": "116 Volumes (Ongoing) ",
+    "atualizado": "November 23rd, 2026 4:47pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal132214",
+   "titulo": "Jeonjijeok Dokja Sijeom",
+   "situacao": "Publishing",
+   "capUlt": "320",
+   "pt": 320,
+   "fontes": {
+    "mf": 320,
+    "ml": 305,
+    "md": 320,
+    "ap_md": 320
+   },
+   "mu": {
+    "id": 50369844984,
+    "titulo": "Omniscient Reader",
+    "ultimo": 320,
+    "completo": false,
+    "status": "Prologue + 317 Chapters + S1 Review (Ongoing) 20 Volumes (Ongoing) S1: Prologue + 311 Chapters + Review (1-311) S2: 6 Ch",
+    "atualizado": "December 15th, 2026 6:31pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal132247",
+   "titulo": "Gwihwanjaui Mabeobeun Teukbyeolhaeya Hamnida",
+   "situacao": "Finished",
+   "capUlt": "269",
+   "pt": 269,
+   "fontes": {
+    "mf": 269,
+    "ly": 269,
+    "ap_ly": 269
+   },
+   "mu": {
+    "id": 1675287010,
+    "titulo": "A Returner's Magic Should Be Special",
+    "ultimo": 269,
+    "completo": true,
+    "status": "268 Chapters + 1 Creator's Note (Complete) S1: 70 Chapters (1\\~70) S2: 54 Chapters (71\\~124) S3: 50 Chapters (125\\~174) ",
+    "atualizado": "October 15th, 2026 11:32am PDT"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal133641",
+   "titulo": "Agyeogui Ending Jugeumppun",
+   "situacao": "Publishing",
+   "capUlt": "214",
+   "pt": 214,
+   "fontes": {
+    "mf": 214
+   },
+   "mu": {
+    "id": 4081439862,
+    "titulo": "Villains Are Destined to Die",
+    "ultimo": 214,
+    "completo": true,
+    "status": "214 Chapters + Prologue (Complete) + Side Stories TBA **S1:** 44 Chapters (1-44) **S2:** 41 Chapters (45-85) **S3:** 39 ",
+    "atualizado": "December 22nd, 2026 1:06am PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal134744",
+   "titulo": "The Legend of the Northern Blade",
+   "situacao": "Finished",
+   "capUlt": "202",
+   "pt": 202,
+   "fontes": {
+    "mf": 202
+   },
+   "mu": {
+    "id": 48896532821,
+    "titulo": "Legend of the Northern Blade",
+    "ultimo": 202,
+    "completo": true,
+    "status": "202 Chapters (Complete) S1: 130 Chapters (1\\~130) S2: 72 Chapters (131\\~202)",
+    "atualizado": "August 25th, 2026 11:10am PDT"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal135545",
+   "titulo": "Ao no Hako",
+   "situacao": "Finished",
+   "capUlt": "250",
+   "pt": 250,
+   "fontes": {
+    "mf": 250,
+    "md": 246,
+    "ap_md": 246
+   },
+   "mu": {
+    "id": 8517620677,
+    "titulo": "Ao no Hako",
+    "ultimo": 250,
+    "completo": true,
+    "status": "28 Volumes (Complete)",
+    "atualizado": "December 21st, 2026 8:20pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal146875",
+   "titulo": "Chamgyoyuk",
+   "situacao": "Publishing",
+   "capUlt": "272",
+   "pt": 272,
+   "fontes": {
+    "mf": 272
+   },
+   "mu": {
+    "id": 36759065953,
+    "titulo": "Get Schooled",
+    "ultimo": 272,
+    "completo": false,
+    "status": "277 Chapters + 1 Special (Ongoing) S1: 111 Chapters + 1 Special (1-111) S2: 166+ Chapters (112-??)",
+    "atualizado": "December 14th, 2026 4:55pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal146878",
+   "titulo": "Hwasangwihwan",
+   "situacao": "Publishing",
+   "capUlt": "192",
+   "pt": 192,
+   "fontes": {
+    "mf": 192
+   },
+   "mu": {
+    "id": 27507453126,
+    "titulo": "Return of the Blossoming Blade",
+    "ultimo": 192,
+    "completo": false,
+    "status": "**Digital:** 192 Chapters + Review S1 + 5 Short Stories (Hiatus) **S1:** 72 Chapters (1-72) **S2:** 80 Chapters (73-152)",
+    "atualizado": "December 15th, 2026 3:13pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal146949",
+   "titulo": "Geomsulmyeongga Mangnaeadeul",
+   "situacao": "Publishing",
+   "capUlt": "225",
+   "pt": 225,
+   "fontes": {
+    "mf": 225,
+    "ly": 225,
+    "ap_ly": 225
+   },
+   "mu": {
+    "id": 74095324437,
+    "titulo": "The Swordmaster's Son",
+    "ultimo": 225,
+    "completo": false,
+    "status": "225 Chapters (Ongoing) S1: 100 Chapters (1-100) S2: 101 Chapters (101-201) S3: 24 Chapters (202~)",
+    "atualizado": "December 13th, 2026 7:53pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal146966",
+   "titulo": "Iphagyongbyeong",
+   "situacao": "Publishing",
+   "capUlt": "280",
+   "pt": 280,
+   "fontes": {
+    "mf": 280
+   },
+   "mu": {
+    "id": 61711869758,
+    "titulo": "Teenage Mercenary",
+    "ultimo": 280,
+    "completo": false,
+    "status": "280 Chapters + Prologue (Hiatus)",
+    "atualizado": "June 9th, 2026 4:48am PDT"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal147053",
+   "titulo": "Jungle Juice",
+   "situacao": "Publishing",
+   "capUlt": "233",
+   "pt": 233,
+   "fontes": {
+    "mf": 233
+   },
+   "mu": {
+    "id": 53668180174,
+    "titulo": "Jungle Juice",
+    "ultimo": 226,
+    "completo": true,
+    "status": "225 Chapters (Ongoing) + Side Stories *S1:* 83 Chapters (1\\~83) + Afterword *S2:* 56 Chapters (84\\~139) *S3:* 79 Chapter",
+    "atualizado": "November 27th, 2026 3:45pm PST"
+   },
+   "dif": -7
+  },
+  {
+   "id": "mal147171",
+   "titulo": "Eleceed",
+   "situacao": "Publishing",
+   "capUlt": "431",
+   "pt": 431,
+   "fontes": {
+    "mf": 431,
+    "md": 431,
+    "ap_md": 431
+   },
+   "mu": {
+    "id": 10076623491,
+    "titulo": "Eleceed",
+    "ultimo": 431,
+    "completo": false,
+    "status": "428 Chapters (Ongoing)",
+    "atualizado": "December 20th, 2026 8:30pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal147172",
+   "titulo": "Tusinjeonsaenggi",
+   "situacao": "Publishing",
+   "capUlt": "112",
+   "pt": 112,
+   "fontes": {
+    "mf": 101,
+    "ly": 112,
+    "ap_ly": 112
+   },
+   "mu": {
+    "id": 3796218942,
+    "titulo": "Doom Breaker",
+    "ultimo": 112,
+    "completo": false,
+    "status": "112 Chapters (Ongoing) 1 Physical Volume (Ongoing) S1: 60 Chapters (1-60) S2: 52 Chapters (61-101) S3: Ongoing (102-",
+    "atualizado": "December 12th, 2026 4:15pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal147191",
+   "titulo": "Villain to Kill",
+   "situacao": "Publishing",
+   "capUlt": "265",
+   "pt": 265,
+   "fontes": {
+    "mf": 265
+   },
+   "mu": {
+    "id": 66426531763,
+    "titulo": "Villain to Kill",
+    "ultimo": 265,
+    "completo": false,
+    "status": "260 Chapters + Prologue (Ongoing) **S1**: 54 Chapters (1\\~54) **S2**: 108 Chapters (55\\~162) **S3**: 84+ Chapters (Ongoi",
+    "atualizado": "December 12th, 2026 4:39pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal147217",
+   "titulo": "Myeolmang Ihuui Segye",
+   "situacao": "Publishing",
+   "capUlt": "263",
+   "pt": 263,
+   "fontes": {
+    "mf": 263
+   },
+   "mu": {
+    "id": 39426575272,
+    "titulo": "The World After the Fall",
+    "ultimo": 263,
+    "completo": false,
+    "status": "262 Chapters + Prologue (Ongoing)",
+    "atualizado": "December 9th, 2026 9:21pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal147272",
+   "titulo": "Yeokdaegeum Yeongji Seolgyesa",
+   "situacao": "Finished",
+   "capUlt": "225",
+   "pt": 225,
+   "fontes": {
+    "mf": 225,
+    "ml": 222,
+    "ap_ml": 222
+   },
+   "mu": {
+    "id": 27180626786,
+    "titulo": "The Greatest Estate Developer",
+    "ultimo": 222,
+    "completo": true,
+    "status": "**Digital** 222 Chapters (Complete) **S1:** 104 Chapters (1\\~104) + 5 Special Chapters **S2:** 78 Chapters (105\\~182) **",
+    "atualizado": "November 16th, 2026 6:29pm PST"
+   },
+   "dif": -3
+  },
+  {
+   "id": "mal147317",
+   "titulo": "Lout of Count's Family",
+   "situacao": "Publishing",
+   "capUlt": "199",
+   "pt": 199,
+   "fontes": {
+    "mf": 199,
+    "md": 199,
+    "ap_md": 199
+   },
+   "mu": {
+    "id": 28433049110,
+    "titulo": "Lout of Count's Family",
+    "ultimo": 199,
+    "completo": false,
+    "status": "198 Chapters (Ongoing) S1: 52 Chapters (1-52) S2: 40 Chapters (53-92) S3: 42 Chapters (93-134) S4: 38 Chapters (135-172)",
+    "atualizado": "December 13th, 2026 7:39pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal147530",
+   "titulo": "Gosu",
+   "situacao": "Finished",
+   "capUlt": "233",
+   "pt": 233,
+   "fontes": {
+    "mf": 233
+   },
+   "mu": {
+    "id": 47792036763,
+    "titulo": "Gosu",
+    "ultimo": 145,
+    "completo": true,
+    "status": "231 Chapters + Prologue (Complete) Season 1: 86 Chapters (Complete) Season 2: 145 Chapters (Complete) 16 Volumes (Comple",
+    "atualizado": "February 19th, 2026 10:50am PST"
+   },
+   "dif": -88
+  },
+  {
+   "id": "mal147572",
+   "titulo": "Shinma Gyeongcheongi",
+   "situacao": "Finished",
+   "capUlt": "",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 20311372537,
+    "titulo": "Heavenly Demon Reborn!",
+    "ultimo": 252,
+    "completo": true,
+    "status": "252 Chapters + Prologue + Side Story (Complete) S1: 66 Chapters (Complete) 1\\~66 S2: 85 Chapters (Complete) 67\\~151 S3: ",
+    "atualizado": "October 19th, 2026 2:16pm PDT"
+   }
+  },
+  {
+   "id": "mal147693",
+   "titulo": "4000 Nyeon Mane Gwihwanhan Daemadosa",
+   "situacao": "Publishing",
+   "capUlt": "288",
+   "pt": 288,
+   "fontes": {
+    "mf": 288,
+    "ly": 288,
+    "ap_ly": 288
+   },
+   "mu": {
+    "id": 17066552636,
+    "titulo": "The Archmage Returns After 4000 Years",
+    "ultimo": 288,
+    "completo": false,
+    "status": "287 Chapters [200 ch + SS 87 ch] (Ongoing) 200 Main Story Chapters (Complete) **S1**: 91 Chapters (1-91) **S2**: 56 Chap",
+    "atualizado": "December 13th, 2026 7:44pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal147724",
+   "titulo": "Hwasanjeonsaeng",
+   "situacao": "Finished",
+   "capUlt": "",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 25094892577,
+    "titulo": "Volcanic Age",
+    "ultimo": 288,
+    "completo": true,
+    "status": "300 Chapters + Side Story (Complete) S1: 73 Chapters (1\\~73) S2: 58 Chapters (74\\~131) S3: 58 Chapters (132\\~189) S4: 51",
+    "atualizado": "August 28th, 2025 10:28am PDT"
+   }
+  },
+  {
+   "id": "mal147863",
+   "titulo": "Nano Machine",
+   "situacao": "Publishing",
+   "capUlt": "343",
+   "pt": 343,
+   "fontes": {
+    "mf": 343,
+    "md": 343,
+    "ap_md": 343
+   },
+   "mu": {
+    "id": 114563652,
+    "titulo": "Nano Machine",
+    "ultimo": 343,
+    "completo": true,
+    "status": "342 Chapters (Ongoing) **S1**: 142 Chapters (1-142) **S2**: 195 Chapters (143-338) **SS**: 4 Chapters (339~)",
+    "atualizado": "December 13th, 2026 7:38pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal147986",
+   "titulo": "Jeomuneun Hae, Silin Nun",
+   "situacao": "Finished",
+   "capUlt": "232",
+   "pt": 232,
+   "fontes": {
+    "ly": 232,
+    "ap_ly": 232
+   },
+   "mu": {
+    "id": 39882263655,
+    "titulo": "The Spark in Your Eyes",
+    "ultimo": 229,
+    "completo": true,
+    "status": "229 Chapters + Prologue + 2 Afterwords (Complete) **Season 1:** 142 Chapters + S1 Afterword (1-142) **Season 2:** 69 Cha",
+    "atualizado": "November 24th, 2026 9:10pm PST"
+   },
+   "dif": -3
+  },
+  {
+   "id": "mal148040",
+   "titulo": "Naneun Madowangida",
+   "situacao": "Finished",
+   "capUlt": "143",
+   "pt": 143,
+   "fontes": {
+    "mf": 143,
+    "ly": 143,
+    "ap_ly": 143
+   },
+   "mu": {
+    "id": 45204988027,
+    "titulo": "I Am the Sorcerer King",
+    "ultimo": 143,
+    "completo": true,
+    "status": "143 Chapters (Complete)",
+    "atualizado": "July 14th, 2026 5:03am PDT"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal148961",
+   "titulo": "Choinui Sidae",
+   "situacao": "Publishing",
+   "capUlt": "",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 18965750918,
+    "titulo": "The Superhuman Era",
+    "ultimo": 263,
+    "completo": false,
+    "status": "244 Chapters (Ongoing) S1: 90 Chapters + Prologue + Epilogue (1-90) S2: 154 Chapters (91~)",
+    "atualizado": "October 21st, 2026 4:27pm PDT"
+   }
+  },
+  {
+   "id": "mal157888",
+   "titulo": "Revenge of the Baskerville Bloodhound",
+   "situacao": "Publishing",
+   "capUlt": "190",
+   "pt": 190,
+   "fontes": {
+    "mf": 190,
+    "ml": 169
+   },
+   "mu": {
+    "id": 12770925855,
+    "titulo": "Revenge of the Baskerville Bloodhound",
+    "ultimo": 190,
+    "completo": false,
+    "status": "190 Chapters (Hiatus) **S1:** 74 Chapters (01\\~74) **S2:** 116 Chapters (75\\~190) **S3:** 27/02/2026",
+    "atualizado": "December 21st, 2026 6:43am PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal163116",
+   "titulo": "Byeoreul Pumeun Swordmaster",
+   "situacao": "Publishing",
+   "capUlt": "91",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 27558584427,
+    "titulo": "The Stellar Swordmaster",
+    "ultimo": 150,
+    "completo": false,
+    "status": "145 Chapters (Ongoing) **S1:** 96 Chapters + Review (1-96) **S2:** 49 Chapters (97\\~)",
+    "atualizado": "December 1st, 2026 7:26pm PST"
+   }
+  },
+  {
+   "id": "mal164432",
+   "titulo": "Frieren: The Anthology ~Journeys off the Beaten Path~",
+   "situacao": "Finished",
+   "capUlt": "",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "erro": "não achou com o mesmo nome"
+   }
+  },
+  {
+   "id": "mal198445",
+   "titulo": "Frieren: Beyond Journey's End: Another Story",
+   "situacao": "Publishing",
+   "capUlt": "2",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 3636063853,
+    "titulo": "Sousou no Frieren: Betsutan",
+    "ultimo": 2,
+    "completo": false,
+    "status": "0 Volumes (Ongoing) 1 Chapter (Ongoing)",
+    "atualizado": "December 2nd, 2026 10:20am PST"
+   }
+  },
+  {
+   "id": "mal2",
+   "titulo": "Berserk",
+   "situacao": "Publishing",
+   "capUlt": "386",
+   "pt": 386,
+   "fontes": {
+    "mf": 386,
+    "ml": 383
+   },
+   "mu": {
+    "id": 51239621230,
+    "titulo": "Berserk",
+    "ultimo": 386,
+    "completo": false,
+    "status": "43 Volumes (Ongoing) *[MORI Kouji](https://www.mangaupdates.com/authors.html?id=38824888050) took over the writing and [",
+    "atualizado": "November 27th, 2026 1:47pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal23390",
+   "titulo": "Shingeki no Kyojin",
+   "situacao": "Finished",
+   "capUlt": "139",
+   "pt": 139,
+   "fontes": {
+    "mf": 139,
+    "ml": 139
+   },
+   "mu": {
+    "id": 23393951235,
+    "titulo": "Shingeki no Kyojin",
+    "ultimo": 139,
+    "completo": true,
+    "status": "34 Volumes (Complete)",
+    "atualizado": "November 20th, 2026 8:05pm PST"
+   },
+   "dif": 0
+  },
+  {
+   "id": "mal44347",
+   "titulo": "One-Punch Man",
+   "situacao": "Publishing",
+   "capUlt": "246",
+   "pt": 246,
+   "fontes": {
+    "md": 242,
+    "mf": 246,
+    "ml": 243,
+    "ap_md": 242
+   },
+   "mu": {
+    "id": 30535847369,
+    "titulo": "One Punch-Man",
+    "ultimo": 243,
+    "completo": false,
+    "status": "38 Volumes (Ongoing)",
+    "atualizado": "November 29th, 2026 6:08pm PST"
+   },
+   "dif": -3
+  },
+  {
+   "id": "mal45143",
+   "titulo": "Kono Oto Tomare!",
+   "situacao": "Publishing",
+   "capUlt": "156",
+   "pt": 156,
+   "fontes": {
+    "mf": 156
+   },
+   "mu": {
+    "id": 26502848180,
+    "titulo": "Kono Oto Tomare!",
+    "ultimo": 142,
+    "completo": false,
+    "status": "34 Volumes (Ongoing) 158 Chapters (Complete)",
+    "atualizado": "September 29th, 2026 10:27pm PDT"
+   },
+   "dif": -14
+  },
+  {
+   "id": "mal468",
+   "titulo": "One",
+   "situacao": "Finished",
+   "capUlt": "",
+   "pt": null,
+   "fontes": {},
+   "mu": {
+    "id": 69200987363,
+    "titulo": "One",
+    "ultimo": 65,
+    "completo": true,
+    "status": "11 Volumes (Complete)",
+    "atualizado": "May 16th, 2019 12:37am PDT"
+   }
+  }
+ ]
+}
