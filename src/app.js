@@ -1811,7 +1811,7 @@ function openEditor(id, opt = {}) {
             <div class="hint" id="edPrivDica">${it && bloqueioPublico(it) ? esc(MSG_BLOQ[bloqueioPublico(it)]) : ""}</div>
             <label class="etg"><span class="t"><b>Favorito</b><small>Aparece no filtro ★ Favoritos</small></span><input type="checkbox" id="edFav" ${it && favs.has(it.id) ? "checked" : ""}><span class="esw"></span></label>
             <label class="ecol"><span class="elbl">Comentário · aparece no seu perfil</span><textarea name="comentario" class="einp" maxlength="300" rows="3" placeholder="Ex.: começa lento, fica ótimo a partir do cap. 50">${esc(it ? it.comentario || "" : "")}</textarea></label>
-            <div class="ecol edtags" id="edTags"></div>
+            <div class="emais" id="edTagsBox"><button type="button" class="emh" id="edTagsBtn"><b>Ver tags</b><span class="seta">▾</span></button><div class="emc"><div class="ecol edtags" id="edTags"></div></div></div>
           </div>
         </div>
         <div class="emais ${it ? (opt.mais ? "aberto" : "") : "aberto cad"}" id="edMais">
@@ -1884,6 +1884,7 @@ function openEditor(id, opt = {}) {
       pintaTags();
     });
     pintaTags();
+    root.querySelector("#edTagsBtn").onclick = () => root.querySelector("#edTagsBox").classList.toggle("aberto");   // começa fechado
     const pintaGeneros = (c) => { hGen.textContent = c && (c.generos || []).length ? c.generos.slice(0, 4).join(" · ") : ""; tagsGen = (c && c.generos) || []; pintaTags(); };
     pintaTopo();
     titleInput.addEventListener("input", () => { pintaTopo(); if (!cover) paintCover(); });
@@ -4458,7 +4459,7 @@ function iniciarTutorial(rever) {
 // ---------- Guia do app (menu ☰) ----------
 const GUIA = [
   ["Adicionar e editar mangá", "adicionar", "<ol><li>Toque em <b>+ Adicionar</b>.</li><li>Escreva o nome e escolha a obra no catálogo.</li><li>Ajuste capítulo, status e site e salve. Para editar depois, toque no <b>ⓘ</b> do card e em <b>Editar este mangá</b>.</li></ol>"],
-  ["Tags e Favoritos", "adicionar", "<ol><li>Em <b>Editar mangá</b>, abra uma categoria em <b>Tags</b> e marque até 6 (é opcional). Elas aparecem no <b>ⓘ</b> do card, embaixo da capa, para você e para quem visita.</li><li>Ligue <b>Favorito</b> (embaixo do Privado) e o mangá entra no filtro <b>★ Favoritos</b> da estante. Só você vê os seus favoritos.</li></ol>"],
+  ["Tags e Favoritos", "adicionar", "<ol><li>Em <b>Editar mangá</b>, toque em <b>Ver tags</b>, abra uma categoria e marque até 6 (é opcional). Elas aparecem no <b>ⓘ</b> do card, embaixo da capa, para você e para quem visita.</li><li>Ligue <b>Favorito</b> (embaixo do Privado) e o mangá entra no filtro <b>★ Favoritos</b> da estante. Só você vê os seus favoritos.</li></ol>"],
   ["Capítulos e status", "card", "<ol><li>Use <b>−</b> e <b>+</b> para mudar o capítulo, ou toque no número para digitar.</li><li>O <b>+</b> e o <b>−</b> seguem os capítulos que o site tem: se o capítulo vem em partes (175,1 · 175,5 · 175,10…), eles passam por cada parte.</li><li>Para digitar uma parte, use vírgula: <b>175,10</b>.</li><li>O status (Lendo, Na fila, Pausado, Concluído) muda no editor.</li></ol>"],
   ["Site de leitura e Ler", "sino", "<ol><li>No editor, toque em escolher o site: o app procura a obra em todos os sites e mostra onde ela está.</li><li>O botão <b>Ler</b> abre o capítulo em que você está, dentro do app.</li><li>Lendo pelo app, o capítulo do card se atualiza sozinho, e o sino avisa quando sai capítulo novo.</li></ol>"],
   ["Ordenar a estante", "card", "<ol><li>No seletor ao lado da busca: <b>Minha ordem</b>, <b>Melhores notas</b>, <b>Mais acumulados</b> e outros.</li><li><b>Minha ordem</b>: arraste os cards; cada filtro (Todos, Lendo, Pausado…) guarda a sua própria ordem.</li><li><b>Mais acumulados</b>: mostra primeiro os mangás com mais capítulos para ler, com a etiqueta <b>+N CAPÍTULOS</b>.</li><li>Mangá novo entra no fim da Minha ordem. Para mudar: menu ☰ › Sua estante › <b>Mangá novo entra</b> (No fim ou No topo).</li><li>Tocar no logo <b>Estante de Mangás</b> volta ao início (Todos + Minha ordem).</li></ol>"],
