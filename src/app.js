@@ -336,6 +336,7 @@ function startSync(uid) {
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "leituras", leitMes.id), (d) => { const k = d.id; if (k === leitMes.id) leitMes = { id: k, m: (d.exists() && (d.data() || {}).m) || {} }; }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "spoiler"), (d) => { spoOff = (d.exists() && (d.data() || {}).off) || {}; }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "prefs"), (d) => { cfgPrefs = d.exists() ? d.data() || {} : {}; }, () => {}));
+  extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "favs"), (d) => { favs = new Set(((d.exists() && d.data().ids) || []).map(String)); if (loaded && !ui.visit) renderChips(); if (ui.filter === "fav") render(); }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "forum"), (d) => { forumDnd = !!(d.exists() && (d.data() || {}).dnd); updateBell(); }, () => {}));
   try { if (!localStorage.getItem(AVAL_KEY)) localStorage.setItem(AVAL_KEY, String(Date.now())); } catch (e) {}
   limparLixeira(uid);
@@ -392,6 +393,33 @@ function safeCover(c) {
   return /^https?:\/\//i.test(c) && c.length <= 2000 ? c : "";
 }
 // Limpa e valida um mangá antes de gravar (o servidor valida de novo).
+// ---------- tags (opcionais, de 0 a 6 por mangá) ----------
+const TAG_MAX = 6;
+const TAG_GRUPOS = [
+  { n: "História", c: "#1f9d55", t: ["Boa história", "História mediana", "História fraca", "Reviravoltas", "Final marcante", "Final ruim"] },
+  { n: "Ritmo", c: "#2563eb", t: ["Avança rápido", "Ritmo lento", "Enrolado", "Viciante", "Repetitivo", "Muito diálogo"] },
+  { n: "Personagens", c: "#c48a00", t: ["MC foda", "MC inteligente", "MC chato", "MC amadurece", "Do zero ao topo", "Desenvolvimento de personagem", "Vilão marcante", "Bons secundários", "Sem mocinho"] },
+  { n: "Lutas", c: "#ea580c", g: ["Ação", "Artes marciais"], t: ["Lutas épicas", "Lutas táticas", "Lutas arrastadas", "Lutas fracas"] },
+  { n: "Cara da obra", c: "#e0312b", g: ["Ação", "Terror", "Mistério", "Suspense", "Psicológico", "Thriller"], t: ["Violento", "Psicológico", "Épico", "Estratégico", "Tenso", "Assustador"] },
+  { n: "Arte e mundo", c: "#7c3aed", g: ["Fantasia", "Aventura", "Ficção científica", "Sobrenatural"], t: ["Arte bonita", "Arte feia", "Mundo incrível", "Mundo genérico"] },
+  { n: "Emoção", c: "#0e9f9a", g: ["Drama", "Comédia", "Slice of Life", "Cotidiano"], t: ["Emocionante", "Triste", "Trágico", "Me fez chorar", "Leve e divertido", "Hilário"] },
+  { n: "Romance", c: "#db2777", g: ["Romance"], t: ["Romance lento", "Romance rápido", "Casal com química", "Triângulo amoroso"] },
+  { n: "Esporte", c: "#8a4b12", g: ["Esportes", "Esporte"], t: ["Trabalho em equipe", "Inspirador", "Rivalidade forte", "Jogos eletrizantes"] },
+];
+const TAG_COR = {}; TAG_GRUPOS.forEach(g => g.t.forEach(t => TAG_COR[t] = g.c));
+const limparTags = (l) => [...new Set((Array.isArray(l) ? l : []).map(String).filter(t => TAG_COR[t]))].slice(0, TAG_MAX);
+// ordem dos grupos no editor: História, Ritmo e Personagens primeiro; depois os que combinam com os gêneros da obra; depois o resto
+function gruposDaObra(generos) {
+  const gs = new Set((generos || []).map(String));
+  const fixos = TAG_GRUPOS.filter(g => !g.g), resto = TAG_GRUPOS.filter(g => g.g);
+  return [...fixos, ...resto.filter(g => g.g.some(x => gs.has(x))), ...resto.filter(g => !g.g.some(x => gs.has(x)))];
+}
+const FIO_TAG = `<svg class="tfio" viewBox="0 0 34 30" preserveAspectRatio="none" aria-hidden="true"><path d="M32 22 C 24 22, 18 26, 10 22 C 4 19, 2 12, 8 9"/></svg>`;
+const etiquetaTag = (t) => `<span class="tetq" style="--c:${TAG_COR[t] || "#888"}">${FIO_TAG}<span class="tcorpo"><span>${esc(t)}</span></span></span>`;
+function tagsLinhaHTML(it) {
+  const l = limparTags(it && it.tags);
+  return l.length ? `<div class="tagrow"><span class="tagrot">Tags:</span><div class="tagsx">${l.map(etiquetaTag).join("")}</div></div>` : "";
+}
 function clean(it) {
   const now = Date.now();
   const o = {
@@ -413,6 +441,7 @@ function clean(it) {
   if (Number.isFinite(Number(it.ordemS)) && it.ordemS !== "" && it.ordemS != null && STATUS[it.ordemSt]) { o.ordemS = Number(it.ordemS); o.ordemSt = it.ordemSt; }
   if (Number(it.capaHD) > 0 && String(it.cover || "").startsWith("data:")) o.capaHD = Number(it.capaHD);   // capa Quad HD guardada à parte (capasHD)
   if (it.capa18) o.capa18 = true;   // capa com conteúdo adulto: o mangá não pode ficar público
+  { const tg = limparTags(it.tags); if (tg.length) o.tags = tg; }
   for (const k of ["createdAt", "updatedAt", "lastReadAt"]) { const n = Number(it[k]); o[k] = isFinite(n) && n > 0 ? n : now; }
   return o;
 }
@@ -915,13 +944,13 @@ const cardsHTML = new WeakMap();   // guarda o HTML de cada card para só redese
 const source = () => ui.visit ? ui.visit.items : items;
 function filtered() {
   const q = norm(ui.q);
-  const arr = [...source().values()].filter(it => (ui.filter === "todos" || stOf(it) === ui.filter) && (!q || norm(`${it.title} | ${it.titulo2 || ""} | ${it.alias || ""}`).includes(q)));
+  const arr = [...source().values()].filter(it => (ui.filter === "todos" || (ui.filter === "fav" ? !ui.visit && favs.has(it.id) : stOf(it) === ui.filter)) && (!q || norm(`${it.title} | ${it.titulo2 || ""} | ${it.alias || ""}`).includes(q)));
   if (ui.sort === "name") arr.sort((a, b) => norm(a.title).localeCompare(norm(b.title)));
   else if (ui.sort === "stale") arr.sort((a, b) => (a.lastReadAt || 0) - (b.lastReadAt || 0));
   // "Minha ordem": a ordem que a pessoa montou arrastando; mangá novo (ainda sem posição) entra no topo
   else if (ui.sort === "meu") arr.sort((a, b) => {
     // "Todos" usa a ordem do "Todos"; cada filtro de status usa a sua própria
-    const pos = (x) => ui.filter === "todos" ? (Number.isFinite(x.ordem) ? x.ordem : null) : (x.ordemSt === ui.filter && Number.isFinite(x.ordemS) ? x.ordemS : null);
+    const pos = (x) => ui.filter === "todos" || ui.filter === "fav" ? (Number.isFinite(x.ordem) ? x.ordem : null) : (x.ordemSt === ui.filter && Number.isFinite(x.ordemS) ? x.ordemS : null);
     const oa = pos(a), ob = pos(b);
     if (oa == null && ob == null) return (b.createdAt || 0) - (a.createdAt || 0);
     if (oa == null) return -1; if (ob == null) return 1;
@@ -938,8 +967,11 @@ function renderChips() {
   const counts = { todos: src.size };
   for (const k in STATUS) counts[k] = 0;
   for (const it of src.values()) counts[stOf(it)]++;
-  $("#chips").innerHTML = ["todos", ...Object.keys(STATUS)].map(k =>
-    `<button class="chip ${ui.filter === k ? "on" : ""}" data-f="${k}">${k === "todos" ? "Todos" : STATUS[k].label}<span class="n">${counts[k]}</span></button>`).join("");
+  // ★ Favoritos: só na sua estante (na de outra pessoa ninguém vê os favoritos dela)
+  counts.fav = ui.visit ? 0 : [...src.values()].filter(it => favs.has(it.id)).length;
+  if (ui.visit && ui.filter === "fav") ui.filter = "todos";
+  $("#chips").innerHTML = ["todos", ...Object.keys(STATUS), ...(ui.visit ? [] : ["fav"])].map(k =>
+    `<button class="chip ${k === "fav" ? "cfav " : ""}${ui.filter === k ? "on" : ""}" data-f="${k}">${k === "todos" ? "Todos" : k === "fav" ? "★ Favoritos" : STATUS[k].label}<span class="n">${counts[k]}</span></button>`).join("");
 }
 function phHTML(title, size) {
   const initials = esc((title || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase());
@@ -967,7 +999,7 @@ function cardHTML(it) {
         <button class="plus" data-act="plus" aria-label="Próximo capítulo">+</button>
       </div>`;
   const foot = visit
-    ? `<div class="foot"><span class="when">${parseNota(it.nota) ? "⭐ " + fmtNota(parseNota(it.nota)) : ""}</span>${link}</div>`
+    ? `<div class="foot"><span class="when"></span>${link}</div>`   // visitando: sem estrela no card (as notas ficam no ⓘ)
     : `<div class="foot"><span class="when ${old ? "old" : ""}">${relTime(it.lastReadAt)}</span><span class="grow"></span>${botaoPrivado(it)}${link}</div>`;
   return `<article class="card" data-id="${esc(it.id)}">
     <div class="cover${ui.sort === "nota" && parseNota(it.nota) ? " comnota" : ""}" data-act="${visit ? "info" : "edit"}">${cover}${avisoLink}<span class="badge s-${st}"><i></i>${STATUS[st].label}</span>${!visit && etiquetaCards(it) ? `<span class="capnovo">${etqAcum(etiquetaCards(it))}</span>` : ""}${ui.sort === "nota" && parseNota(it.nota) ? `<span class="cnota">${fmtNota(parseNota(it.nota))}</span>` : ""}<button class="infob" data-act="info" title="Detalhes" aria-label="Detalhes">i</button></div>
@@ -1153,7 +1185,7 @@ function render() {
   });
   if (ui.visit && !source().size) empty.innerHTML = `<div class="empty"><p>A estante de @${esc(ui.visit.apelido)} está vazia.</p></div>`;
   else if (!source().size) empty.innerHTML = `<div class="empty"><div class="big">Estante vazia!</div><p>Adicione o primeiro mangá que você está lendo — nome, capítulo e, se quiser, uma capa.</p><button class="btn primary" id="emptyAdd">+ Adicionar mangá</button></div>`;
-  else if (!arr.length) empty.innerHTML = `<div class="empty"><p>Nenhum mangá encontrado com esse filtro.</p></div>`;
+  else if (!arr.length) empty.innerHTML = `<div class="empty"><p>${ui.filter === "fav" && !ui.q ? "Nenhum favorito ainda. Para favoritar, abra Editar mangá e ligue “Favorito”." : "Nenhum mangá encontrado com esse filtro."}</p></div>`;
   else empty.innerHTML = "";
 }
 
@@ -1162,7 +1194,14 @@ let modalCleanup = null;
 // Navegação entre janelas: quem abre uma janela a partir de outra ganha "‹ Voltar" (e o gesto de voltar do Android volta uma etapa).
 let navPilha = [], navAtual = null, navManter = false, navAlto = false, navProx = null, navChave = null;
 let navGaveta = false, navVoltando = false, gavSaiT = null;   // menu ☰ em gaveta: as telas abertas a partir dele abrem dentro dela
+// celular: as janelas descem logo abaixo da barra de cima
+function marcarTopo() {
+  try { const h = document.querySelector("body > .app header, header"); const b = h ? Math.max(0, Math.round(h.getBoundingClientRect().bottom)) : 0;
+    document.documentElement.style.setProperty("--topo", (matchMedia("(max-width:520px)").matches ? b : 0) + "px"); } catch (e) {}
+}
+addEventListener("resize", marcarTopo);
 function openModal(html, onMount, opts = {}) {
+  marcarTopo();
   // a mesma janela se redesenhando (troca de aba, salvar) mantém o caminho de volta
   if (!navManter && !(opts.chave && opts.chave === navChave)) { navPilha = []; navAlto = !!opts.alto; navGaveta = !!opts.gaveta; }
   navManter = false; navChave = opts.chave || null;
@@ -1770,7 +1809,9 @@ function openEditor(id, opt = {}) {
             <div class="ecol"><span class="elbl">Status</span><div class="edst">${Object.entries(STATUS).map(([k, v]) => `<button type="button" class="s-${k} ${k === stIni ? "on" : ""}" data-st="${k}"><i></i>${v.label}</button>`).join("")}</div></div>
             <label class="etg"><span class="t"><b>Privado</b><small>Só você vê este mangá</small></span><input type="checkbox" id="edPriv" ${it && it.privado ? "checked" : ""}><span class="esw"></span></label>
             <div class="hint" id="edPrivDica">${it && bloqueioPublico(it) ? esc(MSG_BLOQ[bloqueioPublico(it)]) : ""}</div>
+            <label class="etg"><span class="t"><b>Favorito</b><small>Aparece no filtro ★ Favoritos</small></span><input type="checkbox" id="edFav" ${it && favs.has(it.id) ? "checked" : ""}><span class="esw"></span></label>
             <label class="ecol"><span class="elbl">Comentário · aparece no seu perfil</span><textarea name="comentario" class="einp" maxlength="300" rows="3" placeholder="Ex.: começa lento, fica ótimo a partir do cap. 50">${esc(it ? it.comentario || "" : "")}</textarea></label>
+            <div class="ecol edtags" id="edTags"></div>
           </div>
         </div>
         <div class="emais ${it ? (opt.mais ? "aberto" : "") : "aberto cad"}" id="edMais">
@@ -1821,7 +1862,29 @@ function openEditor(id, opt = {}) {
     // ----- topo: capa, nome, gêneros e anime -----
     const hNome = root.querySelector("#hNome"), hGen = root.querySelector("#hGen"), hAnime = root.querySelector("#hAnime");
     const pintaTopo = () => { hNome.textContent = titleInput.value.trim() || (it ? it.title : "Escolha no catálogo ou escreva o nome"); hNome.classList.toggle("vazio", !titleInput.value.trim()); };
-    const pintaGeneros = (c) => { hGen.textContent = c && (c.generos || []).length ? c.generos.slice(0, 4).join(" · ") : ""; };
+    // ---- tags (opcionais): categorias em lista, abre uma por vez ----
+    let tagsSel = limparTags(it && it.tags), tagsGen = [], tagsAberto = "", tagsAviso = "";
+    const boxTags = root.querySelector("#edTags");
+    const pintaTags = () => {
+      const cheio = tagsSel.length >= TAG_MAX;
+      boxTags.innerHTML = `<div class="tagtop"><span class="elbl">Tags · opcional</span><span class="tcont ${cheio ? "cheio" : ""}">${tagsSel.length}/${TAG_MAX}</span></div>
+        <div class="tesc">${tagsSel.length ? tagsSel.map(t => `<button type="button" class="tsel" style="--c:${TAG_COR[t]}" data-tg="${esc(t)}" aria-label="Tirar ${esc(t)}">${esc(t)}</button>`).join("") : `<span class="tvazio">Nenhuma tag escolhida.</span>`}</div>
+        ${tagsAviso ? `<div class="taviso">${esc(tagsAviso)}</div>` : ""}
+        <div class="tcats">${gruposDaObra(tagsGen).map(g => { const q = g.t.filter(t => tagsSel.includes(t)).length, ab = tagsAberto === g.n;
+          return `<div class="tcat ${ab ? "aberto" : ""}" style="--c:${g.c}"><button type="button" class="tcath" data-tcat="${esc(g.n)}"><i></i>${esc(g.n)}<span class="q">${q ? q + (q > 1 ? " marcadas" : " marcada") : ""}</span><span class="s">${ab ? "▴" : "▾"}</span></button>
+            ${ab ? `<div class="topts">${g.t.map(t => { const on = tagsSel.includes(t); return `<button type="button" class="topt ${on ? "on" : (cheio ? "off" : "")}" data-tg="${esc(t)}">${esc(t)}<span class="ck">${on ? "✓" : ""}</span></button>`; }).join("")}</div>` : ""}</div>`; }).join("")}</div>`;
+    };
+    boxTags.addEventListener("click", (e) => {
+      const c = e.target.closest("[data-tcat]"); if (c) { tagsAberto = tagsAberto === c.dataset.tcat ? "" : c.dataset.tcat; tagsAviso = ""; pintaTags(); return; }
+      const b = e.target.closest("[data-tg]"); if (!b) return;
+      const t = b.dataset.tg;
+      if (tagsSel.includes(t)) { tagsSel = tagsSel.filter(x => x !== t); tagsAviso = ""; }
+      else if (tagsSel.length >= TAG_MAX) tagsAviso = `Máximo de ${TAG_MAX} tags. Desmarque uma para trocar.`;
+      else { tagsSel.push(t); tagsAviso = ""; }
+      pintaTags();
+    });
+    pintaTags();
+    const pintaGeneros = (c) => { hGen.textContent = c && (c.generos || []).length ? c.generos.slice(0, 4).join(" · ") : ""; tagsGen = (c && c.generos) || []; pintaTags(); };
     pintaTopo();
     titleInput.addEventListener("input", () => { pintaTopo(); if (!cover) paintCover(); });
     // ----- capítulo, nota e status -----
@@ -1982,7 +2045,8 @@ function openEditor(id, opt = {}) {
       if (!capTpl && it && it.capTpl && fixLink(it.link) === link) { capTpl = it.capTpl; capSep = it.capSep || "."; }
       const mesmoLink = !!(it && fixLink(it.link) === link);
       const data = { title, chapter, status, link, cover, catId, capTpl: link ? capTpl : "", capSep: link && capTpl ? capSep : "", capUrl: mesmoLink ? (it.capUrl || "") : "", capUrlN: mesmoLink ? (Number(it.capUrlN) || 0) : 0, titulo2: catId ? titulo2 : "", alias: catId ? alias : "",
-        nota: parseNota(fd.get("nota")), comentario: String(fd.get("comentario") || "").trim().slice(0, 300) };
+        nota: parseNota(fd.get("nota")), comentario: String(fd.get("comentario") || "").trim().slice(0, 300), tags: limparTags(tagsSel) };
+      const querFav = !!(root.querySelector("#edFav") && root.querySelector("#edFav").checked);
       // capa nova? confere se tem conteúdo adulto (no próprio aparelho)
       let capa18 = !!(it && it.capa18 && cover === it.cover);
       if (cover && (!it || cover !== it.cover)) {
@@ -2008,10 +2072,12 @@ function openEditor(id, opt = {}) {
         else if (cover !== it.cover) patch.capaHD = 0;
         if (chapter !== (Number(it.chapter) || 0)) patch.lastReadAt = Date.now();
         commit(id, patch, it); if (!capa18) { const n = items.get(id); if (n) delete n.capa18; }
+        marcarFavorito(id, querFav);
         toast(aviso || "Salvo!", aviso ? 6000 : 2000);
       } else {
         const novo = { ...data, privado: querPriv }; if (!capa18) delete novo.capa18;
         const nid = create(novo);
+        if (querFav) marcarFavorito(nid, true);
         if (coverHD && cover.startsWith("data:")) commit(nid, { capaHD: salvarCapaHD(nid, coverHD) }); toast(aviso || (querPriv ? "Adicionado como privado (só você vê)." : "Adicionado à estante!"), aviso ? 6000 : 2000);
       }
       // o botão vira ✓ por um instante e o editor fecha
@@ -2269,6 +2335,15 @@ function openMenu() {
 }
 // "Mangá novo entra": no fim ou no topo da "Minha ordem" (da conta, vale em todos os aparelhos)
 let cfgPrefs = {};
+// favoritos: lista só do dono (config/favs), ninguém mais vê
+let favs = new Set();
+function marcarFavorito(id, sim) {
+  if (!id || !currentUser) return;
+  const antes = favs.has(id); if (antes === !!sim) return;
+  if (sim) favs.add(id); else favs.delete(id);
+  setDoc(doc(db, "users", currentUser.uid, "config", "favs"), { ids: [...favs].slice(0, 2000) }).catch(() => {});
+  if (!ui.visit) renderChips();
+}
 const novoEntra = () => cfgPrefs.novo === "topo" ? "topo" : "fim";
 function salvarNovoEntra(v) {
   cfgPrefs = { ...cfgPrefs, novo: v === "topo" ? "topo" : "fim" };
@@ -2438,16 +2513,53 @@ function openBell() {
     const draw = () => {
       qt.textContent = String(L.itens.length); qt.classList.toggle("hidden", !L.itens.length); bLimpar.disabled = !L.itens.length;
       box.innerHTML = (L.itens.length ? L.itens.map(x => `
+        <div class="ntr" data-tk="${esc(x.key)}"><div class="nfundo">Arraste para limpar</div>
         <div class="ni${x.lida ? " lida" : ""}" data-k="${esc(x.key)}" role="button" tabindex="0">
           <span class="ncapa">${capa(x)}</span>
           <span class="nt"><b>${esc(x.titulo || "")}</b><small>${esc(x.texto || "")}</small></span>
           ${x.tipo === "cap" && x.link ? `<a class="mini read" data-ler href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Ler</a>` : ""}
           <span class="ndot"></span>
-        </div>`).join("") : `<div class="nvazio">Nenhuma notificação nova.</div>`)
+          <button type="button" class="nx" data-nx aria-label="Limpar esta notificação">✕</button>
+        </div></div>`).join("") : `<div class="nvazio">Nenhuma notificação nova.</div>`)
         + (guarda ? `<div class="ntoast">Notificações limpas.<button type="button" id="nDesf">Desfazer</button></div>` : "");
     };
     draw();
+    // limpar uma só (✕ ou arrastando para a direita): igual ao Limpar, mas só daquela
+    const limparUma = (key) => {
+      const tr = box.querySelector(`.ntr[data-tk="${CSS.escape(key)}"]`);
+      const fim = () => {
+        const x = L.itens.find(y => y.key === key); if (!x) return;
+        L.itens = L.itens.filter(y => y.key !== key); L.limpas = [key, ...L.limpas].slice(0, 300); salvarJSON(NOTIF_KEY(), L);
+        if (x.tipo === "cap") markSeen(x.mid);
+        if (x.tipo === "forum" && x.aviso) deleteDoc(doc(db, "users", currentUser.uid, "avisos", x.aviso)).catch(() => {});
+        if (x.tipo === "anime") { const av = lerJSON(AVISO_ANIME_KEY(), {}); av.lista = (av.lista || []).filter(y => y.key !== key); salvarJSON(AVISO_ANIME_KEY(), av); }
+        updateBell(); draw();
+      };
+      if (!tr) { fim(); return; }
+      tr.style.height = tr.offsetHeight + "px"; void tr.offsetHeight; tr.classList.add("nsai"); setTimeout(fim, 220);
+    };
+    let arrasto = null, arrastouAte = 0;
+    box.addEventListener("pointerdown", (e) => {
+      const el = e.target.closest(".ntr .ni"); if (!el || e.target.closest("a,button") || e.button > 0) return;
+      arrasto = { el, tr: el.parentElement, x0: e.clientX, y0: e.clientY, dx: 0, id: e.pointerId, ativo: false };
+    });
+    box.addEventListener("pointermove", (e) => {
+      const a = arrasto; if (!a || e.pointerId !== a.id) return;
+      const dx = e.clientX - a.x0, dy = e.clientY - a.y0;
+      if (!a.ativo) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { arrasto = null; return; } if (dx < 8) return; a.ativo = true; try { a.el.setPointerCapture(a.id); } catch (er) {} a.el.classList.remove("nvolta"); }
+      a.dx = Math.max(0, dx); a.el.style.transform = `translateX(${a.dx}px)`;
+      a.tr.querySelector(".nfundo").textContent = a.dx > a.tr.offsetWidth / 3 ? "Solte para limpar" : "Arraste para limpar";
+    });
+    const soltar = (e) => {
+      const a = arrasto; if (!a || (e && e.pointerId !== a.id)) return; arrasto = null; if (!a.ativo) return;
+      arrastouAte = Date.now() + 350; a.el.classList.add("nvolta");
+      if (a.dx > a.tr.offsetWidth / 3) { a.el.style.transform = `translateX(${a.tr.offsetWidth}px)`; setTimeout(() => limparUma(a.tr.dataset.tk), 160); }
+      else a.el.style.transform = "";
+    };
+    box.addEventListener("pointerup", soltar); box.addEventListener("pointercancel", soltar);
     box.addEventListener("click", (e) => {
+      if (Date.now() < arrastouAte) { e.preventDefault(); return; }
+      const bx = e.target.closest("[data-nx]"); if (bx) { e.stopPropagation(); const tr = bx.closest(".ntr"); if (tr) limparUma(tr.dataset.tk); return; }
       if (e.target.id === "nDesf") { const ks = new Set(guarda.map(x => x.key)); L.limpas = L.limpas.filter(k => !ks.has(k)); L.itens = guarda; guarda = null; clearTimeout(tmr); bellDesfazer = null; salvarJSON(NOTIF_KEY(), L); updateBell(); draw(); return; }
       const el = e.target.closest(".ni"); if (!el) return;
       const x = L.itens.find(y => y.key === el.dataset.k); if (!x) return;
@@ -2688,6 +2800,7 @@ function openInfo(mid) {
     <div class="mbody infobody">
       <div class="obra obra2"><span class="rkc o ifcapa" id="ifCapa" role="button" tabindex="0" aria-label="Ver a capa em tela cheia">${capa ? `<img src="${esc(capa)}" alt="" referrerpolicy="no-referrer">` : `<i>${esc((it.title || "?").slice(0, 1))}</i>`}</span>
         <div class="obracol"><div class="obrainfo" id="catInfo">${it.catId ? `<div class="hint">Carregando informações do catálogo…</div>` : ""}</div></div></div>
+      ${tagsLinhaHTML(it)}
       <div class="ifsec"><div class="gvtag"><span>${visit ? "LEITURA DE " + esc(dono).toUpperCase() : "SUA LEITURA"}</span></div>
         <div class="iflin"><span>Nota</span><b>${nota ? fmtNota(nota) : "—"}</b></div>
         <div class="iflin"><span>Capítulo</span><b>${fmtCap(it.chapter)}${n0 != null ? ` <small>· ${n0 ? n0 + (n0 === 1 ? " acumulado" : " acumulados") + ` (último: ${fmtCap(chk[mid].latest)})` : "em dia"}</small>` : ""}</b></div>
@@ -2712,9 +2825,9 @@ function openInfo(mid) {
           ${safeCover(it.cover) && items.size ? linha("copyImg", "Copiar imagem para um card meu") : ""}
           ${linha("denIt", "Denunciar", "", "", "verm")}`
         : `${lk ? `<a class="ifacao" href="${esc(lk)}" target="_blank" rel="noopener noreferrer" data-seen="${esc(mid)}"><span class="tx">Abrir o site onde você lê</span>${seta}</a>` : ""}
-          ${linha("visInfo", it.privado ? "Privado" : "Visível", it.privado ? "Só você vê. Fica fora da estante pública, da vitrine e do ranking." : "Aparece para quem visita sua estante", `<span class="gvsw ${it.privado ? "" : "on"}"></span>`)}
           ${marcoDoItem(mid) ? linha("reverMarco", "Rever a animação do marco " + marcoDoItem(mid)) : ""}
-          ${linha("editIt", "Editar este mangá")}`}
+          ${linha("editIt", "Editar este mangá")}
+          ${linha("visInfo", it.privado ? "Privado" : "Visível", it.privado ? "Só você vê. Fica fora da estante pública, da vitrine e do ranking." : "Aparece para quem visita sua estante", `<span class="gvsw ${it.privado ? "" : "on"}"></span>`)}`}
       </div>
     </div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
@@ -2734,7 +2847,7 @@ function openInfo(mid) {
         ${(c.generos || []).length ? `<p class="gentxt">${c.generos.map(esc).join(" · ")}</p>` : ""}
         ${fichaSituacaoHTML(c)}
         ${c.anime && c.anime.st ? animeHTML(c.anime) : ""}
-        <div class="sinopse">${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
+        <div class="sinopse"><span class="sinlbl">Sinopse:</span>${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
     });
     const ed = root.querySelector("#editIt"); if (ed) ed.onclick = () => abrirFilho(openEditor, mid);
     const dn = root.querySelector("#denIt"); if (dn) dn.onclick = () => abrirFilho(openDenuncia, visit, mid, it);
@@ -2904,7 +3017,7 @@ const MSG_BLOQ = {
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const nomeMes = (m) => { const [a, b] = String(m || "").split("-").map(Number); return a && b ? `${MESES[b - 1]} de ${a}` : ""; };
 // 👤 "Social": Meu perfil · Comunidade · Ranking
-let socialQ = "";
+let socialQ = "", socialAmigos = false;
 function openPeople(tab = "perfil", o = {}) {
   socialQ = o.q || "";
   const p = myProfile || {};
@@ -2931,7 +3044,7 @@ function openPeople(tab = "perfil", o = {}) {
       ${p.apelido && !offline ? `<div class="amsec" id="amBox"></div>` : ""}`;
   else if (tab === "pessoas") corpo = offline ? `<p class="hint">📴 Sem internet: a busca de pessoas precisa de conexão.</p>` : `
       <div class="sect">
-        <div class="search" style="height:42px">🔍<input id="pq" type="search" placeholder="Buscar apelido…" autocomplete="off"></div>
+        <div class="pbusca"><div class="search" style="height:42px">🔍<input id="pq" type="search" placeholder="Buscar apelido…" autocomplete="off"></div><button type="button" class="chip pamigos ${socialAmigos ? "on" : ""}" id="pAmigos">Só amigos</button></div>
         <div id="plist" class="menu-list"><div class="hint">Carregando…</div></div>
       </div>`;
   else if (tab === "forum") corpo = offline ? `<p class="hint">📴 Sem internet: o fórum precisa de conexão.</p>` : `<div id="forum" class="forum"><div class="hint" style="padding:16px">Carregando o fórum…</div></div>`;
@@ -2993,18 +3106,22 @@ function montarPessoas(root, q0 = "") {
   const draw = () => {
     if (!perfis) return;
     const q = norm(pq.value).replace(/^@/, "");
-    const l = perfis.filter(x => x.uid !== currentUser.uid && (!q || norm(x.apelido).includes(q)));
+    // só amigos: quem já aceitou (pedido pendente não conta)
+    const amigos = new Set(amizades.filter(z => z.status === "aceita").map(z => outroDe(z)));
+    const l = perfis.filter(x => x.uid !== currentUser.uid && (!q || norm(x.apelido).includes(q)) && (!socialAmigos || amigos.has(x.uid)));
     plist.innerHTML = l.length ? l.map(x => `<button class="acct pbtn pcard" data-uid="${esc(x.uid)}" data-ap="${esc(x.apelido)}" style="--vt:${CORES[x.cor] || CORES.roxo}"><span class="pcban">${safeBanner(x.banner) ? midiaBanner(safeBanner(x.banner), x.bannerPos) : ""}</span>${avatarHTML(x.foto, x.apelido)}<div><b>@${esc(x.apelido)}</b><small>Ver estante →</small></div></button>`).join("")
-      : `<div class="hint">${perfis.length ? "Ninguém com esse apelido." : "Ainda não há perfis públicos."}</div>`;
+      : `<div class="hint">${socialAmigos && !q ? "Você ainda não tem amigos aqui. Adicione na estante de alguém (Adicionar amigo)." : perfis.length ? "Ninguém com esse apelido." : "Ainda não há perfis públicos."}</div>`;
   };
   getDocs(query(collection(db, "perfis"), where("publico", "==", true), where("oculto", "==", false)))
     .then(snap => {
       perfis = snap.docs.map(d => { const v = d.data() || {}; return { uid: d.id, apelido: String(v.apelido || ""), foto: v.foto || "", banner: v.banner || "", bannerPos: v.bannerPos, cor: v.cor || "" }; }).filter(x => x.apelido);
-      for (let i = perfis.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [perfis[i], perfis[j]] = [perfis[j], perfis[i]]; }   // ordem diferente a cada vez
+      perfis.sort((a, b) => a.apelido.localeCompare(b.apelido, "pt-BR", { sensitivity: "base" }));   // sempre em ordem alfabética
       draw();
     })
     .catch(() => { plist.innerHTML = `<div class="err">Não consegui buscar agora. Verifique a internet.</div>`; });
   pq.addEventListener("input", () => { socialQ = pq.value; draw(); });
+  const bAm = root.querySelector("#pAmigos");
+  if (bAm) bAm.onclick = () => { socialAmigos = !socialAmigos; bAm.classList.toggle("on", socialAmigos); draw(); };
   plist.addEventListener("click", (e) => { const b = e.target.closest("[data-uid]"); if (b) { const x = perfis.find(y => y.uid === b.dataset.uid); openVisit(b.dataset.uid, b.dataset.ap, x && x.foto); } });
 }
 // ---------- Ranking: Todos os tempos · Em alta · Esta semana · Este mês · Por gênero · Para você ----------
@@ -3015,10 +3132,14 @@ const rkPC = () => matchMedia("(min-width:1100px)").matches;
 const chaveQuem = (k) => String(k || "").replace(/[.\/\[\]*`~]/g, "_");
 const naEstante = (x) => [...items.values()].some(it => (x.catId && it.catId === x.catId) || norm(it.title) === norm(x.titulo));
 const rkCapaCache = {};
+// iniciais no lugar da capa (ex.: "OP" para One Piece), igual aos cards sem capa
+const iniciaisDe = (t) => String(t || "?").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
+function rkIniciais(img) { const sp = img.closest(".rkc"); if (!sp) return; const i = document.createElement("i"); i.textContent = sp.dataset.ini || "?"; img.replaceWith(i); }
 function rkCapa(x, cls = "") {
   const c = String(x.capa || "");
-  if (c.startsWith("rkcapa:")) return `<span class="rkc ${cls}" data-obra="1"><img alt="" data-rkc="${esc(c.slice(7))}" ${rkCapaCache[c.slice(7)] ? `src="${esc(rkCapaCache[c.slice(7)])}"` : ""}></span>`;
-  return `<span class="rkc ${cls}" data-obra="1">${c ? `<img src="${esc(c)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<i>${esc((x.titulo || "?").slice(0, 1))}</i>`}</span>`;
+  const ini = esc(iniciaisDe(x.titulo));
+  if (c.startsWith("rkcapa:")) return `<span class="rkc ${cls}" data-obra="1" data-ini="${ini}"><img alt="" data-rkc="${esc(c.slice(7))}" ${rkCapaCache[c.slice(7)] ? `src="${esc(rkCapaCache[c.slice(7)])}"` : ""}></span>`;
+  return `<span class="rkc ${cls}" data-obra="1" data-ini="${ini}">${c ? `<img src="${esc(c)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<i>${ini}</i>`}</span>`;
 }
 function rkCarregaCapas(box) {
   box.querySelectorAll("img[data-rkc]:not([src])").forEach(im => {
@@ -3028,6 +3149,7 @@ function rkCarregaCapas(box) {
 }
 // janelinha por cima do Social (Quem lê, ⓘ da obra), sem fechar o Ranking
 function abrirFolha(html, onMount) {
+  marcarTopo();
   fecharFolha();
   const f = document.createElement("div"); f.className = "rkfolha"; f.innerHTML = `<div class="modal folha">${html}</div>`;
   document.body.appendChild(f);
@@ -3204,7 +3326,7 @@ async function openObra(x) {
       ${(c.generos || []).length ? `<p class="gentxt">${c.generos.map(esc).join(" · ")}</p>` : ""}
       <div id="obSit">${fichaSituacaoHTML(c)}</div>
       ${c.anime && c.anime.st ? animeHTML(c.anime) : ""}
-      <div class="sinopse">${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
+      <div class="sinopse"><span class="sinlbl">Sinopse:</span>${c.sinopse ? `<p>${esc(c.sinopse)}</p>` : `<p class="hint">Sinopse em tradução… tente abrir de novo daqui a pouco.</p>`}</div>`;
     situacaoAoVivo(inf.querySelector("#obSit"), x, c);
     parecidosNaFicha(f, x, c);
   });
@@ -4336,6 +4458,7 @@ function iniciarTutorial(rever) {
 // ---------- Guia do app (menu ☰) ----------
 const GUIA = [
   ["Adicionar e editar mangá", "adicionar", "<ol><li>Toque em <b>+ Adicionar</b>.</li><li>Escreva o nome e escolha a obra no catálogo.</li><li>Ajuste capítulo, status e site e salve. Para editar depois, toque no <b>ⓘ</b> do card e em <b>Editar este mangá</b>.</li></ol>"],
+  ["Tags e Favoritos", "adicionar", "<ol><li>Em <b>Editar mangá</b>, abra uma categoria em <b>Tags</b> e marque até 6 (é opcional). Elas aparecem no <b>ⓘ</b> do card, embaixo da capa, para você e para quem visita.</li><li>Ligue <b>Favorito</b> (embaixo do Privado) e o mangá entra no filtro <b>★ Favoritos</b> da estante. Só você vê os seus favoritos.</li></ol>"],
   ["Capítulos e status", "card", "<ol><li>Use <b>−</b> e <b>+</b> para mudar o capítulo, ou toque no número para digitar.</li><li>O <b>+</b> e o <b>−</b> seguem os capítulos que o site tem: se o capítulo vem em partes (175,1 · 175,5 · 175,10…), eles passam por cada parte.</li><li>Para digitar uma parte, use vírgula: <b>175,10</b>.</li><li>O status (Lendo, Na fila, Pausado, Concluído) muda no editor.</li></ol>"],
   ["Site de leitura e Ler", "sino", "<ol><li>No editor, toque em escolher o site: o app procura a obra em todos os sites e mostra onde ela está.</li><li>O botão <b>Ler</b> abre o capítulo em que você está, dentro do app.</li><li>Lendo pelo app, o capítulo do card se atualiza sozinho, e o sino avisa quando sai capítulo novo.</li></ol>"],
   ["Ordenar a estante", "card", "<ol><li>No seletor ao lado da busca: <b>Minha ordem</b>, <b>Melhores notas</b>, <b>Mais acumulados</b> e outros.</li><li><b>Minha ordem</b>: arraste os cards; cada filtro (Todos, Lendo, Pausado…) guarda a sua própria ordem.</li><li><b>Mais acumulados</b>: mostra primeiro os mangás com mais capítulos para ler, com a etiqueta <b>+N CAPÍTULOS</b>.</li><li>Mangá novo entra no fim da Minha ordem. Para mudar: menu ☰ › Sua estante › <b>Mangá novo entra</b> (No fim ou No topo).</li><li>Tocar no logo <b>Estante de Mangás</b> volta ao início (Todos + Minha ordem).</li></ol>"],
@@ -4428,11 +4551,14 @@ function openLabConf() {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     const body = root.querySelector(".mbody");
     try {
-      const d = await getDoc(doc(db, "admin", "conferencia"));
+      const [d, dc] = await Promise.all([getDoc(doc(db, "admin", "conferencia")), getDoc(doc(db, "admin", "capas")).catch(() => null)]);
       const l = (d.exists() && d.data().obras) || [];
+      const sc = (dc && dc.exists() && dc.data().obras) || [];
+      const capasHTML = sc.length ? `<p class="hint" style="margin-top:16px"><b>Sem capa no ranking (${sc.length})</b> · a rotina não achou nenhuma capa com o mesmo nome.</p>` + sc.map(o => `<div class="confit"><b>${esc(o.t || o.chave)}</b><small>${esc(o.chave || "")}</small></div>`).join("") : "";
       body.innerHTML = l.length ? `<p class="hint">${l.length} obra${l.length === 1 ? "" : "s"} para conferir. Atualizada pela rotina ${d.data().em ? tempoDesde(d.data().em) + " atrás" : ""}.</p>`
         + l.map(o => `<div class="confit"><b>${esc(o.t || o.id)}</b>${(o.motivos || []).map(m => `<small>${esc(m)}</small>`).join("")}</div>`).join("")
         : `<p class="hint">Nenhuma obra para conferir agora.</p>`;
+      body.innerHTML += capasHTML;
     } catch (e) { body.innerHTML = `<p class="hint">Não deu para abrir a lista (${esc(String(e && e.message || e))}).</p>`; }
   });
 }
@@ -5213,14 +5339,14 @@ document.addEventListener("error", (e) => {
   const img = e.target; if (!img || img.tagName !== "IMG" || img.dataset.md === "falhou") return;
   const src = img.getAttribute("src") || "";
   const nh = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
-  if (!/^https:\/\/uploads\.mangadex\.org\//.test(src) || !nh) { if (img.closest(".catitem,.lpitem,.catchosen")) capaReserva(img); return; }
+  if (!/^https:\/\/uploads\.mangadex\.org\//.test(src) || !nh) { if (img.closest(".catitem,.lpitem,.catchosen")) capaReserva(img); else if (img.closest(".rkc")) rkIniciais(img); return; }
   if (img.dataset.md === "tentando") return;
   img.dataset.md = "tentando";
   const ja = capaMD.get(src);
   const job = ja || nh.request({ url: src, method: "GET", responseType: "blob", headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36" } })
     .then(r => { if (r.status >= 400 || typeof r.data !== "string" || r.data.length < 200) throw new Error("capa"); return "data:image/jpeg;base64," + r.data; });
   if (!ja) { capaMD.set(src, job); job.catch(() => capaMD.delete(src)); }
-  job.then(d => { if (img.isConnected) { img.dataset.md = "ok"; img.src = d; } }).catch(() => capaReserva(img));
+  job.then(d => { if (img.isConnected) { img.dataset.md = "ok"; img.src = d; } }).catch(() => { if (img.closest(".rkc")) rkIniciais(img); else capaReserva(img); });
 }, true);
 
 // ---------- eventos ----------
@@ -5296,6 +5422,7 @@ function arrastoRolar() {
   A.raf = requestAnimationFrame(arrastoRolar);
 }
 function arrastoIniciar(card, x, y) {
+  if (ui.filter === "fav") return;   // em Favoritos não muda a ordem (ela é a mesma do Todos)
   const r = card.getBoundingClientRect(), clone = card.cloneNode(true);
   clone.classList.add("card-voando"); clone.classList.remove("entra");
   clone.style.width = r.width + "px"; clone.style.height = r.height + "px"; clone.style.left = "0px"; clone.style.top = "0px";

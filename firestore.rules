@@ -45,11 +45,12 @@ service cloud.firestore {
         && texto(d, 'capTpl', 500) && texto(d, 'capSep', 1) && texto(d, 'capUrl', 600)
         && (!('capUrlN' in d) || d.capUrlN is number)
         && (!('capa18' in d) || d.capa18 is bool)
-        && (!('capaHD' in d) || d.capaHD is number);
+        && (!('capaHD' in d) || d.capaHD is number)
+        && (!('tags' in d) || (d.tags is list && d.tags.size() <= 6));
     }
     function mangaValido() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN', 'ordem', 'ordemS', 'ordemSt', 'capaHD'])
+      return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN', 'ordem', 'ordemS', 'ordemSt', 'capaHD', 'tags'])
         && camposManga(d) && (!('ordem' in d) || d.ordem is number) && (!('ordemS' in d) || d.ordemS is number) && (!('ordemSt' in d) || (d.ordemSt is string && d.ordemSt.size() <= 20));
     }
     // Gravação atrasada (feita offline num aparelho e enviada depois) não pode desfazer uma mais nova
@@ -60,7 +61,7 @@ service cloud.firestore {
     }
     function lixeiraValida() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'excluidoEm', 'privado', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN', 'ordem', 'ordemS', 'ordemSt', 'capaHD'])
+      return d.keys().hasOnly(['title', 'titulo2', 'alias', 'catId', 'chapter', 'status', 'link', 'cover', 'createdAt', 'updatedAt', 'lastReadAt', 'nota', 'comentario', 'excluidoEm', 'privado', 'capa18', 'capTpl', 'capSep', 'capUrl', 'capUrlN', 'ordem', 'ordemS', 'ordemSt', 'capaHD', 'tags'])
         && camposManga(d) && d.excluidoEm is number && (!('privado' in d) || d.privado is bool);
     }
     // Nota que um visitante deixa: { nota, apelido (o dele, de verdade), em }
@@ -408,6 +409,7 @@ service cloud.firestore {
         || (id == 'estante' && request.resource.data.keys().hasOnly(['sort', 'em']) && request.resource.data.sort in ['recent', 'meu', 'name', 'stale', 'nota', 'acum'] && request.resource.data.em is number)
         || (id == 'prefs' && request.resource.data.keys().hasOnly(['novo']) && request.resource.data.novo in ['fim', 'topo'])
         || (id == 'spoiler' && request.resource.data.keys().hasOnly(['off']) && request.resource.data.off is map && request.resource.data.off.size() <= 60)
+        || (id == 'favs' && request.resource.data.keys().hasOnly(['ids']) && request.resource.data.ids is list && request.resource.data.ids.size() <= 2000)
         || (id == 'marcos' && request.resource.data.keys().hasOnly(['vistos']) && request.resource.data.vistos is map && request.resource.data.vistos.size() <= 20));
     }
 

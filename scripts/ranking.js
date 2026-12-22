@@ -122,6 +122,53 @@ async function buscaAniList(titulo) {
   return null;
 }
 
+// ---------- conferência de capas (todo dia, no máximo 5 minutos) ----------
+// capa vazia ou que não abre: procura outra e só aceita se o nome da obra bater
+const capaTeste = new Map();
+async function capaAbre(url) {
+  url = String(url || "");
+  if (!url) return false;
+  if (url.startsWith("data:") || url.startsWith("rkcapa:")) return true;
+  if (capaTeste.has(url)) return capaTeste.get(url);
+  let ok = false;
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (EstanteMangas-Capas/1.0)" }, signal: AbortSignal.timeout(12000) });
+    ok = r.ok && /^image\//.test(r.headers.get("content-type") || "");
+    try { await r.body.cancel(); } catch (e) {}
+  } catch (e) { ok = false; }
+  capaTeste.set(url, ok); return ok;
+}
+async function capaPorId(chave) {   // obra do catálogo: pega a capa oficial pelo número dela (não precisa comparar nome)
+  const m = /^(al|mal)(\d+)$/.exec(chave || ""); if (!m) return "";
+  try {
+    const r = await fetch("https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query: `query{Media(${m[1] === "al" ? "id" : "idMal"}:${m[2]},type:MANGA){coverImage{extraLarge large}}}` }) });
+    const j = await r.json(); const c = j.data && j.data.Media && j.data.Media.coverImage;
+    return (c && (c.extraLarge || c.large)) || "";
+  } catch (e) { return ""; }
+}
+async function capaMangaUpdates(titulo) {
+  try {
+    await sleep(1100);
+    const r = await fetch("https://api.mangaupdates.com/v1/series/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ search: titulo, perpage: 6 }), signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return "";
+    const j = await r.json();
+    const m = (j.results || []).find(x => [x.hit_title, x.record && x.record.title].some(n => parecido(n, titulo)));
+    return (m && m.record && m.record.image && m.record.image.url && m.record.image.url.original) || "";
+  } catch (e) { return ""; }
+}
+async function novaCapa(titulo, chave) {
+  const tenta = [
+    async () => capaPorId(chave),
+    async () => { const a = await buscaAniList(titulo); return a ? a.capa : ""; },
+    async () => capaMangaUpdates(titulo),
+    async () => { const a = await buscaMAL(titulo); return a ? a.capa : ""; },
+    async () => { const a = await buscaMangaDex(titulo); return a ? a.capa : ""; },
+  ];
+  for (const f of tenta) { const c = await f().catch(() => ""); if (c && await capaAbre(c)) return c; await sleep(600); }
+  return "";
+}
+
 const DIA = 86400e3;
 const agoraBR = () => new Date(Date.now() - 3 * 3600e3);   // horário de Brasília (como UTC)
 const idHist = (uid, chave) => `${uid}__${chave}`.replace(/\//g, "_").slice(0, 300);
@@ -198,6 +245,19 @@ const ehCat = (k) => /^((al|mal)\d+|md[0-9a-f]{32})$/.test(k || "");
 
   // 4) nome e capa de cada obra: catálogo do app primeiro, depois o que foi achado, por último o que o leitor colocou
   const info = new Map();
+  const capaFim = Date.now() + 5 * 60e3, semCapaLista = [];
+  let capasTrocadas = 0;
+  async function conferirCapa(r) {   // devolve a capa boa (ou "" se não achou nenhuma)
+    if (await capaAbre(r.capa)) return r.capa;
+    if (Date.now() > capaFim) return r.capa;   // passou de 5 min: fica para amanhã
+    const n = await novaCapa(r.titulo, r.chave);
+    if (n) {
+      capasTrocadas++; console.log(`Capa trocada: ${r.titulo} [${r.chave}] -> ${n}`);
+      if (ehCat(r.chave)) await db.collection("catalogo").doc(r.chave).set({ capa: n }, { merge: true }).catch(() => {});
+      return n;
+    }
+    semCapaLista.push({ t: r.titulo, chave: r.chave }); return "";
+  }
   async function obra(chave) {
     if (info.has(chave)) return info.get(chave);
     const daqui = entradas.filter(e => e.chave === chave);
@@ -215,6 +275,8 @@ const ehCat = (k) => /^((al|mal)\d+|md[0-9a-f]{32})$/.test(k || "");
     // capas embutidas (MangaDex) ficam num documento à parte, para o ranking não passar do limite de tamanho
     if (capa.startsWith("data:")) { const cid = chave.replace(/[\/]/g, "_").slice(0, 300); await db.collection("rkcapas").doc(cid).set({ capa }); capa = "rkcapa:" + cid; }
     const r = { chave, catId: ehCat(chave) ? chave : "", titulo: String(titulo).slice(0, 120), capa };
+    if (!capa.startsWith("rkcapa:")) r.capa = await conferirCapa(r);
+    if (r.capa.startsWith("data:")) { const cid = chave.replace(/[\/]/g, "_").slice(0, 300); await db.collection("rkcapas").doc(cid).set({ capa: r.capa }); r.capa = "rkcapa:" + cid; }
     info.set(chave, r); return r;
   }
   const top = async (mapa, qtd, extra) => {
@@ -283,7 +345,17 @@ const ehCat = (k) => /^((al|mal)\d+|md[0-9a-f]{32})$/.test(k || "");
       melhores: todos.melhores.map(x => ({ ...x, capa: x.capa.startsWith("rkcapa:") ? "" : x.capa })),
       leitores: todos.leitores.slice(0, 10).map(l => ({ uid: l.uid, apelido: l.apelido, lidos: l.concluidos })) });
     console.log(`Todos os tempos recalculado: ${todos.maisLidos.length} mais lidos, ${melhores.length} mais bem avaliados, ${leitores.length} leitores.`);
-  } else todos = (await db.collection("ranking").doc("todos").get()).data();
+  } else {
+    todos = (await db.collection("ranking").doc("todos").get()).data();
+    // "Todos os tempos" só é recalculado no dia 1º: as capas dele são conferidas todo dia
+    let mudouTodos = false;
+    for (const x of [...(todos.maisLidos || []), ...(todos.melhores || [])]) {
+      if (String(x.capa || "").startsWith("rkcapa:")) continue;
+      const c = await conferirCapa(x);
+      if (c !== x.capa) { x.capa = c; mudouTodos = true; }
+    }
+    if (mudouTodos) await db.collection("ranking").doc("todos").set(todos);
+  }
 
   // 7) "Quem lê": quem tem hoje cada obra das tabelas (só perfis públicos)
   const chaves = new Set([...(todos.maisLidos || []), ...(todos.melhores || [])].map(x => x.chave));
@@ -296,6 +368,9 @@ const ehCat = (k) => /^((al|mal)\d+|md[0-9a-f]{32})$/.test(k || "");
   for (const k in quem) quem[k] = quem[k].sort((a, b) => (b.st === "lendo") - (a.st === "lendo") || a.apelido.localeCompare(b.apelido)).slice(0, 40);
   await db.collection("ranking").doc("quem").set({ geradoEm: Date.now(), mapa: quem });
 
+  const unicos = [...new Map(semCapaLista.map(x => [x.chave, x])).values()];
+  await db.collection("admin").doc("capas").set({ obras: unicos.slice(0, 200), em: Date.now() });
+  console.log(`Capas: ${capasTrocadas} trocadas, ${unicos.length} sem capa${Date.now() > capaFim ? " (parou nos 5 min; continua amanhã)" : ""}.`);
   const semCapa = [...info.values()].filter(x => !x.capa).map(x => `${x.titulo} [${x.chave}]`);
   if (semCapa.length) console.log("Obras sem capa: " + semCapa.join(" | "));
   console.log(`Pronto. Em alta: ${periodos.alta.length} · Esta semana: ${periodos.semana.length} · Este mês: ${periodos.mes.length}.`);
