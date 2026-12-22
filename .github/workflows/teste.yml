@@ -1,0 +1,46 @@
+# Conta de teste do Claude (cópia da estante do Daniel; a conta dele só é LIDA).
+# "copiar": refaz a cópia (só quando o Daniel pedir). "bateria": testes com tempo máximo (também a cada 3 dias).
+name: Teste
+
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: "copiar ou bateria"
+        required: true
+        default: bateria
+  schedule:
+    - cron: "17 9 */3 * *"
+
+permissions:
+  contents: read
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Copiar a estante para a conta de teste
+        if: github.event.inputs.acao == 'copiar'
+        working-directory: scripts/teste
+        env: { FIREBASE_SA: "${{ secrets.FIREBASE_SA }}" }
+        run: npm init -y >/dev/null && npm pkg set type=module && npm install --no-audit --no-fund firebase-admin@12 && node copiar.mjs
+      - name: Montar o app
+        if: github.event.inputs.acao != 'copiar'
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:web
+          npx esbuild scripts/teste/login.js --bundle --format=iife --outfile=www/__login.js
+          printf '<!doctype html><title>...</title><script src="__login.js"></script>' > www/__login.html
+      - name: Rodar a bateria
+        if: github.event.inputs.acao != 'copiar'
+        working-directory: scripts/teste
+        env: { FIREBASE_SA: "${{ secrets.FIREBASE_SA }}", LIMITE_MIN: "10" }
+        run: npm init -y >/dev/null && npm pkg set type=module && npm install --no-audit --no-fund firebase-admin@12 puppeteer@23 && node bateria.mjs
+      - name: Guardar relatório e prints
+        if: always() && github.event.inputs.acao != 'copiar'
+        uses: actions/upload-artifact@v4
+        with: { name: bateria, path: testes/, retention-days: 14 }

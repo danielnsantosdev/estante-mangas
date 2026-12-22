@@ -968,7 +968,7 @@ function cardHTML(it) {
       </div>`;
   const foot = visit
     ? `<div class="foot"><span class="when">${parseNota(it.nota) ? "⭐ " + fmtNota(parseNota(it.nota)) : ""}</span>${link}</div>`
-    : `<div class="foot"><span class="when ${old ? "old" : ""}">${relTime(it.lastReadAt)}</span><span class="grow"></span>${botaoPrivado(it)}${link}<button class="mini" data-act="edit" title="Editar">✎</button></div>`;
+    : `<div class="foot"><span class="when ${old ? "old" : ""}">${relTime(it.lastReadAt)}</span><span class="grow"></span>${botaoPrivado(it)}${link}</div>`;
   return `<article class="card" data-id="${esc(it.id)}">
     <div class="cover${ui.sort === "nota" && parseNota(it.nota) ? " comnota" : ""}" data-act="${visit ? "info" : "edit"}">${cover}${avisoLink}<span class="badge s-${st}"><i></i>${STATUS[st].label}</span>${!visit && etiquetaCards(it) ? `<span class="capnovo">${etqAcum(etiquetaCards(it))}</span>` : ""}${ui.sort === "nota" && parseNota(it.nota) ? `<span class="cnota">${fmtNota(parseNota(it.nota))}</span>` : ""}<button class="infob" data-act="info" title="Detalhes" aria-label="Detalhes">i</button></div>
     <div class="body">
@@ -1707,40 +1707,10 @@ function fecharLeitorUI() {
   return st;
 }
 // ---------- PC: sites que barram a janela de leitura do app (Manga Dash) ----------
-// No PC, o Manga Dash não abre na janela de leitura (verificação de robô). Em vez de travar, o "Ler" abre a
-// mesma obra em outro site cadastrado, já no capítulo do card. O card continua com o Manga Dash (no celular
-// ele funciona). O site achado fica guardado neste computador para as próximas vezes.
+// No PC, o Manga Dash não abre na janela de leitura (verificação de robô): o "Ler" abre direto no Chrome do computador.
 const BARRAM_NO_PC = ["md"];
 // Liga quando a tradução por IA dos sites em inglês estiver funcionando: a etiqueta passa a dizer "Traduzido por IA"
 const TRADUCAO_PRONTA = false;
-async function lerEmOutroSite(it) {
-  if (!(window.estanteNative && window.estanteNative.leitor)) return null;
-  const lk = fixLink(it.link); if (!lk) return null;
-  const meu = SITES_LEITURA.find(x => lk.startsWith(x.url)); if (!meu || !BARRAM_NO_PC.includes(meu.id)) return null;
-  const chave = "estante-alt-" + it.id;
-  let alt = null; try { alt = JSON.parse(localStorage.getItem(chave) || "null"); } catch (e) { }
-  if (!alt || alt.para !== lk) {
-    toast(`O ${meu.nome} não abre no PC. Procurando a obra em outro site…`, 4000);
-    const nomes = [it.title, it.titulo2, ...String(it.alias || "").split("|")].map(x => String(x || "").trim()).filter(Boolean);
-    alt = null;
-    for (const st of SITES_LEITURA.filter(x => !BARRAM_NO_PC.includes(x.id) && !x.ingles)) {   // só sites em português
-      let r; try { r = await buscarObra(st, nomes, fetchSite, httpSite); } catch (e) { continue; }
-      if (!r || !r.length) continue;
-      const obra = r[0].href;
-      let m = moldeDireto(obra);
-      if (!m) { try { m = moldeCapitulo(await fetchSite(obra), obra); } catch (e) { m = null; } }
-      if (m && !moldeValido(m, obra)) m = null;
-      alt = { para: lk, link: obra, t: m ? m.t : "", s: m ? m.s : ".", nome: st.nome };
-      break;
-    }
-    if (!alt) { toast(`Não achei esta obra em outro site. Abrindo no ${meu.nome}.`, 3500); return null; }
-    try { localStorage.setItem(chave, JSON.stringify(alt)); } catch (e) { }
-  }
-  const cap = Number(it.chapter) || 0;
-  const href = (alt.t && cap > 0 && linkCapitulo({ t: alt.t, s: alt.s }, cap)) || alt.link;
-  toast(`Abrindo no ${alt.nome} (o ${meu.nome} não abre no PC).`, 3000);
-  return { href, alt: { link: alt.link, t: alt.t, s: alt.s, de: meu.nome } };
-}
 
 // Grava o progresso enquanto lê (não espera fechar a janela), para o outro aparelho já receber.
 // Só avança: nunca grava um capítulo menor que o que já está salvo (que pode ter vindo do outro aparelho).
@@ -4275,7 +4245,7 @@ function iniciarTutorial(rever) {
       } },
     { alvo: () => cardDoExemplo(), t: "Seu card de leitura", icones: true,
       ul: [tic("−") + "volta um capítulo", tic("+", "pl") + "avança um capítulo", tic("1", "num") + "toque no número para digitar o capítulo", tic("Ler ↗", "ler") + "abre o site onde você lê",
-        tic("i", "inf") + "detalhes, sinopse e sua nota", tic("✎") + "edita o mangá", tic(ICO_TUT) + "deixa este mangá privado: só você vê, mesmo com perfil público"] },
+        tic("i", "inf") + "detalhes, sinopse, sua nota e “Editar este mangá”", tic(ICO_TUT) + "deixa este mangá privado: só você vê, mesmo com perfil público"] },
     { alvo: () => $("#bellBtn"), mostraSino: true, t: "Novidades", p: "O sino avisa capítulo novo, menção no fórum, anime anunciado, nova temporada e data de estreia. “Limpar” esvazia a lista." },
     { alvo: () => $("#peopleBtn"), t: "Social", ul: ["<b>Meu perfil</b>: sua vitrine, foto e favoritos", "<b>Comunidade</b>: visite estantes de outros leitores", "<b>Ranking</b> e <b>Fórum</b>"] },
     { alvo: () => $("#peopleBtn"), t: "Sua estante pública", p: "Sua estante é pública: outros leitores podem visitá-la e se inspirar. Prefere só para você? Em Social › Meu perfil, feche o perfil quando quiser." },
@@ -4363,7 +4333,7 @@ function iniciarTutorial(rever) {
 
 // ---------- Guia do app (menu ☰) ----------
 const GUIA = [
-  ["Adicionar e editar mangá", "adicionar", "<ol><li>Toque em <b>+ Adicionar</b>.</li><li>Escreva o nome e escolha a obra no catálogo.</li><li>Ajuste capítulo, status e site e salve. Para editar depois, toque no ✎ do card.</li></ol>"],
+  ["Adicionar e editar mangá", "adicionar", "<ol><li>Toque em <b>+ Adicionar</b>.</li><li>Escreva o nome e escolha a obra no catálogo.</li><li>Ajuste capítulo, status e site e salve. Para editar depois, toque no <b>ⓘ</b> do card e em <b>Editar este mangá</b>.</li></ol>"],
   ["Capítulos e status", "card", "<ol><li>Use <b>−</b> e <b>+</b> para mudar o capítulo, ou toque no número para digitar.</li><li>O <b>+</b> e o <b>−</b> seguem os capítulos que o site tem: se o capítulo vem em partes (175,1 · 175,5 · 175,10…), eles passam por cada parte.</li><li>Para digitar uma parte, use vírgula: <b>175,10</b>.</li><li>O status (Lendo, Na fila, Pausado, Concluído) muda no editor.</li></ol>"],
   ["Site de leitura e Ler", "sino", "<ol><li>No editor, toque em escolher o site: o app procura a obra em todos os sites e mostra onde ela está.</li><li>O botão <b>Ler</b> abre o capítulo em que você está, dentro do app.</li><li>Lendo pelo app, o capítulo do card se atualiza sozinho, e o sino avisa quando sai capítulo novo.</li></ol>"],
   ["Ordenar a estante", "card", "<ol><li>No seletor ao lado da busca: <b>Minha ordem</b>, <b>Melhores notas</b>, <b>Mais acumulados</b> e outros.</li><li><b>Minha ordem</b>: arraste os cards; cada filtro (Todos, Lendo, Pausado…) guarda a sua própria ordem.</li><li><b>Mais acumulados</b>: mostra primeiro os mangás com mais capítulos para ler, com a etiqueta <b>+N CAPÍTULOS</b>.</li><li>Mangá novo entra no fim da Minha ordem. Para mudar: menu ☰ › Sua estante › <b>Mangá novo entra</b> (No fim ou No topo).</li><li>Tocar no logo <b>Estante de Mangás</b> volta ao início (Todos + Minha ordem).</li></ol>"],
@@ -5249,10 +5219,12 @@ $("#grid").addEventListener("click", (e) => {
   if (act === "read") {
     if (leitorDisponivel()) {
       e.preventDefault(); const href = btn.getAttribute("href");
+      // Manga Dash não abre dentro do app no PC: vai direto para o navegador do computador (Chrome)
+      const site = SITES_LEITURA.find(x => String(href || "").startsWith(x.url));
+      if (site && BARRAM_NO_PC.includes(site.id)) { window.open(href, "_blank"); markSeen(id); return; }
       (async () => {
-        const outro = await lerEmOutroSite(it).catch(() => null);
-        const ok = outro ? await abrirLeitor(id, outro.href, outro.alt) : await abrirLeitor(id, href);
-        if (!ok) window.open(outro ? outro.href : href, "_blank");
+        const ok = await abrirLeitor(id, href);
+        if (!ok) window.open(href, "_blank");
       })();
       return;
     }

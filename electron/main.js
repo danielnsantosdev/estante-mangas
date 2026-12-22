@@ -29,7 +29,24 @@ function createWindow() {
     width: 1200, height: 820, minWidth: 380, minHeight: 500,
     backgroundColor: "#f4efe5", autoHideMenuBar: true, title: "Estante de Mangás",
     icon: path.join(__dirname, "..", "build", "icon.png"),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js") },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, preload: path.join(__dirname, "preload.js") },
+  });
+  // Corretor ortográfico em português do Brasil: botão direito na palavra sublinhada mostra as sugestões
+  try { win.webContents.session.setSpellCheckerLanguages(["pt-BR"]); } catch (e) {}
+  win.webContents.on("context-menu", (_e, p) => {
+    if (!p.isEditable) return;
+    const itens = [];
+    if (p.misspelledWord) {
+      const sug = (p.dictionarySuggestions || []).slice(0, 6);
+      if (sug.length) sug.forEach(w => itens.push({ label: w, click: () => win.webContents.replaceMisspelling(w) }));
+      else itens.push({ label: "Sem sugestões", enabled: false });
+      itens.push({ type: "separator" });
+      itens.push({ label: "Adicionar ao dicionário", click: () => { try { win.webContents.session.addWordToSpellCheckerDictionary(p.misspelledWord); } catch (e) {} } });
+      itens.push({ type: "separator" });
+    }
+    itens.push({ label: "Recortar", role: "cut", enabled: p.editFlags.canCut }, { label: "Copiar", role: "copy", enabled: p.editFlags.canCopy },
+      { label: "Colar", role: "paste", enabled: p.editFlags.canPaste }, { type: "separator" }, { label: "Selecionar tudo", role: "selectAll" });
+    Menu.buildFromTemplate(itens).popup({ window: win });
   });
   win.maximize();   // abre sempre ocupando a tela toda
   win.loadFile(path.join(__dirname, "..", "www", "index.html"));
