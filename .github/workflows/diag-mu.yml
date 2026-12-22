@@ -1,0 +1,28 @@
+# Teste do MangaUpdates (não muda nada no app): grava sinopses/diag-mu.json
+name: Teste MangaUpdates
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/diag-mu.mjs", ".github/workflows/diag-mu.yml"]
+permissions:
+  contents: write
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Comparar com o MangaUpdates
+        env: { FIREBASE_SA: "${{ secrets.FIREBASE_SA }}" }
+        run: |
+          cd scripts && npm init -y >/dev/null && npm install --no-audit --no-fund firebase-admin@12 && cd ..
+          NODE_PATH=scripts/node_modules node scripts/diag-mu.mjs
+      - name: Guardar o resultado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add sinopses/diag-mu.json
+          git diff --cached --quiet || (git commit -m "Teste MangaUpdates [skip ci]" && git pull --rebase -q && git push)
