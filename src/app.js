@@ -71,7 +71,7 @@ $("#sort").value = ui.sort;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 // capítulo com parte: 175,10 = parte 10 do 175 (ver capNum em sites.js)
-const fmtCap = (n) => { const [i, pt] = capPartes(n); return pt ? i + "," + pt : String(i); };
+const fmtCap = (n) => { const [i, pt] = capPartes(n); return pt ? i + "." + pt : String(i); };
 const parseCap = (v) => typeof v === "number" ? (v >= 0 ? capNum(...capPartes(v)) : 0) : (capDeTexto(v) ?? 0);
 const NOTAS = Array.from({ length: 19 }, (_, i) => 1 + i * 0.5);           // 1; 1,5; … 10
 const fmtNota = (n) => Number.isInteger(n) ? String(n) : String(n).replace(".", ",");
@@ -579,7 +579,7 @@ function capitulosDaObra(html, obraUrl) {
     const href = u.href;
     const h = u.pathname.match(/(?:^|[/_-])(?:cap(?:itulo)?|chapter|chap|ch)[-_/.]?(\d{1,5})(?:[-.](\d{1,3}))?\/?$/i) || (freak && u.pathname.match(/_(\d{1,5})(?:[.](\d{1,3}))?$/));
     if (h) { add(h[2] ? h[1] + "-" + h[2] : h[1], href); continue; }
-    const t = m[2].replace(/<[^>]+>/g, " ").match(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,3})?)/i);   // sites com código no link (ex.: Nexus): o número vem do texto do link
+    const t = m[2].replace(/<[^>]+>/g, " ").match(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:(?:[.,:_-]|\s?\()\d{1,3}\)?)?)(?!\d)/i);   // sites com código no link (ex.: Nexus): o número vem do texto do link
     if (t) add(t[1], href);
   }
   let max = null; for (const n of achados.keys()) if (max === null || n > max) max = n;
@@ -1440,7 +1440,11 @@ function montarSites(root, titulo) {
   bt.onclick = () => abrirFolhaSites(titulo(), aplicar, () => inp.focus());
   mostrar();
 }
-const MOSTRAR_OBS = false;   // ⓘ das observações dos sites: desligado por ora (guardado para usar no futuro)
+// ⓘ colorido no fim de cada linha da lista de sites: verde = funciona 100%, amarelo = pela metade,
+// vermelho = o app só abre o site, cinza = em teste. Tocar abre o aviso logo embaixo (tocar de novo fecha).
+let siteAvisoAberto = "";
+const siteInfo = (st) => st.nv ? `<span class="sinfo n${st.nv}" data-i="${st.id}" role="button" aria-label="Aviso do site">i</span>` : "";
+const siteAviso = (st) => st.av ? `<div class="savs n${st.nv}${siteAvisoAberto === st.id ? " on" : ""}" data-av="${st.id}"><b>${esc(st.av[0])}</b>${esc(st.av[1])}</div>` : "";
 function abrirFolhaSites(titulo, aplicar, manual) {
   const old = document.querySelector(".sitesvela"); if (old) old.remove();
   const vela = document.createElement("div"); vela.className = "sitesvela";
@@ -1475,18 +1479,18 @@ function abrirFolhaSites(titulo, aplicar, manual) {
       : !pode ? "Escolha o site para abrir e procurar a obra."
       : pend.length ? `Procurando “${esc(nome)}” e os outros nomes da obra nos sites…`
       : `Achei em ${ok.length} de ${total} sites. Toque no site para escolher.`;
-    const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${st.ingles ? `<span class="sling"><b>Site em inglês</b><small>${TRADUCAO_PRONTA ? "Traduzido por IA" : "Tradução por IA em breve"}</small></span>` : ""}${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}<span class="sinfo" data-i="${st.id}" title="Observações"${MOSTRAR_OBS ? "" : " hidden"}>i</span></button>`; };
-    const linhaPend = (st) => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span>${pode ? `<span class="sest"><span class="sgira mini"></span>procurando</span>` : `<span class="sinfo" data-i="${st.id}" title="Observações">i</span>`}</button>`;
+    const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${st.ingles ? `<span class="sling"><b>Site em inglês</b><small>${TRADUCAO_PRONTA ? "Traduzido por IA" : "Tradução por IA em breve"}</small></span>` : ""}${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}${siteInfo(st)}</button>${siteAviso(st)}`; };
+    const linhaPend = (st) => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span>${pode ? `<span class="sest"><span class="sgira mini"></span>procurando</span>` : ""}${siteInfo(st)}</button>${siteAviso(st)}`;
     const linhaNao = (st) => achados[st.id].falhou
-      ? `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>sem resposta · tentar novamente</small>${achados[st.id].erro ? `<small class="serro">${esc(achados[st.id].erro)}</small>` : ""}</span><span class="sest">↻</span></button>`
-      : `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>não tem esta obra</small></span><span class="sest">✕</span></button>`;
+      ? `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>sem resposta · tentar novamente</small>${achados[st.id].erro ? `<small class="serro">${esc(achados[st.id].erro)}</small>` : ""}</span><span class="sest">↻</span>${siteInfo(st)}</button>${siteAviso(st)}`
+      : `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>não tem esta obra</small></span><span class="sest">✕</span>${siteInfo(st)}</button>${siteAviso(st)}`;
     corpo.innerHTML = `<h3>Onde você vai ler?</h3><p class="ssub">${sub}</p>
       ${ok.map(linhaOk).join("")}${pend.map(linhaPend).join("")}
-      ${manuais.length ? `<div class="ssep">Colar o link da obra</div>${manuais.map(st => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>${esc(new URL(st.url).hostname)}</small></span></button>`).join("")}` : ""}
+      ${manuais.length ? `<div class="ssep">Colar o link da obra</div>${manuais.map(st => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>${esc(new URL(st.url).hostname)}</small></span>${siteInfo(st)}</button>${siteAviso(st)}`).join("")}` : ""}
       ${nao.length ? `<div class="ssep">Não encontrado</div>${nao.map(linhaNao).join("")}` : ""}
       <button type="button" class="smanual">Colar o link eu mesmo</button>`;
     corpo.querySelector(".smanual").onclick = () => { fechar(); manual(); };
-    corpo.querySelectorAll(".sinfo").forEach(i => i.onclick = (e) => { e.stopPropagation(); const st = SITES_LEITURA.find(x => x.id === i.dataset.i); toast(st && st.obs ? st.obs : "Sem observações sobre este site por enquanto."); });
+    corpo.querySelectorAll(".sinfo").forEach(i => i.onclick = (e) => { e.stopPropagation(); const id = i.dataset.i; siteAvisoAberto = siteAvisoAberto === id ? "" : id; corpo.querySelectorAll(".savs").forEach(a => a.classList.toggle("on", a.dataset.av === siteAvisoAberto)); });
     corpo.querySelectorAll(".ssite").forEach(b => b.onclick = () => {
       const st = SITES_LEITURA.find(x => x.id === b.dataset.s), r = achados[st.id];
       if (st.manual) return siteManualTela(st);
@@ -1555,8 +1559,8 @@ function capDaUrl(url, it) {
   if (m) {
     const [a, b] = m.t.split("{n}");
     const esc2 = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const sep = esc2(m.s || ".");
-    const r = new RegExp("^" + esc2(a) + "(\\d{1,5})(?:" + sep + "(\\d{1,2}))?" + esc2(b.replace(/\/$/, "")) + "/?(?:[?#].*)?$", "i");
+    const sep = "(?:[.,_:-]|%28|\\()";   // qualquer separador de parte: 311.1, 311-1, 311_1, 311:1, 311(1)
+    const r = new RegExp("^" + esc2(a) + "(\\d{1,5})(?:" + sep + "(\\d{1,3})(?:%29|\\))?)?" + esc2(b.replace(/\/$/, "")) + "/?(?:[?#].*)?$", "i");
     const x = String(url).match(r); if (x) return capNum(x[1], x[2]);
     return null;
   }
@@ -1565,14 +1569,14 @@ function capDaUrl(url, it) {
     const u = new URL(url), o = new URL(fixLink(it.link));
     if (u.hostname.replace(/^www\./, "") !== o.hostname.replace(/^www\./, "")) return null;
     const pre = o.pathname.replace(/\/$/, ""); if (pre && !u.pathname.startsWith(pre)) return null;
-    const x = u.pathname.slice(pre.length).match(/(?:^|[/_-])(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch)[-_/.]?(\d{1,5})(?:[-._](\d{1,2}))?\/?$/i);
+    const x = u.pathname.slice(pre.length).match(/(?:^|[/_-])(?:cap[ií]tulo|capitulo|chapter|chap|cap|ch)[-_/.]?(\d{1,5})(?:(?:[-._:]|%28|\()(\d{1,3})(?:%29|\))?)?\/?$/i);
     return x ? capNum(x[1], x[2]) : null;
   } catch (e) { return null; }
 }
 // "Nanotecnologia Marcial – Capítulo 168 – Nexus Toons" → 168
 function capDoTexto(t) {
   let s = String(t || ""); if (s.startsWith('"')) { try { s = JSON.parse(s); } catch (e) {} }
-  const x = s.match(/(?:cap[íi]tulo|cap\.?|chapter|chap\.?|ep(?:is[óo]dio)?\.?)\s*#?\s*(\d{1,5}(?:[.,]\d{1,2})?)(?![\d])/i);
+  const x = s.match(/(?:cap[íi]tulo|cap\.?|chapter|chap\.?|ep(?:is[óo]dio)?\.?)\s*#?\s*(\d{1,5}(?:(?:[.,:_-]|\s?\()\d{1,3}\)?)?)(?![\d])/i);
   return x ? capDeTexto(x[1]) : null;
 }
 const mesmaPagina = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.hostname.replace(/^www\./, "") === y.hostname.replace(/^www\./, "") && x.pathname.replace(/\/$/, "") === y.pathname.replace(/\/$/, ""); } catch (e) { return false; } };

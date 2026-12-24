@@ -1,18 +1,18 @@
 // Sites de leitura sugeridos no editor. É só dado: para uma versão pública, basta esvaziar esta lista.
 // rec = recomendado · obs = observações (ⓘ), em branco por enquanto.
 export const SITES_LEITURA = [
-  { id: "ml", nome: "Mangá Livre", url: "https://mangalivre.to", sigla: "ML", cor: "#e63946", rec: true, obs: "" },
-  { id: "nx", nome: "Nexus Toons", url: "https://nexustoons.com", sigla: "NX", cor: "#141414", obs: "" },
-  { id: "md", nome: "Manga Dash", url: "https://mangadash.net", sigla: "MD", cor: "#5b3fd0", obs: "", busca: (q) => `/search?q=${enc(q)}` },
-  { id: "mb", nome: "Mangás Brasuka", url: "https://mangasbrasuka.org", sigla: "MB", cor: "#1f8a4c", obs: "" },
+  { id: "ml", nome: "Mangá Livre", url: "https://mangalivre.to", sigla: "ML", cor: "#e63946", rec: true, obs: "", nv: "v", av: ["Funciona 100% no app.", "Enquanto você lê, o card acompanha o capítulo sozinho, no PC e no celular. E quando sair capítulo novo, o sino te avisa."] },
+  { id: "nx", nome: "Nexus Toons", url: "https://nexustoons.com", sigla: "NX", cor: "#141414", obs: "", nv: "a", av: ["Funciona pela metade.", "O card acompanha o capítulo sozinho enquanto você lê, no PC e no celular. Mas o aviso de capítulo novo ainda não está chegando."] },
+  { id: "md", nome: "Manga Dash", url: "https://mangadash.net", sigla: "MD", cor: "#5b3fd0", obs: "", busca: (q) => `/search?q=${enc(q)}`, nv: "a", av: ["Funciona pela metade.", "No celular, o card acompanha o capítulo sozinho enquanto você lê. No PC, o site abre no navegador e o capítulo precisa ser marcado na mão. O aviso de capítulo novo chega nos dois."] },
+  { id: "mb", nome: "Mangás Brasuka", url: "https://mangasbrasuka.org", sigla: "MB", cor: "#1f8a4c", obs: "", nv: "c", av: ["Ainda em teste.", "O app ainda não confirmou se acompanha o capítulo sozinho e se avisa capítulo novo neste site."] },
   // api: o site tem busca própria (a mesma que o site usa) → o app procura por ela.
   // capDireto: o capítulo é só o número depois da obra (…/series/obra/104), sem a palavra "capítulo".
   // molde "freak": capítulo = /Read1_<Obra>_<número> (o nome da obra vem da página /Manga/<Obra>)
-  { id: "mf", nome: "MangaFreak", url: "https://ww3.mangafreak.me", sigla: "MF", cor: "#0f5c8c", obs: "", busca: (q) => `/Find/${enc(q)}`, molde: "freak", ingles: true },
+  { id: "mf", nome: "MangaFreak", url: "https://ww3.mangafreak.me", sigla: "MF", cor: "#0f5c8c", obs: "", busca: (q) => `/Find/${enc(q)}`, molde: "freak", ingles: true, nv: "c", av: ["Em teste: site todo em inglês.", "Ainda não tem tradução para o português. Para quem lê em inglês, funciona: o card acompanha o capítulo sozinho e o sino avisa capítulo novo."] },
   // manual: o site bloqueia leitura automática → o app não procura a obra nem confere capítulo novo; a pessoa cola o link
   // da obra e o "Ler" abre a lista de capítulos (ou o último capítulo lido pelo app).
-  { id: "sk", nome: "Sakura Mangás", url: "https://sakuramangas.org", sigla: "SK", cor: "#c2416b", obs: "", manual: true },
-  { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "", api: "lycan", capDireto: true },
+  { id: "sk", nome: "Sakura Mangás", url: "https://sakuramangas.org", sigla: "SK", cor: "#c2416b", obs: "", manual: true, nv: "r", av: ["O app só abre o site.", "Ele não consegue ler este site: o capítulo precisa ser marcado na mão e não chega aviso de capítulo novo."] },
+  { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "", api: "lycan", capDireto: true, nv: "v", av: ["Funciona 100% no app.", "Enquanto você lê, o card acompanha o capítulo sozinho, no PC e no celular. E quando sair capítulo novo, o sino te avisa."] },
 ];
 
 // Site cadastrado a partir de um link
@@ -174,9 +174,10 @@ export function capPartes(v) {
   const p = Math.round(f * 1000); if (!p) return [i, 0];
   return [i, p % 100 === 0 ? p / 100 : p];   // .1 … .9 redondos = jeito antigo (uma casa: 175.5 = parte 5)
 }
-// "175,10" / "175.10" / "175-10" → parte 10 do capítulo 175
+// "175,10" / "175.10" / "175-10" / "175:10" / "175 (10)" → parte 10 do capítulo 175 (qualquer separador)
+export const PARTE_RX = "(?:\\s*[.,_:\\-]\\s*|\\s*\\(\\s*)(\\d{1,3})\\s*\\)?";
 export function capDeTexto(t) {
-  const m = String(t ?? "").trim().match(/^(\d{1,5})(?:\s*[.,_-]\s*(\d{1,3}))?/);
+  const m = String(t ?? "").trim().match(new RegExp("^(\\d{1,5})(?:" + PARTE_RX + ")?"));
   return m ? capNum(m[1], m[2]) : null;
 }
 // Link direto do capítulo n (ou null)
@@ -215,7 +216,7 @@ async function buscaApi(site, q, http) {
   }
   return [];
 }
-const capDoNome = (t) => { const m = String(t || "").match(/(\d{1,5}(?:[.,]\d{1,2})?)/); return m ? capDeTexto(m[1]) : null; };
+const capDoNome = (t) => { const m = String(t || "").match(/(\d{1,5}(?:(?:[.,:_-]|\s?\()\d{1,3}\)?)?)(?!\d)/); return m ? capDeTexto(m[1]) : null; };
 // Último capítulo da obra pela busca própria do site (para o aviso de capítulo novo). null se não der.
 export async function ultimoCapApi(obraUrl, http) {
   const site = siteDe(obraUrl); if (!site || !site.api || !http) return null;

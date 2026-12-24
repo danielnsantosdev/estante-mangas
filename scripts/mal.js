@@ -181,9 +181,9 @@ function capitulosDaPagina(html, obraUrl) {
     let u; try { u = new URL(m[1].replace(/&amp;/g, "&"), base); } catch (e) { continue; }
     if (u.origin !== base.origin) continue;
     if (!(u.pathname.startsWith(path + "/") || (slug.length >= 4 && u.pathname.includes("/" + slug)) || (freak && u.pathname.startsWith("/Read1_" + freak + "_")))) continue;
-    const h = u.pathname.match(/(?:^|[/_-])(?:cap(?:itulo)?|chapter|chap|ch)[-_/.]?(\d{1,5})(?:[-.](\d{1,3}))?\/?$/i) || (freak && u.pathname.match(/_(\d{1,5})(?:[.](\d{1,3}))?$/));
-    const t = m[2].replace(/<[^>]+>/g, " ").match(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:[.,]\d{1,3})?)/i);
-    const n = h ? parseFloat(h[1] + (h[2] ? "." + h[2] : "")) : t ? parseFloat(t[1].replace(",", ".")) : NaN;
+    const h = u.pathname.match(/(?:^|[/_-])(?:cap(?:itulo)?|chapter|chap|ch)[-_/.]?(\d{1,5})(?:(?:[-._:]|%28|\()(\d{1,3})(?:%29|\))?)?\/?$/i) || (freak && u.pathname.match(/_(\d{1,5})(?:[.](\d{1,3}))?$/));
+    const t = m[2].replace(/<[^>]+>/g, " ").match(/(?:cap[íi]tulo|cap\.|chapter|ch\.)\s*(\d{1,5}(?:(?:[.,:_-]|\s?\()\d{1,3}\)?)?)(?!\d)/i);
+    const n = h ? parseFloat(h[1] + (h[2] ? "." + h[2] : "")) : t ? parseFloat(t[1].replace(/\s?\(|[,:_-]/, ".").replace(")", "")) : NaN;
     if (isFinite(n) && n > 0 && n < 100000) links.push({ n, pos: m.index });
   }
   const porCap = new Map();

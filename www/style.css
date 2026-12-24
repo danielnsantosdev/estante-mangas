@@ -1204,7 +1204,12 @@ html.dens-alta .cover.comnota .capnovo{bottom:24px}
 .ssite,.sres{display:flex;align-items:center;gap:12px;width:100%;border:1.5px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);padding:10px 12px;margin-bottom:8px;text-align:left;font-family:inherit}
 .ssite .sfav{width:36px;height:36px;font-size:14px}
 .srec{display:inline-block;background:#f2c230;color:#141414;font:800 10px Inter,sans-serif;letter-spacing:.3px;text-transform:uppercase;padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:2px;border:1px solid #141414}
-.sinfo{margin-left:auto;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);display:grid;place-items:center;font:800 12px Georgia,serif;flex:none}
+.sinfo{--c:#9a948a;margin-left:auto;width:20px;height:20px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--c) 75%,#141414);background:var(--c);color:#fff;display:grid;place-items:center;font:italic 800 12px/1 Georgia,serif;flex:none;cursor:pointer}
+.sinfo.nv{--c:#1f9d55}.sinfo.na{--c:#e0a800}.sinfo.nr{--c:#e0312b}.sinfo.nc{--c:#9a948a}
+.sest + .sinfo,.sling + .sinfo{margin-left:10px}
+.savs{--c:#9a948a;display:none;margin:-2px 0 10px;border:1.5px solid var(--ink);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45;color:var(--ink);background:color-mix(in srgb,var(--c) 10%,var(--card))}
+.savs.on{display:block}.savs b{display:block;margin-bottom:2px}
+.savs.nv{--c:#1f9d55}.savs.na{--c:#e0a800}.savs.nr{--c:#e0312b}.savs.nc{--c:#9a948a}
 .smanual{width:100%;border:1.5px dashed var(--muted);border-radius:12px;background:transparent;padding:11px;font:700 13px Inter,sans-serif;color:var(--muted);margin-top:2px}
 .svolta{border:none;background:none;color:var(--ink);font:700 13px Inter,sans-serif;padding:0 0 8px}
 .sbusca{display:flex;align-items:center;gap:10px;padding:18px 2px;font-size:14px}
@@ -1230,7 +1235,7 @@ body.lendo{overflow:hidden}
 .sgira.mini{width:15px;height:15px;border-width:2.5px}
 .sachou{display:block;font-size:12px;font-weight:700;color:#1f8a4c;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sthumb{margin-left:auto;flex:none;width:30px;height:42px;border-radius:5px;border:1.5px solid var(--ink);overflow:hidden;background:var(--soft)}.sthumb img{width:100%;height:100%;object-fit:cover;display:block}
-.sthumb + .sinfo{margin-left:8px}
+.sthumb + .sinfo{margin-left:10px}
 .sinfo[hidden]{display:none}
 .ssep{font:800 11px Inter,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:10px 2px 6px}
 
