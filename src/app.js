@@ -2352,14 +2352,11 @@ let favs = new Set();
 // ---------- Música de fundo ----------
 // lista: até 5 músicas [{k, n, c}] (k = id do catálogo ou de uma música própria deste aparelho); vol 0–100
 let musCfg = { lista: [], vol: 30 };
-const MUS_ATUAL_KEY = "mus-atual";   // última escolha da bolinha no leitor (0 = sem música), por aparelho
 const MUDO_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>`;
 function salvarMusica() {
   if (!currentUser) return;
   setDoc(doc(db, "users", currentUser.uid, "config", "musica"), { lista: musCfg.lista.slice(0, 5).map(x => ({ k: String(x.k), n: String(x.n).slice(0, 80), c: String(x.c || "").slice(0, 30) })), vol: Math.round(musCfg.vol) }).catch(() => {});
 }
-const musAtual = () => { try { return Number(localStorage.getItem(MUS_ATUAL_KEY) || "1") || 0; } catch (e) { return 1; } };
-const salvarMusAtual = (n) => { try { localStorage.setItem(MUS_ATUAL_KEY, String(n)); } catch (e) {} };
 // ☰ › Música de fundo: a playlist (até 5), o volume e o catálogo
 const musErro = {};   // k -> motivo, quando o download falhou
 function openMusica() {
@@ -2461,7 +2458,7 @@ async function montarMusicaLeitor(bar, st) {
   if (leitorAberto !== st || !bar.isConnected) return;
   const ordem = lista.map((_, i) => i + 1).filter(n => pode[n - 1]);
   if (!ordem.length) return;
-  let atual = musAtual(); if (atual && !ordem.includes(atual)) atual = ordem[0];
+  let atual = 0;   // REGRA: todo capítulo abre com a música desligada; o primeiro toque vai para o 1
   const b = document.createElement("button"); b.type = "button"; b.className = "lmus";
   const cap = bar.querySelector(".lcap"); if (cap) cap.after(b); else bar.appendChild(b);
   const sm = bar.querySelector(".ltit small"), orig = sm ? sm.textContent : "";
@@ -2480,8 +2477,8 @@ async function montarMusicaLeitor(bar, st) {
     if (eu !== vez || leitorAberto !== st) return;
     if (!(await tocarGuardada(x.k, musCfg.vol))) nome(`Não consegui tocar ${x.n}`);
   };
-  b.onclick = () => { const p = ordem.indexOf(atual); atual = !atual ? ordem[0] : (p >= ordem.length - 1 ? 0 : ordem[p + 1]); salvarMusAtual(atual); pinta(); toca(true); };
-  pinta(); toca(false);
+  b.onclick = () => { const p = ordem.indexOf(atual); atual = !atual ? ordem[0] : (p >= ordem.length - 1 ? 0 : ordem[p + 1]); pinta(); toca(true); };
+  pinta();
 }
 // ---------- Novidades ----------
 const NOV_INICIO = 170;   // a tela de Novidades nasceu na 1.171: quem nunca viu começa daqui
@@ -2502,25 +2499,53 @@ async function verNovidades(uid) {
 }
 function mostrarNovidades(lista, aoFechar) {
   if (!lista.length || $("#novBd")) return;
-  let i = 0;
+  let i = 0, timer = null;
+  const pc = () => window.matchMedia("(min-width:760px)").matches;
   const bd = document.createElement("div"); bd.id = "novBd"; bd.className = "novbd";
-  const fechar = () => { bd.remove(); if (aoFechar) aoFechar(); };
+  const fechar = () => { clearTimeout(timer); bd.remove(); if (aoFechar) aoFechar(); };
   const pinta = () => {
+    clearTimeout(timer); timer = null;
     const n = lista[i], ult = i === lista.length - 1;
     bd.innerHTML = `<div class="nov" role="dialog" aria-label="Novidade no app">
-      <div class="ntopo"><span class="ntag">Novidade no app</span><span class="ncont">${i + 1} de ${lista.length}</span></div>
-      <div class="nilu">${n.ilu}</div>
+      <div class="ntopo"><span class="ntag">Novidade no app</span><span class="ncont">${i + 1} de ${lista.length}</span><button type="button" class="npula">Pular tudo</button></div>
+      <div class="nilu">${n.ilu(pc())}<div class="nv-escuro"></div><div class="nv-balao"></div><span class="nv-toque" hidden></span></div>
       <h2>${esc(n.t)}</h2><p>${esc(n.d)}</p>
-      ${lista.length > 1 ? `<div class="npontos">${lista.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>` : `<div class="npontos"></div>`}
-      <div class="nbts">${i ? `<button type="button" class="btn nvolta">Voltar</button>` : ""}<button type="button" class="btn primary nvai">${ult ? "Entendi" : "Próxima"}</button></div></div>`;
-    const tq = bd.querySelector(".nvtoque"), alvo = bd.querySelector(".nvdest"), il = bd.querySelector(".nilu");
-    if (tq && alvo && il) requestAnimationFrame(() => { const a = alvo.getBoundingClientRect(), r = il.getBoundingClientRect(); tq.style.left = (a.left - r.left + a.width / 2 - 15) + "px"; tq.style.top = (a.top - r.top + a.height / 2 - 15) + "px"; });
+      ${n.leg ? `<div class="nv-leg"><span><i class="nv-si nv-v">i</i>Tudo funciona</span><span><i class="nv-si nv-a">i</i>Funciona em parte</span><span><i class="nv-si nv-r">i</i>Só abre o site</span><span><i class="nv-si nv-c">i</i>Em teste</span></div>` : ""}
+      <div class="npontos">${lista.length > 1 ? lista.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("") : ""}</div>
+      <div class="nbts">${i ? `<button type="button" class="btn nvolta">Voltar</button>` : ""}<button type="button" class="btn nvai">${ult ? "Entendi" : "Próxima"}</button></div></div>`;
+    bd.querySelector(".npula").onclick = fechar;
     bd.querySelector(".nvai").onclick = () => { if (ult) fechar(); else { i++; pinta(); } };
     const v = bd.querySelector(".nvolta"); if (v) v.onclick = () => { i--; pinta(); };
+    const il = bd.querySelector(".nilu"), ba = bd.querySelector(".nv-balao"), tq = bd.querySelector(".nv-toque");
+    const fases = n.fases || [];
+    if (!fases.length) return;
+    let aceso = null, k = 0;
+    // um momento da ilustração: o alvo fica aceso por cima do escurecido e o balão aponta para ele
+    const fase = (f) => {
+      if (!il.isConnected) return;
+      if (f.on) f.on(il);
+      if (aceso) { aceso.classList.remove("nv-aceso"); }
+      aceso = il.querySelector(f.alvo); if (!aceso) return;
+      aceso.classList.add("nv-aceso");
+      ba.textContent = f.b; ba.className = "nv-balao nv-" + f.lado; ba.style.left = ""; ba.style.right = "";
+      const r = il.getBoundingClientRect(), a = aceso.getBoundingClientRect(), z = r.width / il.offsetWidth || 1;
+      const ax = (a.left - r.left) / z, ay = (a.top - r.top) / z, aw = a.width / z, ah = a.height / z, W = il.offsetWidth;
+      let bl;
+      if (f.lado === "esq") { bl = ax - 14 - ba.offsetWidth; ba.style.top = (ay + ah / 2 - ba.offsetHeight / 2) + "px"; }
+      else if (f.lado === "cima") { bl = Math.max(8, ax + aw / 2 - ba.offsetWidth / 2); ba.style.top = (ay - ba.offsetHeight - 16) + "px"; }
+      else { bl = Math.max(8, Math.min(W - ba.offsetWidth - 8, ax + aw / 2 - ba.offsetWidth / 2)); ba.style.top = (ay + ah + 14) + "px"; }
+      ba.style.left = bl + "px";
+      ba.style.setProperty("--sx", Math.max(10, Math.min(ba.offsetWidth - 22, ax + aw / 2 - bl - 6)) + "px");
+      const t = f.toque ? il.querySelector(typeof f.toque === "string" ? f.toque : f.alvo) : (fases.length === 1 ? aceso : null);
+      if (t) { const q = t.getBoundingClientRect(); tq.hidden = false; tq.style.left = ((q.left - r.left) / z + q.width / z / 2 - 15) + "px"; tq.style.top = ((q.top - r.top) / z + q.height / z / 2 - 15) + "px"; } else tq.hidden = true;
+    };
+    const prox = () => { timer = setTimeout(() => { ba.classList.add("nv-some"); timer = setTimeout(() => { k = (k + 1) % fases.length; fase(fases[k]); prox(); }, 450); }, fases[k].dur || 3500); };
+    requestAnimationFrame(() => { fase(fases[0]); if (fases.length > 1) prox(); });
   };
-  pinta();
   document.body.appendChild(bd);
+  pinta();
 }
+
 function marcarFavorito(id, sim) {
   if (!id || !currentUser) return;
   const antes = favs.has(id); if (antes === !!sim) return;
