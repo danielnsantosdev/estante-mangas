@@ -410,7 +410,9 @@ service cloud.firestore {
         || (id == 'prefs' && request.resource.data.keys().hasOnly(['novo']) && request.resource.data.novo in ['fim', 'topo'])
         || (id == 'spoiler' && request.resource.data.keys().hasOnly(['off']) && request.resource.data.off is map && request.resource.data.off.size() <= 60)
         || (id == 'favs' && request.resource.data.keys().hasOnly(['ids']) && request.resource.data.ids is list && request.resource.data.ids.size() <= 2000)
-        || (id == 'marcos' && request.resource.data.keys().hasOnly(['vistos']) && request.resource.data.vistos is map && request.resource.data.vistos.size() <= 20));
+        || (id == 'marcos' && request.resource.data.keys().hasOnly(['vistos']) && request.resource.data.vistos is map && request.resource.data.vistos.size() <= 20)
+        || (id == 'musica' && request.resource.data.keys().hasOnly(['lista', 'vol']) && request.resource.data.lista is list && request.resource.data.lista.size() <= 5 && request.resource.data.vol is number && request.resource.data.vol >= 0 && request.resource.data.vol <= 100)
+        || (id == 'novidades' && request.resource.data.keys().hasOnly(['vista']) && request.resource.data.vista is int && request.resource.data.vista >= 0 && request.resource.data.vista < 100000));
     }
 
     // Qualquer outra coisa: bloqueado.

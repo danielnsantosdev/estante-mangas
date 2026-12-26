@@ -20,6 +20,8 @@ import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_
 import { registerPlugin } from "@capacitor/core";
 import { traduzirCapitulo, mostrarTraducao } from "./traducao.js";
 import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
+import { CLIMAS, MUSICAS, musicaDe, guardada, apagarGuardada, baixarMusica, guardarPropria, tocarGuardada, pararMusica, volumeMusica, ouvirPrevia, pararPrevia } from "./musica.js";
+import { NOVIDADES } from "./novidades.js";
 
 const STATUS = {
   lendo:      { label: "Lendo" },
@@ -336,6 +338,7 @@ function startSync(uid) {
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "leituras", leitMes.id), (d) => { const k = d.id; if (k === leitMes.id) leitMes = { id: k, m: (d.exists() && (d.data() || {}).m) || {} }; }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "spoiler"), (d) => { spoOff = (d.exists() && (d.data() || {}).off) || {}; }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "prefs"), (d) => { cfgPrefs = d.exists() ? d.data() || {} : {}; }, () => {}));
+  extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "musica"), (d) => { const v = (d.exists() && d.data()) || {}; musCfg = { lista: Array.isArray(v.lista) ? v.lista.slice(0, 5) : [], vol: Number.isFinite(v.vol) ? v.vol : 30 }; }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "favs"), (d) => { favs = new Set(((d.exists() && d.data().ids) || []).map(String)); if (loaded && !ui.visit) renderChips(); if (ui.filter === "fav") render(); }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "forum"), (d) => { forumDnd = !!(d.exists() && (d.data() || {}).dnd); updateBell(); }, () => {}));
   try { if (!localStorage.getItem(AVAL_KEY)) localStorage.setItem(AVAL_KEY, String(Date.now())); } catch (e) {}
@@ -343,6 +346,7 @@ function startSync(uid) {
   render();
   talvezTutorial(uid);
   carregarMarcos(uid);
+  verNovidades(uid);
   setTimeout(atualizarAnimes, 20000);
   setTimeout(() => conferirSalas(true), 8000);
   setTimeout(reavaliarCapas18, 15000);
@@ -1660,6 +1664,7 @@ async function abrirLeitor(id, href, alt = null) {
   const obra = fixLink(it.link);
   const st = { id, alt: !!alt, cap: capIni, capIni, urls: {}, hosts: new Set([hostSem(href)]), pronto: false, ultimo: "", nNat: 0, nJs: 0, plug, nat, off: null, irCap: (!moldeDe(it) && capIni > 0 && mesmaPagina(href, obra)) ? capIni : null };
   leitorAberto = st;
+  montarMusicaLeitor(bar, st);
   const chip = bar.querySelector(".lcap"), nb = bar.querySelector(".lescudo i");
   // PC: saída de emergência para sites que barram o navegador do app (abre no Chrome / navegador padrão)
   const bFora = bar.querySelector(".lfora");
@@ -1745,6 +1750,7 @@ function executarNoLeitor(st, code) {
 }
 function fecharLeitorUI() {
   const st = leitorAberto; leitorAberto = null;
+  pararMusica();
   if (st && st.off) try { st.off(); } catch (e) {}
   const b = $("#leitorBar"); if (b) b.remove(); document.body.classList.remove("lendo");
   return st;
@@ -2262,8 +2268,9 @@ function openMenu() {
       ${sec("APARÊNCIA", `<div class="gvrow gvrot"><span class="tx">Tema</span></div>
         <div class="gvseg" id="mTema">${[["claro", "Claro"], ["escuro", "Escuro"], ["sistema", "Do sistema"]].map(([k, v]) => `<button type="button" data-tema="${k}" class="${tema === k ? "on" : ""}">${v}</button>`).join("")}</div>
         <button type="button" class="gvrow" id="mLeve"><span class="tx">Modo leve<small>Capas mais leves. Só neste aparelho.</small></span>${sw(modoLeve)}</button>
-        <button type="button" class="gvrow" id="mSom" aria-pressed="${somLigado()}"><span class="tx">Sons das animações</span>${sw(somLigado())}</button>`)}
-      ${sec("AJUDA", row("mGuia", "Guia do app") + row("mSupport", "Reportar problema"))}
+        <button type="button" class="gvrow" id="mSom" aria-pressed="${somLigado()}"><span class="tx">Sons das animações</span>${sw(somLigado())}</button>
+        ${row("mMus", "Música de fundo", "Toca enquanto você lê no app")}`)}
+      ${sec("AJUDA", row("mNov", "Novidades", "O que chegou nas últimas versões") + row("mGuia", "Guia do app") + row("mSupport", "Reportar problema"))}
       ${sec("SEUS DADOS E CONTA", row("mExport", "Salvar cópia da estante", isNativeApp ? "Copia todos os seus mangás para colar onde quiser" : "Um arquivo com todos os seus mangás") + row("mImport", "Restaurar cópia") + row("mSenha", "Trocar senha"))}
       ${adm ? sec("ADMINISTRAÇÃO", `<button type="button" class="gvrow gvcab" id="mAdmCab"><span class="tx">Painel do administrador<small>Só você vê esta parte</small></span><span class="gvval">4 itens</span><span class="gvch"></span></button>
         <div class="gvsub">${row("mAdmin", "Quem pode usar") + row("mReports", "Relatos de problemas") + row("mDen", "Denúncias") + row("mLab", "Laboratório")}</div>`, "gvadm") : ""}
@@ -2274,7 +2281,7 @@ function openMenu() {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     eFundador(u.uid).then(t => { const el = root.querySelector("#mSelo"); if (t && el && el.isConnected) { el.textContent = t; el.classList.remove("hidden"); } });
     const ir = (id, fn) => { const b = root.querySelector("#" + id); if (b) b.onclick = () => abrirFilho(fn); };
-    ir("mHist", openHistorico); ir("mMarcos", openMarcos); ir("mLix", openLixeira); ir("mGuia", openGuia); ir("mSupport", openSupport);
+    ir("mMus", openMusica); ir("mHist", openHistorico); const bNov = root.querySelector("#mNov"); if (bNov) bNov.onclick = () => { closeModal(); mostrarNovidades(NOVIDADES.slice().reverse(), null); }; ir("mMarcos", openMarcos); ir("mLix", openLixeira); ir("mGuia", openGuia); ir("mSupport", openSupport);
     ir("mSenha", openSenha); ir("mDel", openExcluirConta); ir("mCred", openCreditos);
     ir("mAdmin", openAdmin); ir("mReports", openReports); ir("mDen", openDenuncias); ir("mLab", openLab);
     const cab = root.querySelector("#mAdmCab"); if (cab) cab.onclick = () => cab.closest(".gvadm").classList.toggle("aberto");
@@ -2342,6 +2349,178 @@ function openMenu() {
 let cfgPrefs = {};
 // favoritos: lista só do dono (config/favs), ninguém mais vê
 let favs = new Set();
+// ---------- Música de fundo ----------
+// lista: até 5 músicas [{k, n, c}] (k = id do catálogo ou de uma música própria deste aparelho); vol 0–100
+let musCfg = { lista: [], vol: 30 };
+const MUS_ATUAL_KEY = "mus-atual";   // última escolha da bolinha no leitor (0 = sem música), por aparelho
+const MUDO_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>`;
+function salvarMusica() {
+  if (!currentUser) return;
+  setDoc(doc(db, "users", currentUser.uid, "config", "musica"), { lista: musCfg.lista.slice(0, 5).map(x => ({ k: String(x.k), n: String(x.n).slice(0, 80), c: String(x.c || "").slice(0, 30) })), vol: Math.round(musCfg.vol) }).catch(() => {});
+}
+const musAtual = () => { try { return Number(localStorage.getItem(MUS_ATUAL_KEY) || "1") || 0; } catch (e) { return 1; } };
+const salvarMusAtual = (n) => { try { localStorage.setItem(MUS_ATUAL_KEY, String(n)); } catch (e) {} };
+// ☰ › Música de fundo: a playlist (até 5), o volume e o catálogo
+const musErro = {};   // k -> motivo, quando o download falhou
+function openMusica() {
+  openModal(`
+    <div class="mhead"><h2>Música de fundo</h2><button type="button" class="icon-btn" data-x aria-label="Fechar">✕</button></div>
+    <div class="mbody mus"><div class="musc"></div></div>`, (root) => {
+    root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
+    const corpo = root.querySelector(".musc");
+    let tocando = "";
+    const pinta = async () => {
+      const lista = musCfg.lista || [];
+      const est = await Promise.all(lista.map(async x => (await guardada(x.k)) ? "ok" : musicaDe(x.k) ? (musErro[x.k] ? "erro" : "baixando") : "longe"));
+      if (!corpo.isConnected) return;
+      const sub = (x, e) => e === "ok" ? `<small class="ok">${esc(x.c || "Do aparelho")} · ${musicaDe(x.k) ? "Guardada no aparelho" : "Só neste aparelho"}</small>`
+        : e === "baixando" ? `<small>${esc(x.c)} · Baixando…</small>`
+        : e === "erro" ? `<small class="ruim">Não baixou (${esc(musErro[x.k])}). Toque para tentar de novo.</small>`
+        : `<small class="ruim">Está em outro aparelho</small>`;
+      corpo.innerHTML = `<div class="musec">Sua playlist (até 5)</div>
+        ${[0, 1, 2, 3, 4].map(i => { const x = lista[i];
+          if (!x) return `<div class="muslot vazio"><span class="musn">${i + 1}</span><span class="mustx"><small>Vazio</small></span><button type="button" class="musadd" data-add>+ Adicionar</button></div>`;
+          const e = est[i];
+          return `<div class="muslot${e === "erro" ? " tenta" : ""}" data-i="${i}"><span class="musn">${i + 1}</span><span class="mustx"><b>${esc(x.n)}</b>${sub(x, e)}</span>${e === "ok" ? `<button type="button" class="music" data-ouvir="${i}" title="Ouvir">${tocando === x.k ? "■" : "▶"}</button>` : ""}<button type="button" class="music" data-rm="${i}" title="Tirar da playlist">✕</button></div>`; }).join("")}
+        <div class="musvol"><div class="l"><span>Volume</span><span id="musVv">${Math.round(musCfg.vol)}%</span></div><input type="range" min="0" max="100" step="1" value="${Math.round(musCfg.vol)}" id="musVr" aria-label="Volume"></div>
+        <p class="musdica">No leitor, toque na bolinha ao lado do capítulo para trocar de música. Depois da última, ela fica sem música; toque de novo para voltar à 1.</p>`;
+      corpo.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { pararPrevia(); tocando = ""; abrirFilho(openCatMusica); });
+      corpo.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+        const x = lista[+b.dataset.rm]; if (!x) return;
+        pararPrevia(); tocando = "";
+        musCfg.lista = lista.filter((_, i) => i !== +b.dataset.rm); salvarMusica();
+        if (!musicaDe(x.k)) apagarGuardada(x.k);   // música própria: some do aparelho também
+        pinta();
+      });
+      corpo.querySelectorAll("[data-ouvir]").forEach(b => b.onclick = async () => {
+        const x = lista[+b.dataset.ouvir]; if (!x) return;
+        if (tocando === x.k) { pararPrevia(); tocando = ""; return pinta(); }
+        tocando = x.k; pinta();
+        if (!(await ouvirPrevia(x.k, musCfg.vol, () => { tocando = ""; if (corpo.isConnected) pinta(); }))) { tocando = ""; toast("Não consegui tocar essa música."); pinta(); }
+      });
+      corpo.querySelectorAll(".muslot.tenta").forEach(el => el.onclick = (ev) => { if (ev.target.closest("[data-rm]")) return; const x = lista[+el.dataset.i]; if (x) { delete musErro[x.k]; baixarFaltando(); pinta(); } });
+      const vr = corpo.querySelector("#musVr"); let vt = null;
+      vr.oninput = () => { musCfg.vol = +vr.value; corpo.querySelector("#musVv").textContent = vr.value + "%"; volumeMusica(musCfg.vol); clearTimeout(vt); vt = setTimeout(salvarMusica, 600); };
+      if (est.includes("baixando")) baixarFaltando();
+    };
+    // baixa as músicas do catálogo que estão na playlist mas ainda não estão neste aparelho
+    const baixarFaltando = () => (musCfg.lista || []).forEach(x => {
+      if (!musicaDe(x.k) || musErro[x.k]) return;
+      baixarMusica(x.k).then(() => { if (corpo.isConnected) pinta(); }, (e) => { musErro[x.k] = String((e && e.message) || "sem internet"); if (corpo.isConnected) pinta(); });
+    });
+    pinta();
+    return () => pararPrevia();
+  });
+}
+function openCatMusica() {
+  openModal(`
+    <div class="mhead"><h2>Escolher música</h2><button type="button" class="icon-btn" data-x aria-label="Fechar">✕</button></div>
+    <div class="mbody mus"><div class="musc"></div><input type="file" accept="audio/*" id="musArq" hidden></div>`, (root) => {
+    root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
+    const corpo = root.querySelector(".musc"); let tocando = "";
+    const cheia = () => (musCfg.lista || []).length >= 5;
+    const pinta = () => {
+      const tem = new Set((musCfg.lista || []).map(x => x.k));
+      corpo.innerHTML = `${cheia() ? `<p class="musdica">Sua playlist já tem 5 músicas. Tire uma para escolher outra.</p>` : ""}
+        ${CLIMAS.map(c => `<div class="musec">${esc(c)}</div>${MUSICAS.filter(m => m.c === c).map(m => `<div class="muscat"><button type="button" class="music" data-ouvir="${m.id}" title="Ouvir">${tocando === m.id ? "■" : "▶"}</button><span class="mustx"><b>${esc(m.n)}</b><small>${esc(m.a)}</small></span><button type="button" class="musesc" data-esc="${m.id}" ${tem.has(m.id) || cheia() ? "disabled" : ""}>${tem.has(m.id) ? "Na playlist" : "Escolher"}</button></div>`).join("")}`).join("")}
+        <button type="button" class="muspropria" id="musProp" ${cheia() ? "disabled" : ""}>Escolher uma música do aparelho</button>
+        <p class="musdica">A música do aparelho fica só neste aparelho. As do catálogo aparecem em todos os seus aparelhos.</p>`;
+      corpo.querySelectorAll("[data-ouvir]").forEach(b => b.onclick = async () => {
+        const id = b.dataset.ouvir;
+        if (tocando === id) { pararPrevia(); tocando = ""; return pinta(); }
+        tocando = id; pinta();
+        if (!(await ouvirPrevia(id, musCfg.vol, () => { tocando = ""; if (corpo.isConnected) pinta(); }))) { tocando = ""; if (corpo.isConnected) { toast("Essa música ainda não está disponível."); pinta(); } }
+      });
+      corpo.querySelectorAll("[data-esc]").forEach(b => b.onclick = () => {
+        const m = musicaDe(b.dataset.esc); if (!m || cheia()) return;
+        pararPrevia();
+        musCfg.lista = [...(musCfg.lista || []), { k: m.id, n: m.n, c: m.c }]; salvarMusica();
+        baixarMusica(m.id).catch((e) => { musErro[m.id] = String((e && e.message) || "sem internet"); });
+        voltarModal();
+      });
+      const arq = root.querySelector("#musArq");
+      corpo.querySelector("#musProp").onclick = () => { pararPrevia(); arq.value = ""; arq.click(); };
+      arq.onchange = async () => {
+        const f = arq.files && arq.files[0]; if (!f || cheia()) return;
+        if (f.size > 60 * 1024 * 1024) { toast("Essa música é grande demais (máximo 60 MB)."); return; }
+        try {
+          const k = await guardarPropria(f);
+          musCfg.lista = [...(musCfg.lista || []), { k, n: (f.name || "Minha música").replace(/\.[a-z0-9]{2,4}$/i, "").slice(0, 80), c: "Do aparelho" }]; salvarMusica();
+          voltarModal();
+        } catch (e) { toast("Não consegui guardar essa música no aparelho."); }
+      };
+    };
+    pinta();
+    return () => pararPrevia();
+  });
+}
+// a bolinha da música no leitor: 1 → 2 → … → sem música → 1. Só passa pelas músicas que este aparelho pode tocar.
+async function montarMusicaLeitor(bar, st) {
+  const lista = (musCfg.lista || []).slice(0, 5); if (!lista.length) return;
+  const pode = await Promise.all(lista.map(async x => !!musicaDe(x.k) || !!(await guardada(x.k))));
+  if (leitorAberto !== st || !bar.isConnected) return;
+  const ordem = lista.map((_, i) => i + 1).filter(n => pode[n - 1]);
+  if (!ordem.length) return;
+  let atual = musAtual(); if (atual && !ordem.includes(atual)) atual = ordem[0];
+  const b = document.createElement("button"); b.type = "button"; b.className = "lmus";
+  const cap = bar.querySelector(".lcap"); if (cap) cap.after(b); else bar.appendChild(b);
+  const sm = bar.querySelector(".ltit small"), orig = sm ? sm.textContent : "";
+  const nome = (t) => { if (!sm) return; sm.textContent = t; clearTimeout(sm._mt); sm._mt = setTimeout(() => { if (sm.isConnected) sm.textContent = orig; }, 2000); };
+  const pinta = () => { b.classList.toggle("toca", !!atual); b.innerHTML = atual ? String(atual) : MUDO_SVG; b.title = atual ? "Música " + atual + " · toque para trocar" : "Sem música · toque para ligar"; };
+  let vez = 0;
+  const toca = async (mostrar) => {
+    const eu = ++vez;
+    if (!atual) { pararMusica(); if (mostrar) nome("Sem música"); return; }
+    const x = lista[atual - 1];
+    if (mostrar) nome(`♪ ${atual} · ${x.n}`);
+    if (!(await guardada(x.k))) {
+      try { nome(`Baixando ${x.n}…`); await baixarMusica(x.k); } catch (e) { if (eu === vez) nome(`Não deu para baixar ${x.n}`); return; }
+      if (mostrar && eu === vez) nome(`♪ ${atual} · ${x.n}`);
+    }
+    if (eu !== vez || leitorAberto !== st) return;
+    if (!(await tocarGuardada(x.k, musCfg.vol))) nome(`Não consegui tocar ${x.n}`);
+  };
+  b.onclick = () => { const p = ordem.indexOf(atual); atual = !atual ? ordem[0] : (p >= ordem.length - 1 ? 0 : ordem[p + 1]); salvarMusAtual(atual); pinta(); toca(true); };
+  pinta(); toca(false);
+}
+// ---------- Novidades ----------
+const NOV_INICIO = 170;   // a tela de Novidades nasceu na 1.171: quem nunca viu começa daqui
+async function verNovidades(uid) {
+  let vista = NOV_INICIO;
+  try { const d = await getDoc(doc(db, "users", uid, "config", "novidades")); if (d.exists()) vista = Number((d.data() || {}).vista) || NOV_INICIO; } catch (e) { return; }
+  const ver = Number(window.APP_VERSION) || 0;
+  const lista = NOVIDADES.filter(n => n.v > vista && (!ver || n.v <= ver));
+  if (!lista.length) return;
+  // espera a abertura, o tutorial, marcos e janelas abertas saírem da frente
+  for (let i = 0; i < 120; i++) {
+    await new Promise(r => setTimeout(r, i ? 2000 : 2500));
+    if (!currentUser || currentUser.uid !== uid) return;
+    if (!document.querySelector("#abertura,#tut,#marcoBd,.marco-bd,.confm,#novBd") && !$("#bd").classList.contains("open") && !leitorAberto) break;
+    if (i === 119) return;
+  }
+  mostrarNovidades(lista, () => setDoc(doc(db, "users", uid, "config", "novidades"), { vista: Math.max(...lista.map(n => n.v)) }).catch(() => {}));
+}
+function mostrarNovidades(lista, aoFechar) {
+  if (!lista.length || $("#novBd")) return;
+  let i = 0;
+  const bd = document.createElement("div"); bd.id = "novBd"; bd.className = "novbd";
+  const fechar = () => { bd.remove(); if (aoFechar) aoFechar(); };
+  const pinta = () => {
+    const n = lista[i], ult = i === lista.length - 1;
+    bd.innerHTML = `<div class="nov" role="dialog" aria-label="Novidade no app">
+      <div class="ntopo"><span class="ntag">Novidade no app</span><span class="ncont">${i + 1} de ${lista.length}</span></div>
+      <div class="nilu">${n.ilu}</div>
+      <h2>${esc(n.t)}</h2><p>${esc(n.d)}</p>
+      ${lista.length > 1 ? `<div class="npontos">${lista.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>` : `<div class="npontos"></div>`}
+      <div class="nbts">${i ? `<button type="button" class="btn nvolta">Voltar</button>` : ""}<button type="button" class="btn primary nvai">${ult ? "Entendi" : "Próxima"}</button></div></div>`;
+    const tq = bd.querySelector(".nvtoque"), alvo = bd.querySelector(".nvdest"), il = bd.querySelector(".nilu");
+    if (tq && alvo && il) requestAnimationFrame(() => { const a = alvo.getBoundingClientRect(), r = il.getBoundingClientRect(); tq.style.left = (a.left - r.left + a.width / 2 - 15) + "px"; tq.style.top = (a.top - r.top + a.height / 2 - 15) + "px"; });
+    bd.querySelector(".nvai").onclick = () => { if (ult) fechar(); else { i++; pinta(); } };
+    const v = bd.querySelector(".nvolta"); if (v) v.onclick = () => { i--; pinta(); };
+  };
+  pinta();
+  document.body.appendChild(bd);
+}
 function marcarFavorito(id, sim) {
   if (!id || !currentUser) return;
   const antes = favs.has(id); if (antes === !!sim) return;
@@ -4592,6 +4771,8 @@ function openCreditos() {
     <div class="mbody">
       <p class="hint">Músicas usadas nas animações dos marcos, com os devidos créditos aos autores. Os demais sons foram feitos para o app.</p>
       <div class="cred-lista">${CREDITOS_MUSICA.map(c => `<div class="cred"><span class="cred-n">${esc(c.marco)}</span><span class="cred-tx"><b>${esc(c.titulo)}</b><small>${esc(c.autor)}${c.lic ? " · " + esc(c.lic) : ""}</small></span></div>`).join("")}</div>
+      <p class="hint">Músicas de fundo do leitor (☰ › Música de fundo):</p>
+      <div class="cred-lista">${MUSICAS.map(m => `<div class="cred"><span class="cred-n">${esc(m.c)}</span><span class="cred-tx"><b>${esc(m.n)}</b><small>${esc(m.a)} · ${esc(m.lic)}</small></span></div>`).join("")}</div>
       <p class="hint">Licenças Creative Commons: CC-BY exige o crédito ao autor; CC0 é domínio público. Fonte: OpenGameArt.org.</p>
     </div>`, (root) => { root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal); });
 }
