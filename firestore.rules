@@ -115,7 +115,11 @@ service cloud.firestore {
       allow get: if dono(uid) || (acesso() && resource.data.publico == true && resource.data.get('oculto', false) == false);
       allow list: if acesso() && resource.data.publico == true && resource.data.oculto == false;
       allow create, update: if dono(uid) && acesso()
-        && request.resource.data.keys().hasOnly(['apelido', 'publico', 'foto', 'oculto', 'atualizadoEm', 'bio', 'cor', 'banner', 'bannerPos', 'favoritos', 'membroDesde'])
+        && request.resource.data.keys().hasOnly(['apelido', 'publico', 'foto', 'oculto', 'atualizadoEm', 'bio', 'cor', 'banner', 'bannerPos', 'favoritos', 'membroDesde', 'conq', 'semana', 'dias7', 'dest'])
+        && (!('conq' in request.resource.data) || (request.resource.data.conq is map && request.resource.data.conq.size() <= 40))
+        && (!('semana' in request.resource.data) || request.resource.data.semana == null || (request.resource.data.semana is map && request.resource.data.semana.size() <= 5))
+        && (!('dias7' in request.resource.data) || (request.resource.data.dias7 is list && request.resource.data.dias7.size() <= 14))
+        && (!('dest' in request.resource.data) || (request.resource.data.dest is map && request.resource.data.dest.size() <= 3))
         && texto(request.resource.data, 'bio', 120) && texto(request.resource.data, 'cor', 12) && texto(request.resource.data, 'banner', 460000)
         && (!('bannerPos' in request.resource.data) || (request.resource.data.bannerPos is number && request.resource.data.bannerPos >= 0 && request.resource.data.bannerPos <= 100))
         && (!('favoritos' in request.resource.data) || (request.resource.data.favoritos is list && request.resource.data.favoritos.size() <= 3))
@@ -399,6 +403,12 @@ service cloud.firestore {
       allow write: if dono(uid) && mes.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
         && request.resource.data.keys().hasOnly(['m']) && request.resource.data.m is map && request.resource.data.m.size() <= 3000;
     }
+    // diário de leitura: um documento por mês (AAAA-MM), com o que foi lido em cada dia e hora (usado nas conquistas)
+    match /users/{uid}/diario/{mes} {
+      allow read: if dono(uid);
+      allow write: if dono(uid) && mes.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && request.resource.data.keys().hasOnly(['d']) && request.resource.data.d is map && request.resource.data.d.size() <= 31;
+    }
     // preferências do fórum (Não perturbe)
     match /users/{uid}/config/{id} {
       allow read: if dono(uid);
@@ -412,6 +422,7 @@ service cloud.firestore {
         || (id == 'favs' && request.resource.data.keys().hasOnly(['ids']) && request.resource.data.ids is list && request.resource.data.ids.size() <= 2000)
         || (id == 'marcos' && request.resource.data.keys().hasOnly(['vistos']) && request.resource.data.vistos is map && request.resource.data.vistos.size() <= 20)
         || (id == 'musica' && request.resource.data.keys().hasOnly(['lista', 'vol']) && request.resource.data.lista is list && request.resource.data.lista.size() <= 5 && request.resource.data.vol is number && request.resource.data.vol >= 0 && request.resource.data.vol <= 100)
+        || (id == 'conquistas' && request.resource.data.keys().hasOnly(['ganhas', 'vistas']) && (!('ganhas' in request.resource.data) || (request.resource.data.ganhas is map && request.resource.data.ganhas.size() <= 40)) && (!('vistas' in request.resource.data) || (request.resource.data.vistas is map && request.resource.data.vistas.size() <= 40)))
         || (id == 'novidades' && request.resource.data.keys().hasOnly(['vista']) && request.resource.data.vista is int && request.resource.data.vista >= 0 && request.resource.data.vista < 100000));
     }
 

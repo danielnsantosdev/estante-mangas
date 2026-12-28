@@ -8,6 +8,39 @@ const MUDO = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
 
 export const NOVIDADES = [
   {
+    v: 173, t: "Conquistas",
+    d: "Agora você ganha conquistas lendo pelo app: troféus que ficam para sempre. Cada uma tem uma regra, como ler 100 capítulos num dia. Quando você ganha uma, ela aparece com um carimbo assim que você volta para a estante (nunca no meio da leitura).",
+    ilu: () => `<div class="nv-cqbd"><div class="nv-cqg" id="nvC1"><span class="nv-cqtit">CONQUISTA DESBLOQUEADA!</span><img class="nv-cqic" src="conq/zumbi.svg" alt=""><b class="nv-cqnm">Zumbi</b><span class="nv-cqfr">100 capítulos num dia. Dormir é para os vivos.</span><span class="nv-cqx">✕</span></div></div>`,
+    fases: [{ alvo: "#nvC1", b: "Ganhou? Ela aparece assim, com um carimbo", lado: "baixo" }],
+  },
+  {
+    v: 173, t: "Mural de conquistas",
+    d: "Para ver todas as conquistas, toque nas três barrinhas ☰, no canto de cima da estante, e escolha “Mural de conquistas”. As que você ainda não ganhou ficam apagadas: toque nelas para ver como ganhar.",
+    ilu: () => `<div class="nv-app"><span class="nv-logo">ESTANTE</span><div class="nv-grade">${"<div></div>".repeat(12)}</div></div>
+      <div class="nv-gav" id="nvGav2"><span class="nv-gt">MENU</span>
+        <div class="nv-gs">SUA ESTANTE</div><div class="nv-gr"><span>Histórico de leitura</span>›</div><div class="nv-gr"><span>Seus marcos</span>›</div>
+        <div class="nv-gr nv-luz" id="nvC2"><span>Mural de conquistas<small>Os troféus que você ganhou lendo</small></span>›</div>
+        <div class="nv-gr"><span>Lixeira</span>›</div>
+        <div class="nv-gs">APARÊNCIA</div><div class="nv-gr"><span>Tema</span></div></div>
+      <div class="nv-mur" id="nvMur2" hidden><span class="nv-murt">Mural de conquistas <i>2 de 8</i></span><div class="nv-murg">
+        <img src="conq/coruja.svg" alt=""><img class="off" src="conq/vampiro.svg" alt=""><img class="off" src="conq/zumbi.svg" alt=""><img src="conq/fiel.svg" alt=""><img class="off" src="conq/missao.svg" alt="" id="nvC2b"><img class="off" src="conq/explorador.svg" alt=""></div></div>`,
+    fases: [
+      { alvo: "#nvC2", b: "Toque aqui para abrir o mural", lado: "baixo", on: (el) => { el.querySelector("#nvMur2").hidden = true; el.querySelector("#nvGav2").hidden = false; } },
+      { alvo: "#nvC2b", b: "Apagada = ainda não ganhou. Toque para ver como ganhar", lado: "baixo", toque: true, dur: 5000, on: (el) => { el.querySelector("#nvMur2").hidden = false; el.querySelector("#nvGav2").hidden = true; } },
+    ],
+  },
+  {
+    v: 173, t: "Conquistas e destaques na vitrine",
+    d: "As conquistas que você ganha aparecem na sua vitrine, para os amigos verem (e na vitrine de um amigo, o “Ver mural” abre o mural dele). Em Social › Meu perfil › Editar vitrine, agora você também escolhe destaques: “Se for ler um só”, “Joia escondida” e “Opinião polêmica”.",
+    ilu: () => `<div class="nv-vit"><div class="nv-vban"></div><div class="nv-vav"></div><b class="nv-vnm">@Daniel</b>
+      <div class="nv-vbox" id="nvC3"><span class="nv-vtag">CONQUISTAS</span><div class="nv-vic"><img src="conq/coruja.svg" alt=""><img src="conq/inabalavel.svg" alt=""><img src="conq/fiel.svg" alt=""><img src="conq/polegar.png" alt=""></div><span class="nv-vbt">Ver mural</span></div>
+      <div class="nv-vbox" id="nvC3b"><span class="nv-vtag">DESTAQUES</span><div class="nv-vdst"><span class="nv-vdc"></span><span><small>SE FOR LER UM SÓ, LEIA ESTE</small><b>Eleceed</b></span></div></div></div>`,
+    fases: [
+      { alvo: "#nvC3", b: "Suas conquistas aparecem aqui", lado: "baixo" },
+      { alvo: "#nvC3b", b: "E aqui os destaques que você escolher", lado: "cima" },
+    ],
+  },
+  {
     v: 172, t: "Música de fundo: onde fica",
     d: "Toque nas três barrinhas ☰, no canto de cima da estante, e escolha “Música de fundo”. Lá você monta a sua playlist, com até 5 músicas, e ajusta o volume.",
     ilu: () => `<div class="nv-app"><span class="nv-logo">ESTANTE</span><div class="nv-grade">${"<div></div>".repeat(12)}</div></div>

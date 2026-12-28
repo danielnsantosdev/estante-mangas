@@ -22,6 +22,7 @@ import { traduzirCapitulo, mostrarTraducao } from "./traducao.js";
 import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
 import { CLIMAS, MUSICAS, musicaDe, guardada, apagarGuardada, baixarMusica, guardarPropria, tocarGuardada, pararMusica, volumeMusica, ouvirPrevia, pararPrevia } from "./musica.js";
 import { NOVIDADES } from "./novidades.js";
+import { CONQ, conqDe, MAX_AVANCO, diaKey, mesKey, diasDoDiario, avaliar, maisLidoSemana, semanaPassada, diasRecentes, diasNosUltimos7 } from "./conquistas.js";
 
 const STATUS = {
   lendo:      { label: "Lendo" },
@@ -334,6 +335,7 @@ function startSync(uid) {
     ui.sort = v.sort; try { localStorage.setItem("estante-sort", v.sort); localStorage.setItem("estante-sort-em", String(v.em)); } catch (e) {}
     const sel = $("#sort"); if (sel) sel.value = v.sort; render();
   }, () => {}));
+  iniciarDiario(uid);
   leitMes = { id: mesDe(Date.now()), m: {} };
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "leituras", leitMes.id), (d) => { const k = d.id; if (k === leitMes.id) leitMes = { id: k, m: (d.exists() && (d.data() || {}).m) || {} }; }, () => {}));
   extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "spoiler"), (d) => { spoOff = (d.exists() && (d.data() || {}).off) || {}; }, () => {}));
@@ -1003,12 +1005,12 @@ function cardHTML(it) {
         <button class="plus" data-act="plus" aria-label="Próximo capítulo">+</button>
       </div>`;
   const foot = visit
-    ? `<div class="foot"><span class="when"></span>${link}</div>`   // visitando: sem estrela no card (as notas ficam no ⓘ)
+    ? ""   // visitando: sem "Ler" e sem estrela no card (as notas ficam no ⓘ)
     : `<div class="foot"><span class="when ${old ? "old" : ""}">${relTime(it.lastReadAt)}</span><span class="grow"></span>${botaoPrivado(it)}${link}</div>`;
   return `<article class="card" data-id="${esc(it.id)}">
     <div class="cover${ui.sort === "nota" && parseNota(it.nota) ? " comnota" : ""}" data-act="${visit ? "info" : "edit"}">${cover}${avisoLink}<span class="badge s-${st}"><i></i>${STATUS[st].label}</span>${!visit && etiquetaCards(it) ? `<span class="capnovo">${etqAcum(etiquetaCards(it))}</span>` : ""}${ui.sort === "nota" && parseNota(it.nota) ? `<span class="cnota">${fmtNota(parseNota(it.nota))}</span>` : ""}<button class="infob" data-act="info" title="Detalhes" aria-label="Detalhes">i</button></div>
     <div class="body">
-      <div class="title" title="${esc(it.title)}${it.titulo2 ? " — " + esc(it.titulo2) : ""}"><span class="t1">${esc(it.title)}</span>${it.titulo2 ? `<span class="t2">${esc(it.titulo2)}</span>` : ""}</div>
+      <div class="title" title="${esc(it.title)}"><span class="t1">${esc(it.title)}</span></div>
       ${chap}
       ${foot}
     </div>
@@ -1139,7 +1141,7 @@ function render() {
   $("#addBtn").classList.toggle("hidden", !!ui.visit);
   const vt = $("#vitrine"), vkey = ui.visit && !ui.visit.loading ? ui.visit.uid : "";
   vt.classList.toggle("hidden", !vkey);
-  if (vkey && vt.dataset.uid !== vkey) { vt.dataset.uid = vkey; vt.innerHTML = vitrineHTML(ui.visit.perfil || { apelido: ui.visit.apelido }, ui.visit.items, true, vkey); ligarVitrine(vt, ui.visit.items); pintarFundador(vt); pintarAmigoVisita(); }
+  if (vkey && vt.dataset.uid !== vkey) { vt.dataset.uid = vkey; vt.innerHTML = vitrineHTML(ui.visit.perfil || { apelido: ui.visit.apelido }, ui.visit.items, true, vkey); ligarVitrine(vt, ui.visit.items); pintarAmigoVisita(); }
   if (!vkey) { vt.dataset.uid = ""; vt.innerHTML = ""; }
   updateBell();
   const grid = $("#grid"), empty = $("#empty");
@@ -2153,8 +2155,149 @@ function registrarLeitura(old, patch) {
   const e = { t: String(old.title || "").slice(0, 200), c: String(old.catId || "").slice(0, 120), em: agora };
   if (para !== de) { e.n = increment(Math.floor(para) - Math.floor(de)); e.para = para; if (!ja) e.de = de; }
   if (conclui) e.fim = agora;
+  anotarDiario(old.id, Math.floor(para) - Math.floor(de), conclui, agora);
   if (leitMes.id === k) leitMes.m[old.id] = { ...(ja || { de }), ...e, n: ((ja && ja.n) || 0) + (para !== de ? Math.floor(para) - Math.floor(de) : 0) };
   setDoc(doc(db, "users", currentUser.uid, "leituras", k), { m: { [old.id]: e } }, { merge: true }).catch(() => {});
+}
+
+// ---------- diário de leitura (dia e hora) e conquistas ----------
+let diarioDocs = {};            // { "AAAA-MM": { d: { "DD": {...} } } }
+let diarioPronto = false;
+let conqCfg = { ganhas: {}, vistas: {} };
+let conqCfgPronto = false;
+function iniciarDiario(uid) {
+  diarioDocs = {}; diarioPronto = false; conqCfg = { ganhas: {}, vistas: {} }; conqCfgPronto = false;
+  getDocs(collection(db, "users", uid, "diario")).then(snap => {
+    if (!currentUser || currentUser.uid !== uid) return;
+    snap.forEach(d => { diarioDocs[d.id] = mesclarDia(diarioDocs[d.id], d.data()); });
+    diarioPronto = true; agendarConquistas(2500);
+  }).catch(() => { diarioPronto = true; });
+  const mk = mesKey(Date.now());
+  extraUnsubs.push(onSnapshot(doc(db, "users", uid, "diario", mk), (d) => { if (d.exists() && !d.metadata.hasPendingWrites) { diarioDocs[mk] = d.data(); agendarConquistas(3000); } }, () => {}));
+  extraUnsubs.push(onSnapshot(doc(db, "users", uid, "config", "conquistas"), (d) => {
+    const v = (d.exists() && d.data()) || {};
+    conqCfg = { ganhas: v.ganhas || {}, vistas: v.vistas || {} }; conqCfgPronto = true;
+    filaConquistas();
+  }, () => {}));
+}
+const mesclarDia = (a, b) => ({ d: { ...((a && a.d) || {}), ...((b && b.d) || {}) } });
+// avanço de 1 a MAX_AVANCO capítulos conta como leitura; conclusão fica anotada no dia
+function anotarDiario(id, avanco, conclui, agora) {
+  if (!currentUser || ui.visit || !id) return;
+  const conta = avanco >= 1 && avanco <= MAX_AVANCO;
+  if (!conta && !conclui) return;
+  const mk = mesKey(agora), dd = diaKey(agora).slice(8), hh = String(new Date(agora).getHours()).padStart(2, "0");
+  const e = {};
+  if (conta) { e.n = increment(avanco); e.h = { [hh]: increment(avanco) }; e.o = { [id]: increment(avanco) }; }
+  if (conclui) e.f = { [id]: 1 };
+  // cópia local na hora (as conquistas não esperam o servidor)
+  const loc = (diarioDocs[mk] = diarioDocs[mk] || { d: {} }); const dia = (loc.d[dd] = loc.d[dd] || {});
+  if (conta) { dia.n = (dia.n || 0) + avanco; dia.h = { ...(dia.h || {}), [hh]: ((dia.h || {})[hh] || 0) + avanco }; dia.o = { ...(dia.o || {}), [id]: ((dia.o || {})[id] || 0) + avanco }; }
+  if (conclui) dia.f = { ...(dia.f || {}), [id]: 1 };
+  setDoc(doc(db, "users", currentUser.uid, "diario", mk), { d: { [dd]: e } }, { merge: true }).catch(() => {});
+  agendarConquistas(2500);
+}
+let tConq = null;
+function agendarConquistas(ms) { clearTimeout(tConq); tConq = setTimeout(() => avaliarConquistas().catch(() => {}), ms); }
+async function avaliarConquistas() {
+  if (!currentUser) return;
+  if (!diarioPronto || !conqCfgPronto || !loaded) { agendarConquistas(3000); return; }
+  const uid = currentUser.uid, dias = diasDoDiario(diarioDocs);
+  // tipo (mangá, manhwa, manhua) das obras concluídas, pela ficha do catálogo
+  const tipos = {};
+  const fechadas = new Set(); Object.values(dias).forEach(e => Object.keys(e.f || {}).forEach(id => fechadas.add(id)));
+  await Promise.all([...fechadas].map(async id => { const it = items.get(id); if (it && it.catId) { const c = await lerCatalogo(it.catId).catch(() => null); tipos[id] = (c && c.tipo) || ""; } }));
+  if (!currentUser || currentUser.uid !== uid) return;
+  const ganhou = avaliar(dias, (id) => tipos[id] || "");
+  const novas = [...ganhou].filter(k => !conqCfg.ganhas[k]);
+  if (novas.length) {
+    const agora = Date.now(), add = {}; novas.forEach((k, i) => { add[k] = agora + i; });
+    conqCfg.ganhas = { ...conqCfg.ganhas, ...add };
+    await setDoc(doc(db, "users", uid, "config", "conquistas"), { ganhas: add }, { merge: true }).catch(() => {});
+    filaConquistas();
+  }
+  publicarResumo(dias);
+}
+// o que quem visita vê: conquistas, mais lido da semana passada e dias de leitura recentes
+function publicarResumo(dias) {
+  if (!currentUser || !myProfile || !myProfile.apelido) return;
+  const ml = maisLidoSemana(dias, (id) => { const it = items.get(id); return !!it && !it.privado; });
+  const semana = ml ? { k: ml.k, id: ml.id, n: ml.n, t: String((items.get(ml.id) || {}).title || "").slice(0, 120) } : null;
+  const dias7 = diasRecentes(dias);
+  const conq = {}; Object.entries(conqCfg.ganhas || {}).forEach(([k, v]) => { if (conqDe(k)) conq[k] = Number(v) || 1; });
+  const igual = JSON.stringify(myProfile.semana || null) === JSON.stringify(semana) && JSON.stringify(myProfile.dias7 || []) === JSON.stringify(dias7) && JSON.stringify(myProfile.conq || {}) === JSON.stringify(conq);
+  if (igual) return;
+  myProfile = { ...myProfile, semana, dias7, conq };
+  updateDoc(doc(db, "perfis", currentUser.uid), { semana, dias7, conq }).catch(() => {});
+}
+// animação: só quando a pessoa está na estante (nunca no leitor), uma vez para cada conquista
+let conqMostrando = false, conqEsperando = false;
+function filaConquistas() {
+  if (conqMostrando || conqEsperando || !currentUser) return;
+  const pend = Object.keys(conqCfg.ganhas || {}).filter(k => conqDe(k) && !conqCfg.vistas[k]).sort((a, b) => conqCfg.ganhas[a] - conqCfg.ganhas[b]);
+  if (!pend.length) return;
+  conqEsperando = true;
+  const uid = currentUser.uid;
+  (async () => {
+    for (let i = 0; i < 1800; i++) {
+      await new Promise(r => setTimeout(r, i ? 2000 : 1200));
+      if (!currentUser || currentUser.uid !== uid) { conqEsperando = false; return; }
+      if (!document.querySelector("#abertura,#tut,#marcoBd,.marco-bd,.confm,#novBd,#conqBd") && !$("#bd").classList.contains("open") && !leitorAberto && !document.hidden) break;
+    }
+    conqEsperando = false;
+    const k = pend[0]; if (!conqCfg.ganhas[k] || conqCfg.vistas[k]) { filaConquistas(); return; }
+    mostrarConquista(k, () => {
+      conqCfg.vistas = { ...conqCfg.vistas, [k]: true };
+      setDoc(doc(db, "users", uid, "config", "conquistas"), { vistas: { [k]: true } }, { merge: true }).catch(() => {});
+      setTimeout(filaConquistas, 400);
+    });
+  })();
+}
+let somConq = null;
+async function tocarSomConquista() {
+  if (!somLigado()) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = (somConq && somConq.ctx) || new Ctx();
+    if (ctx.state === "suspended") await ctx.resume();
+    if (!somConq || !somConq.buf) { const r = await fetch("sons/conquista.mp3"); const ab = await r.arrayBuffer(); somConq = { ctx, buf: await ctx.decodeAudioData(ab) }; }
+    const src = ctx.createBufferSource(); src.buffer = somConq.buf; src.connect(ctx.destination); src.start();
+  } catch (e) { try { new Audio("sons/conquista.mp3").play().catch(() => {}); } catch (x) {} }
+}
+function mostrarConquista(k, aoFechar) {
+  const c = conqDe(k); if (!c) { if (aoFechar) aoFechar(); return; }
+  conqMostrando = true;
+  const bd = document.createElement("div"); bd.id = "conqBd"; bd.className = "conqbd";
+  bd.innerHTML = `<div class="conqcx" role="dialog" aria-label="Conquista desbloqueada">
+    <div class="conqtit">CONQUISTA DESBLOQUEADA!</div>
+    <img class="conqic" src="${c.img}" alt="">
+    <div class="conqnm">${esc(c.n)}</div><div class="conqfr">${esc(c.f)}</div>
+    <button type="button" class="conqx" aria-label="Fechar">✕</button></div>`;
+  document.body.appendChild(bd);
+  tocarSomConquista();
+  setTimeout(() => bd.classList.add("tranco"), 420);
+  const fechar = () => { if (!bd.isConnected) return; bd.remove(); conqMostrando = false; if (aoFechar) aoFechar(); };
+  bd.querySelector(".conqx").onclick = fechar;
+}
+// Mural de conquistas: ganhas em cor, faltantes apagadas (sem cadeado); tocar mostra o nome e a frase (ou como ganhar)
+function openMural(uid, apelido) {
+  const meu = !uid || (currentUser && uid === currentUser.uid);
+  const ganhas = meu ? (conqCfg.ganhas || {}) : ((ui.visit && ui.visit.uid === uid && ui.visit.perfil && ui.visit.perfil.conq) || {});
+  const n = CONQ.filter(c => ganhas[c.k]).length;
+  openModal(`
+    <div class="mhead"><h2>Mural de conquistas${meu ? "" : ` <small class="h2sub">@${esc(apelido || "")}</small>`}</h2><span class="murcnt">${n} de ${CONQ.length}</span><button type="button" class="icon-btn" data-x aria-label="Fechar">✕</button></div>
+    <div class="mbody murbody"><div class="murgrade">${CONQ.map(c => `<button type="button" class="muric ${ganhas[c.k] ? "" : "off"}" data-k="${c.k}" aria-label="${esc(c.n)}"><img src="${c.img}" alt=""></button>`).join("")}</div>
+    <p class="hint murdica">${meu ? "Toque num ícone para ver como ganhar. As que ainda faltam ficam apagadas." : "Toque num ícone para ver o nome e a frase."}</p></div>`, (root) => {
+    root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
+    root.querySelectorAll("[data-k]").forEach(b => b.onclick = () => fichaConquista(root, b.dataset.k, !!ganhas[b.dataset.k]));
+  }, { wide: true });
+}
+function fichaConquista(root, k, ganhou) {
+  const c = conqDe(k); if (!c) return;
+  const o = document.createElement("div"); o.className = "conqficha";
+  o.innerHTML = `<div class="cfcx"><button type="button" class="cfx" aria-label="Fechar">✕</button><img class="${ganhou ? "" : "off"}" src="${c.img}" alt=""><b>${esc(c.n)}</b><p>${esc(ganhou ? c.f : c.d)}</p></div>`;
+  o.onclick = (e) => { if (e.target === o || e.target.closest(".cfx")) o.remove(); };
+  document.body.appendChild(o);
 }
 let histCache = null;   // { em, docs: { "AAAA-MM": { idMangá: {...} } } }
 async function lerHistorico() {
@@ -2262,7 +2405,7 @@ function openMenu() {
     <div class="mbody gvmenu">
       <div class="gvperfil">${avatarHTML(myProfile && myProfile.foto, ap || u.email || "?", "gvav")}
         <div class="gvnm"><div class="gvap">${ap ? "@" + esc(ap) : esc(u.email || "Sua conta")}<span class="gvselo hidden" id="mSelo"></span></div>${ap ? `<div class="gvem">${esc(u.email || "")}</div>` : ""}</div></div>
-      ${sec("SUA ESTANTE", row("mHist", "Histórico de leitura", "O que você leu por período") + row("mMarcos", "Seus marcos", "Conquistas da sua leitura") + row("mLix", "Lixeira", "O que você apagou fica " + LIX_DIAS + " dias")
+      ${sec("SUA ESTANTE", row("mHist", "Histórico de leitura", "O que você leu por período") + row("mMarcos", "Seus marcos", "Os mangás que você já concluiu") + row("mMural", "Mural de conquistas", "Os troféus que você ganhou lendo") + row("mLix", "Lixeira", "O que você apagou fica " + LIX_DIAS + " dias")
         + `<div class="gvrow gvrot"><span class="tx">Mangá novo entra<small>Onde ele aparece na Minha ordem</small></span></div>
         <div class="gvseg gvseg2" id="mNovo">${[["fim", "No fim"], ["topo", "No topo"]].map(([k, v]) => `<button type="button" data-novo="${k}" class="${novoEntra() === k ? "on" : ""}">${v}</button>`).join("")}</div>`)}
       ${sec("APARÊNCIA", `<div class="gvrow gvrot"><span class="tx">Tema</span></div>
@@ -2281,7 +2424,7 @@ function openMenu() {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     eFundador(u.uid).then(t => { const el = root.querySelector("#mSelo"); if (t && el && el.isConnected) { el.textContent = t; el.classList.remove("hidden"); } });
     const ir = (id, fn) => { const b = root.querySelector("#" + id); if (b) b.onclick = () => abrirFilho(fn); };
-    ir("mMus", openMusica); ir("mHist", openHistorico); const bNov = root.querySelector("#mNov"); if (bNov) bNov.onclick = () => { closeModal(); mostrarNovidades(NOVIDADES.slice().reverse(), null); }; ir("mMarcos", openMarcos); ir("mLix", openLixeira); ir("mGuia", openGuia); ir("mSupport", openSupport);
+    ir("mMus", openMusica); ir("mHist", openHistorico); const bNov = root.querySelector("#mNov"); if (bNov) bNov.onclick = () => { closeModal(); mostrarNovidades(NOVIDADES.slice().reverse(), null); }; ir("mMarcos", openMarcos); { const bm = root.querySelector("#mMural"); if (bm) bm.onclick = () => abrirFilho(openMural, currentUser.uid, myProfile && myProfile.apelido); } ir("mLix", openLixeira); ir("mGuia", openGuia); ir("mSupport", openSupport);
     ir("mSenha", openSenha); ir("mDel", openExcluirConta); ir("mCred", openCreditos);
     ir("mAdmin", openAdmin); ir("mReports", openReports); ir("mDen", openDenuncias); ir("mLab", openLab);
     const cab = root.querySelector("#mAdmCab"); if (cab) cab.onclick = () => cab.closest(".gvadm").classList.toggle("aberto");
@@ -2962,7 +3105,7 @@ function openExcluirConta() {
           }
         } catch (x) {}
         // 2) apaga os meus dados
-        for (const c of ["minhasNotas", "mangas", "privados", "lixeira", "avaliacoes", "leituras"]) await apagarColecao(["users", me, c]).catch(() => {});
+        for (const c of ["minhasNotas", "mangas", "privados", "lixeira", "avaliacoes", "leituras", "diario"]) await apagarColecao(["users", me, c]).catch(() => {});
         if (myProfile && myProfile.apelido) await deleteDoc(doc(db, "apelidos", apKey(myProfile.apelido))).catch(() => {});
         await deleteDoc(doc(db, "perfis", me)).catch(() => {});
         // 3) apaga o login
@@ -3135,7 +3278,10 @@ const perfilData = (patch) => {
   return { apelido: p.apelido || "", publico: !!p.publico, foto: safeFoto(p.foto), oculto: false, atualizadoEm: Date.now(),
     bio: String(p.bio || "").slice(0, 120), cor: CORES[p.cor] ? p.cor : "", banner: safeBanner(p.banner), bannerPos: posBanner(p.bannerPos),
     favoritos: Array.isArray(p.favoritos) ? p.favoritos.filter(x => typeof x === "string" && x.length <= 60).slice(0, 3) : [],
-    membroDesde: Number(p.membroDesde) || membroDesdeAuth(), ...patch };
+    membroDesde: Number(p.membroDesde) || membroDesdeAuth(),
+    conq: (p.conq && typeof p.conq === "object") ? p.conq : {}, semana: (p.semana && typeof p.semana === "object") ? p.semana : null,
+    dias7: Array.isArray(p.dias7) ? p.dias7.slice(-14) : [], dest: destLimpo(p.dest), ...patch };
+const destLimpo = (d) => { const o = {}; if (d && typeof d === "object") ["um", "joia", "pol"].forEach(k => { if (typeof d[k] === "string" && d[k] && d[k].length <= 60) o[k] = d[k]; }); return o; };
 };
 function updateMeBtn() {
   const b = $("#peopleBtn"); const f = myProfile && safeFoto(myProfile.foto);
@@ -3269,7 +3415,7 @@ function openPeople(tab = "perfil", o = {}) {
     if (tab !== "perfil") return;
     montarAmigos(root);
     const vtm = root.querySelector(".vitrine.mine");
-    if (vtm) { ligarVitrine(vtm, soVisiveis(), true); pintarFundador(vtm); }
+    if (vtm) { ligarVitrine(vtm, soVisiveis(), true); }
     const ve = root.querySelector("#vtEdit"); if (ve) ve.onclick = () => abrirFilho(openVitrineEdit);
     const fb = root.querySelector("#fotoBtn");
     if (fb) fb.onclick = () => abrirFilho(openFotoEdit);
@@ -4479,7 +4625,7 @@ openAdmin = janela(openAdmin); openAparencia = janela(openAparencia); openBell =
 openDenuncia = janela(openDenuncia); openDenuncias = janela(openDenuncias); openEditor = janela(openEditor); openExcluirConta = janela(openExcluirConta);
 openFotoEdit = janela(openFotoEdit); openGoto = janela(openGoto); openGuia = janela(openGuia); openInfo = janela(openInfo); openLab = janela(openLab);
 openLabCorte = janela(openLabCorte); openLixeira = janela(openLixeira); openLupa = janela(openLupa); openMarcos = janela(openMarcos); openMenu = janela(openMenu);
-openPeople = janela(openPeople); openReports = janela(openReports); openSenha = janela(openSenha); openSupport = janela(openSupport); openVitrineEdit = janela(openVitrineEdit);
+openPeople = janela(openPeople); openReports = janela(openReports); openSenha = janela(openSenha); openSupport = janela(openSupport); openVitrineEdit = janela(openVitrineEdit); openMural = janela(openMural); openComum = janela(openComum);
 async function mostrarMarco(n) {
   const m = MARCOS.find(x => x.n === n), c = m && cenaMarco(n); if (!c) return;
   await prepararMarco(n);
@@ -4871,30 +5017,86 @@ function vitrineHTML(p, its, visita, uid) {
   const todos = [...its.values()];
   const cnt = { lendo: 0, fila: 0, pausado: 0, concluido: 0 }; todos.forEach(it => { cnt[stOf(it)] = (cnt[stOf(it)] || 0) + 1; });
   const favs = (p.favoritos || []).map(id => its.get(id)).filter(Boolean).slice(0, 3);
-  const lendo = todos.filter(it => stOf(it) === "lendo").sort((a, b) => (b.lastReadAt || b.updatedAt || 0) - (a.lastReadAt || a.updatedAt || 0))[0];
-  const ativ = todos.filter(it => it.updatedAt || it.createdAt).sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)).slice(0, 3);
+  const quem = visita ? `@${esc(p.apelido || "")}` : "Você";
   const verbo = (it) => ({ concluido: "concluiu", fila: "colocou na fila", pausado: "pausou", lendo: `leu até o cap. ${fmtCap(it.chapter)} de` })[stOf(it)] || "atualizou";
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  // em comum (só quando visita)
+  const comum = visita ? emComum(its) : [];
+  // destaques
+  const dest = [];
+  const fim = cnt.concluido || 0, marco = MARCOS.filter(m => m.n <= fim).pop();
+  if (marco) dest.push(`<div class="vtdest"><span class="vtdico">${marco.n}</span><span class="vtdtx"><small>Marco mais alto</small><b>${marco.n === 1 ? "1º mangá concluído" : `${marco.n} mangás concluídos`}</b><span>${esc(marco.p1)}</span></span></div>`);
+  const pd = p.dest || {}, avs = visita ? ((ui.visit && ui.visit.avals) || {}) : (myAvals || {});
+  const linhaDest = (id, rot, txt) => { const it = its.get(id); if (!it) return; dest.push(`<button type="button" class="vtdest" data-mid="${esc(it.id)}">${capaMini(it, "vtdc")}<span class="vtdtx"><small>${rot}</small><b>${esc(it.title)}</b>${txt ? `<span>${txt}</span>` : ""}</span></button>`); };
+  if (pd.um) { const it = its.get(pd.um); linhaDest(pd.um, "Se for ler um só, leia este", it && it.comentario ? `“${esc(it.comentario)}”` : ""); }
+  if (pd.joia) linhaDest(pd.joia, "Joia escondida", "Pouca gente lê, e é muito bom.");
+  if (pd.pol) {
+    const it = its.get(pd.pol), nt = it && parseNota(it.nota);
+    const notas = Object.values((avs[pd.pol]) || {}).map(v => Number(v && v.nota)).filter(n => n > 0);
+    const media = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length * 2) / 2 : 0;
+    linhaDest(pd.pol, "Opinião polêmica", nt ? `Deu nota ${fmtNota(nt)}.${media ? ` Os amigos deram ${fmtNota(media)}.` : ""}` : "");
+  }
+  // conquistas
+  const ganhas = (visita ? p.conq : conqCfg.ganhas) || {};
+  const minhas = CONQ.filter(c => ganhas[c.k]);
+  const conqBox = `<div class="vtbox"><div class="vtsec">Conquistas</div>${minhas.length
+    ? `<div class="vtconq">${minhas.map(c => `<button type="button" class="vtcq" data-cq="${c.k}" aria-label="${esc(c.n)}"><img src="${c.img}" alt=""></button>`).join("")}</div><button type="button" class="btn vtmural" data-mural>Ver mural</button>`
+    : `<div class="vtindigno">Ainda não é digno.</div>`}</div>`;
+  // atividade: 2 fixas (mais lido da semana e sequência) + recentes até completar 4
+  const fixas = [];
+  const sem = p.semana;
+  if (sem && sem.k === semanaPassada() && sem.n > 0) {
+    const it = its.get(sem.id);
+    if (it || sem.t) fixas.push(`<button type="button" class="vtrow"${it ? ` data-mid="${esc(it.id)}"` : ""}>${it ? capaMini(it, "vtrc") : `<span class="vtrc vph">${esc(String(sem.t).slice(0, 1).toUpperCase())}</span>`}<span><em class="vtfx">Mais lido da semana</em><b>${esc(it ? it.title : sem.t)}</b> · ${plural(sem.n, "capítulo", "capítulos")} na semana passada</span></button>`);
+  }
+  const nd = diasNosUltimos7(p.dias7);
+  if (nd >= 3) fixas.push(`<div class="vtrow"><span class="vtrc vtseq">${nd}/7<small>DIAS</small></span><span><em class="vtfx">Sequência de leitura</em>Leu em <b>${nd} dos últimos 7 dias</b></span></div>`);
+  const recentes = todos.filter(it => it.updatedAt || it.createdAt).sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)).slice(0, 4 - fixas.length)
+    .map(it => `<button type="button" class="vtrow" data-mid="${esc(it.id)}">${capaMini(it, "vtrc")}<span>${quem} ${verbo(it)} <b>${esc(it.title)}</b><small>${haQuanto(it.updatedAt || it.createdAt)}</small></span></button>`);
+  const ativ = fixas.concat(recentes);
   return `
   <div class="vt" style="--vt:${cor}">
     <div class="vtban">${bn ? midiaBanner(bn, p.bannerPos) : ""}</div>
     <div class="vtin">
-      <div class="vthead">${avatarHTML(p.foto, p.apelido, "vtav")}<div class="vtname"><span class="vtnl"><b>@${esc(p.apelido || "")}</b>${visita ? `<span class="vtselo" id="vtSelo"></span>` : ""}</span>${uid ? `<span class="vfund" data-fund="${esc(uid)}"></span>` : ""}${p.membroDesde ? `<small>Membro desde ${mesAno(p.membroDesde)}</small>` : ""}</div>${visita ? `<span class="vtamigo" id="vtAmigo"></span>` : ""}</div>
+      <div class="vthead">${avatarHTML(p.foto, p.apelido, "vtav")}<div class="vtname"><span class="vtnl"><b>@${esc(p.apelido || "")}</b></span></div>${visita ? `<span class="vtamigo" id="vtAmigo"></span>` : ""}</div>
       ${p.bio ? `<p class="vtbio">${esc(p.bio)}</p>` : ""}
       <div class="vtcnt"><span><i style="background:var(--c-lendo)"></i>${cnt.lendo} lendo</span><span><i style="background:var(--c-fila)"></i>${cnt.fila} na fila</span><span><i style="background:var(--c-pausa)"></i>${plural(cnt.pausado, "pausado", "pausados")}</span><span><i style="background:var(--c-fim)"></i>${plural(cnt.concluido, "concluído", "concluídos")}</span></div>
+      ${comum.length ? `<p class="vtcomum">Vocês têm <button type="button" class="vtcomb" data-comum>${plural(comum.length, "mangá em comum", "mangás em comum")}</button></p>` : ""}
       ${favs.length ? `<div class="vtsec">Mangás favoritos</div><div class="vtfavs">${favs.map(it => `<button type="button" class="vtfav" data-mid="${esc(it.id)}">${capaMini(it, "vtfc")}<span>${esc(it.title)}</span></button>`).join("")}</div>` : ""}
     </div>
   </div>
   <div class="vtmais">
-    ${lendo ? `<div class="vtbox"><div class="vtsec">Lendo agora</div><button type="button" class="vtrow" data-mid="${esc(lendo.id)}">${capaMini(lendo, "vtrc")}<span><b>${esc(lendo.title)}</b><small>Capítulo ${fmtCap(lendo.chapter)}</small></span></button></div>` : ""}
-    ${ativ.length ? `<div class="vtbox"><div class="vtsec">Atividade recente</div>${ativ.map(it => `<button type="button" class="vtrow" data-mid="${esc(it.id)}">${capaMini(it, "vtrc")}<span>${visita ? `@${esc(p.apelido || "")}` : "Você"} ${verbo(it)} <b>${esc(it.title)}</b><small>${haQuanto(it.updatedAt || it.createdAt)}</small></span></button>`).join("")}</div>` : ""}
+    ${dest.length ? `<div class="vtbox"><div class="vtsec">Destaques</div><div class="vtdests">${dest.join("")}</div></div>` : ""}
+    ${conqBox}
+    ${ativ.length ? `<div class="vtbox"><div class="vtsec">Atividade recente</div>${ativ.join("")}</div>` : ""}
   </div>`;
+}
+// mangás que a pessoa visitada tem e você também (mesma ficha do catálogo ou mesmo nome)
+function emComum(its) {
+  const meus = new Set(), meusNomes = new Set();
+  items.forEach(it => { if (it.catId) meus.add(it.catId); meusNomes.add(norm(it.title)); });
+  return [...its.values()].filter(it => (it.catId && meus.has(it.catId)) || meusNomes.has(norm(it.title)));
 }
 // liga os cliques (abre o ⓘ do mangá) e calcula os gêneros favoritos pelo catálogo
 function ligarVitrine(box, its, fechar) {
   box.querySelectorAll("[data-mid]").forEach(b => b.onclick = () => { const id = b.dataset.mid; if (fechar) abrirFilho(openInfo, id); else openInfo(id); });
+  const meu = !!fechar, uidV = meu ? (currentUser && currentUser.uid) : (ui.visit && ui.visit.uid), apV = meu ? (myProfile && myProfile.apelido) : (ui.visit && ui.visit.apelido);
+  const ganhas = meu ? (conqCfg.ganhas || {}) : ((ui.visit && ui.visit.perfil && ui.visit.perfil.conq) || {});
+  box.querySelectorAll("[data-cq]").forEach(b => b.onclick = () => fichaConquista(null, b.dataset.cq, !!ganhas[b.dataset.cq]));
+  box.querySelectorAll("[data-mural]").forEach(b => b.onclick = () => { if (meu) abrirFilho(openMural, uidV, apV); else openMural(uidV, apV); });
+  const bc = box.querySelector("[data-comum]");
+  if (bc) bc.onclick = () => openComum(its);
   // na vitrine de outra pessoa, capas de obras 18+ ficam borradas
   if (!fechar) box.querySelectorAll("[data-mid]").forEach(b => { const it = its.get(b.dataset.mid); if (it && it.catId) lerCatalogo(it.catId).then(c => { if (c && idadeDe(c) === "18+") b.classList.add("borrado18"); }); });
+}
+function openComum(its) {
+  const l = emComum(its), ap = ui.visit ? ui.visit.apelido : "";
+  openModal(`
+    <div class="mhead"><h2>Mangás em comum <small class="h2sub">com @${esc(ap)}</small></h2><button type="button" class="icon-btn" data-x aria-label="Fechar">✕</button></div>
+    <div class="mbody"><div class="comgrade">${l.map(it => `<button type="button" class="comc" data-mid="${esc(it.id)}">${capaMini(it, "comcap")}<b>${esc(it.title)}</b><small>@${esc(ap)} no cap. ${fmtCap(it.chapter)}</small></button>`).join("")}</div></div>`, (root) => {
+    root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
+    root.querySelectorAll("[data-mid]").forEach(b => b.onclick = () => abrirFilho(openInfo, b.dataset.mid));
+  }, { wide: true });
 }
 async function bannerDaGaleria(blob) {
   const url = URL.createObjectURL(blob);
@@ -5060,7 +5262,7 @@ const testaImagem = (u) => new Promise((res) => { const i = new Image(); i.refer
 
 function openVitrineEdit() {
   const p = myProfile || {};
-  const d = { banner: safeBanner(p.banner), pos: posBanner(p.bannerPos), cor: CORES[p.cor] ? p.cor : "roxo", bio: String(p.bio || ""), favoritos: (p.favoritos || []).filter(id => items.has(id)).slice(0, 3) };
+  const d = { banner: safeBanner(p.banner), pos: posBanner(p.bannerPos), cor: CORES[p.cor] ? p.cor : "roxo", bio: String(p.bio || ""), favoritos: (p.favoritos || []).filter(id => items.has(id)).slice(0, 3), dest: destLimpo(p.dest) };
   const meus = [...items.values()].sort((a, b) => norm(a.title).localeCompare(norm(b.title)));
   openModal(`
     <div class="mhead"><h2>✏️ Editar vitrine</h2><button type="button" class="icon-btn" data-x>✕</button></div>
@@ -5090,6 +5292,11 @@ function openVitrineEdit() {
         <p class="hint">Escolha até 3 mangás da sua estante. Você pode trocar quando quiser.</p>
         <div class="search" style="height:40px">🔍<input id="veFq" type="search" placeholder="Filtrar sua estante…" autocomplete="off"></div>
         <div id="veFavs" class="vefavs"></div>
+      </div>
+      <div class="sect">
+        <div class="secth">Destaques <small>opcionais</small></div>
+        <p class="hint">Aparecem na sua vitrine. O "Marco mais alto" entra sozinho. No "Se for ler um só", aparece o comentário que você escreveu no mangá.</p>
+        ${[["um", "Se for ler um só, leia este"], ["joia", "Joia escondida"], ["pol", "Opinião polêmica"]].map(([k, t]) => `<label class="vedest">${t}<select data-dest="${k}"><option value="">Nenhum</option>${meus.filter(it => !it.privado).map(it => `<option value="${esc(it.id)}" ${d.dest[k] === it.id ? "selected" : ""}>${esc(it.title)}</option>`).join("")}</select></label>`).join("")}
       </div>
     </div>
     <div class="mfoot"><span class="grow"></span><button type="button" class="btn ghost" data-x>Cancelar</button><button type="button" class="btn primary" id="veSave">Salvar</button></div>`, (root) => {
@@ -5225,7 +5432,8 @@ function openVitrineEdit() {
     root.querySelector("#veSave").onclick = async () => {
       const texto = bio.value.replace(/\s+/g, " ").trim().slice(0, 120);
       if (texto && AP_RUINS_CONTEM.some(w => norm(texto).replace(/[^a-z]/g, "").includes(w))) { toast("A mini-bio tem palavras não permitidas.", 4000); return; }
-      const patch = { banner: d.banner, bannerPos: d.pos, cor: d.cor, bio: texto, favoritos: d.favoritos.slice(0, 3) };
+      const dest = {}; root.querySelectorAll("[data-dest]").forEach(sel => { if (sel.value && items.has(sel.value)) dest[sel.dataset.dest] = sel.value; });
+      const patch = { banner: d.banner, bannerPos: d.pos, cor: d.cor, bio: texto, favoritos: d.favoritos.slice(0, 3), dest };
       if (d.banner && d.banner !== safeBanner(p.banner)) {
         const sb = root.querySelector("#veSave"); sb.disabled = true; sb.textContent = "Verificando a imagem…";
         const r = await verificarImagem(d.banner);
