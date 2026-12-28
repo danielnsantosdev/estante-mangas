@@ -9,8 +9,8 @@ const MUDO = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
 export const NOVIDADES = [
   {
     v: 173, t: "Conquistas",
-    d: "Agora você ganha conquistas lendo pelo app: troféus que ficam para sempre. Cada uma tem uma regra, como ler 100 capítulos num único dia. Quando você ganha uma, ela aparece com um carimbo assim que você volta para a estante (nunca no meio da leitura).",
-    ilu: () => `<div class="nv-cqbd"><div class="nv-cqg" id="nvC1"><span class="nv-cqtit">CONQUISTA DESBLOQUEADA!</span><img class="nv-cqic" src="conq/zumbi.svg" alt=""><b class="nv-cqnm">Zumbi</b><span class="nv-cqfr">100 capítulos num único dia. Dormir é para os vivos.</span><span class="nv-cqx">✕</span></div></div>`,
+    d: "Agora você ganha conquistas lendo pelo app: troféus que ficam para sempre. Cada uma tem uma regra, como ler 100 capítulos em um único dia. Quando você ganha uma, ela aparece com um carimbo assim que você volta para a estante (nunca no meio da leitura).",
+    ilu: () => `<div class="nv-cqbd"><div class="nv-cqg" id="nvC1"><span class="nv-cqtit">CONQUISTA DESBLOQUEADA!</span><img class="nv-cqic" src="conq/zumbi.svg" alt=""><b class="nv-cqnm">Zumbi</b><span class="nv-cqfr">100 capítulos em um único dia. Dormir é para os vivos.</span><span class="nv-cqx">✕</span></div></div>`,
     fases: [{ alvo: "#nvC1", b: "Ganhou? Ela aparece assim, com um carimbo", lado: "baixo" }],
   },
   {

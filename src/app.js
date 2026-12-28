@@ -1200,9 +1200,10 @@ let modalCleanup = null;
 // Navegação entre janelas: quem abre uma janela a partir de outra ganha "‹ Voltar" (e o gesto de voltar do Android volta uma etapa).
 let navPilha = [], navAtual = null, navManter = false, navAlto = false, navProx = null, navChave = null;
 let navGaveta = false, navVoltando = false, gavSaiT = null;   // menu ☰ em gaveta: as telas abertas a partir dele abrem dentro dela
-// celular: as janelas abrem no topo da tela, cobrindo a barra de cima (como nos apps em geral)
+// celular: as janelas descem logo abaixo da barra de cima (só o Social abre no topo da tela, em tela cheia)
 function marcarTopo() {
-  try { document.documentElement.style.setProperty("--topo", "0px"); } catch (e) {}
+  try { const h = document.querySelector("body > .app header, header"); const b = h ? Math.max(0, Math.round(h.getBoundingClientRect().bottom)) : 0;
+    document.documentElement.style.setProperty("--topo", (matchMedia("(max-width:520px)").matches ? b : 0) + "px"); } catch (e) {}
 }
 addEventListener("resize", marcarTopo);
 function openModal(html, onMount, opts = {}) {
@@ -1215,6 +1216,7 @@ function openModal(html, onMount, opts = {}) {
   if (gavSaiT) { clearTimeout(gavSaiT); gavSaiT = null; bd.classList.remove("gvsai"); }
   const jaAberta = bd.classList.contains("open") && m.classList.contains("gaveta");
   m.classList.toggle("wide", !!opts.wide && !navGaveta);
+  $("#bd").classList.toggle("btopo", opts.chave === "social");
   m.classList.toggle("alto", navAlto && !navGaveta);
   m.classList.toggle("gaveta", navGaveta); bd.classList.toggle("gvbd", navGaveta);
   m.classList.toggle("infoficha", !!opts.info && !navGaveta);   // ⓘ do card: largura da ficha da lupa

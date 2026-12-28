@@ -6,7 +6,7 @@
 export const CONQ = [
   { k: "coruja", n: "Coruja", f: "Lê muito de madrugada.", d: "Leia mais da metade dos capítulos entre 0h e 6h, em 30 dias (com pelo menos 15 dias de leitura).", img: "conq/coruja.svg" },
   { k: "vampiro", n: "Vampiro", f: "Não vê a luz do sol faz tempo.", d: "Leia 70% ou mais dos capítulos entre 18h e 0h, em 30 dias (com pelo menos 15 dias de leitura).", img: "conq/vampiro.svg" },
-  { k: "zumbi", n: "Zumbi", f: "100 capítulos num único dia. Dormir é para os vivos.", d: "Leia 100 capítulos num único dia.", img: "conq/zumbi.svg" },
+  { k: "zumbi", n: "Zumbi", f: "100 capítulos em um único dia. Dormir é para os vivos.", d: "Leia 100 capítulos em um único dia.", img: "conq/zumbi.svg" },
   { k: "polegar", n: "Polegar de atleta", f: "500 capítulos num mês?! Vá descansar um pouco.", d: "Leia 500 capítulos em 30 dias.", img: "conq/polegar.png" },
   { k: "inabalavel", n: "Inabalável", f: "30 dias sem falhar um.", d: "Leia pelo menos 1 capítulo por dia, 30 dias seguidos.", img: "conq/inabalavel.svg" },
   { k: "fiel", n: "Fiel", f: "6 meses com a mesma obra.", d: "Leia a mesma obra todo mês, por 6 meses seguidos.", img: "conq/fiel.svg" },
