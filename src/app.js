@@ -1200,10 +1200,9 @@ let modalCleanup = null;
 // Navegação entre janelas: quem abre uma janela a partir de outra ganha "‹ Voltar" (e o gesto de voltar do Android volta uma etapa).
 let navPilha = [], navAtual = null, navManter = false, navAlto = false, navProx = null, navChave = null;
 let navGaveta = false, navVoltando = false, gavSaiT = null;   // menu ☰ em gaveta: as telas abertas a partir dele abrem dentro dela
-// celular: as janelas descem logo abaixo da barra de cima
+// celular: as janelas abrem no topo da tela, cobrindo a barra de cima (como nos apps em geral)
 function marcarTopo() {
-  try { const h = document.querySelector("body > .app header, header"); const b = h ? Math.max(0, Math.round(h.getBoundingClientRect().bottom)) : 0;
-    document.documentElement.style.setProperty("--topo", (matchMedia("(max-width:520px)").matches ? b : 0) + "px"); } catch (e) {}
+  try { document.documentElement.style.setProperty("--topo", "0px"); } catch (e) {}
 }
 addEventListener("resize", marcarTopo);
 function openModal(html, onMount, opts = {}) {
