@@ -2411,8 +2411,11 @@ function openMenu() {
         <div class="gvseg gvseg2" id="mNovo">${[["fim", "No fim"], ["topo", "No topo"]].map(([k, v]) => `<button type="button" data-novo="${k}" class="${novoEntra() === k ? "on" : ""}">${v}</button>`).join("")}</div>`)}
       ${sec("APARÊNCIA", `<div class="gvrow gvrot"><span class="tx">Tema</span></div>
         <div class="gvseg" id="mTema">${[["claro", "Claro"], ["escuro", "Escuro"], ["sistema", "Do sistema"]].map(([k, v]) => `<button type="button" data-tema="${k}" class="${tema === k ? "on" : ""}">${v}</button>`).join("")}</div>
-        <button type="button" class="gvrow" id="mLeve"><span class="tx">Modo leve<small>Capas mais leves. Só neste aparelho.</small></span>${sw(modoLeve)}</button>
-        <button type="button" class="gvrow" id="mSom" aria-pressed="${somLigado()}"><span class="tx">Sons das animações</span>${sw(somLigado())}</button>
+        ${row("mApar", "Mangás por linha e texto", "Também no botão de quadradinhos da estante")}
+        <button type="button" class="gvrow" id="mLeve"><span class="tx">Modo leve<small>Capas mais leves. Só neste aparelho.</small></span>${sw(modoLeve)}</button>`)}
+      ${sec("SONS E ABERTURA", `<button type="button" class="gvrow" id="mAbre"><span class="tx">Animação ao abrir o app<small>A abertura com o logo. Só neste aparelho.</small></span>${sw(apar.abertura !== "off")}</button>
+        <button type="button" class="gvrow ${apar.abertura === "off" ? "gvdesl" : ""}" id="mAbreSom"><span class="tx">Som da abertura<small>Só toca com a animação ligada</small></span>${sw(apar.aberturaSom !== "off")}</button>
+        <button type="button" class="gvrow" id="mSom" aria-pressed="${somLigado()}"><span class="tx">Sons das animações<small>Marcos e conquistas</small></span>${sw(somLigado())}</button>
         ${row("mMus", "Música de fundo", "Toca enquanto você lê no app")}`)}
       ${sec("AJUDA", row("mNov", "Novidades", "O que chegou nas últimas versões") + row("mGuia", "Guia do app") + row("mSupport", "Reportar problema"))}
       ${sec("SEUS DADOS E CONTA", row("mExport", "Salvar cópia da estante", isNativeApp ? "Copia todos os seus mangás para colar onde quiser" : "Um arquivo com todos os seus mangás") + row("mImport", "Restaurar cópia") + row("mSenha", "Trocar senha"))}
@@ -2446,6 +2449,10 @@ function openMenu() {
       cf.querySelector("[data-s]").onclick = () => { try { if (modoLeve) localStorage.removeItem(MODO_LEVE_KEY); else localStorage.setItem(MODO_LEVE_KEY, "1"); } catch (e) {} location.reload(); };
       document.body.appendChild(cf);
     };
+    ir("mApar", openAparencia);
+    { const ba = root.querySelector("#mAbre"), bs = root.querySelector("#mAbreSom");
+      ba.onclick = () => { const liga = apar.abertura === "off"; apar.abertura = liga ? "on" : "off"; salvarAparencia(); ba.querySelector(".gvsw").classList.toggle("on", liga); bs.classList.toggle("gvdesl", !liga); };
+      bs.onclick = () => { if (apar.abertura === "off") return; const liga = apar.aberturaSom === "off"; apar.aberturaSom = liga ? "on" : "off"; salvarAparencia(); bs.querySelector(".gvsw").classList.toggle("on", liga); }; }
     root.querySelector("#mSom").onclick = (e) => {
       const b = e.currentTarget, liga = !somLigado(); definirSom(liga);
       b.setAttribute("aria-pressed", String(liga)); b.querySelector(".gvsw").classList.toggle("on", liga);
@@ -4831,7 +4838,7 @@ const GUIA = [
   ["Fórum e regras", "forum", "<ol><li>Em Social › <b>Fórum</b>: Sala geral, Sala de recomendações e Sala de spoilers.</li><li>Use Spoiler para cobrir revelações e escolha de qual mangá e até qual capítulo: quem já passou desse capítulo vê direto, quem está atrás vê coberto. As mensagens somem em 7 dias.</li><li>No topo de cada sala: <b>Avisos</b> (o sino avisa as mensagens novas) e <b>Proteção contra spoiler</b> (desligada, você vê tudo aberto naquela sala).</li><li>Na estante de alguém, o comentário de quem está à frente de você na obra aparece coberto.</li></ol>"],
   ["Amigos e salas privadas", "comunidade", "<ol><li>Adicione amigos na estante deles (<b>Adicionar amigo</b>) ou em Meu perfil › Amigos, pelo @apelido.</li><li>No Fórum, <b>Criar sala</b> monta uma sala só com amigos: até 15 pessoas, e cada um participa de até 3 salas.</li><li>Quem cria a sala é o administrador: só ele convida, renomeia e remove pessoas.</li></ol>"],
   ["Tema e Modo leve", "menu", "<ol><li>No menu ☰ › Aparência › <b>Tema</b>: Claro, Escuro ou Do sistema.</li><li>No menu ☰ › Aparência, o <b>Modo leve</b> deixa o app mais leve para aparelhos simples ou estantes grandes. Ao trocar, o app reinicia.</li><li>Valem só para o aparelho em que você escolheu.</li></ol>"],
-  ["Aparência", "aparencia", "<ol><li>No botão de quadradinhos ao lado dos filtros.</li><li>Escolha cards por linha, tamanho do texto, tema e a abertura do app.</li></ol>"],
+  ["Aparência", "aparencia", "<ol><li>No botão de quadradinhos ao lado dos filtros.</li><li>Toque na estante que mais combina com você e escolha o tamanho do texto.</li><li>Tema, sons e a animação de abertura ficam no menu ☰.</li></ol>"],
   ["Lixeira", "lixeira", "<ol><li>No menu ☰ › Sua estante › <b>Lixeira</b>.</li><li>O que você apagou fica lá por 30 dias e pode ser restaurado.</li><li>Para apagar de vez, use a lixeirinha do mangá ou <b>Esvaziar lixeira</b>.</li></ol>"],
   ["Histórico de leitura", "menu", "<ol><li>No menu ☰ › Sua estante › <b>Histórico de leitura</b>.</li><li>Escolha o período: Este mês, 3 meses, 6 meses, Este ano ou Tudo.</li><li>Veja quantos capítulos leu, os mangás do período e os capítulos por mês.</li><li>De 1º de dezembro a 31 de janeiro aparece a <b>Retrospectiva do ano</b>, com o resumo do seu ano.</li></ol>"],
   ["Conta (senha, excluir)", "menu", "<ol><li>No menu ☰: <b>Trocar senha</b> e <b>Excluir minha conta</b>.</li><li>Excluir apaga a conta e todos os seus dados.</li></ol>"],
@@ -5937,36 +5944,54 @@ function aplicarAparencia() {
 const salvarAparencia = () => { try { localStorage.setItem(APAR_KEY, JSON.stringify(apar)); } catch (e) {} aplicarAparencia(); };
 aplicarAparencia();
 window.matchMedia("(max-width: 520px)").addEventListener("change", aplicarAparencia);
+// capas das miniaturas da Aparência: as da própria estante; sem nenhuma, as mais lidas do ranking; sem internet, as iniciais
+async function capasDaPrevia() {
+  const minhas = [...items.values()].filter(it => it && it.cover && !it.removido).map(it => ({ c: capaCard(it) || it.cover, t: it.title }));
+  if (minhas.length) return minhas;
+  try {
+    const d = await getDoc(doc(db, "ranking", "todos"));
+    const l = ((d.exists() && d.data().maisLidos) || []).filter(x => /^https?:/.test(String(x.capa || ""))).slice(0, 24).map(x => ({ c: x.capa, t: x.titulo }));
+    if (l.length) return l;
+  } catch (e) {}
+  return [];
+}
 function openAparencia() {
   const modo = modoTela(), chaveCols = modo === "cel" ? "colsCel" : "colsPC", padrao = modo === "cel" ? 3 : 6;
+  const pc = modo === "pc";
   openModal(`
     <div class="mhead"><h2>Aparência</h2><button type="button" class="icon-btn" data-x>✕</button></div>
-    <div class="mbody apar">
-      <p class="hint" style="margin:0">Vale só para este aparelho. A estante muda na hora.</p>
-      <div class="sect"><div class="secth">Mangás por linha</div>
-        <div class="aparopts" data-k="cols">${APAR[modo].map(n => `<button type="button" class="aparopt" data-v="${n}"><span class="aparmini" style="--n:${Math.min(n, 6)}">${"<i></i>".repeat(Math.min(n, 6))}</span>${n}${n === padrao ? " <small>(padrão)</small>" : ""}</button>`).join("")}</div></div>
-      <div class="sect"><div class="secth">Tamanho do texto</div>
-        <div class="aparopts" data-k="texto">${Object.entries(APAR.texto).map(([k, v]) => `<button type="button" class="aparopt" data-v="${k}"><span style="font-size:${Math.round(14 * v[1])}px;font-weight:900">Aa</span> ${v[0]}</button>`).join("")}</div></div>
-      <div class="sect"><div class="secth">Abertura ao abrir o app</div>
-        <div class="aparopts" data-k="abertura"><button type="button" class="aparopt" data-v="on">Ligada</button><button type="button" class="aparopt" data-v="off">Desligada</button></div></div>
-      <div class="sect"><div class="secth">Som da abertura</div>
-        <div class="aparopts" data-k="aberturaSom"><button type="button" class="aparopt" data-v="on">Ligado</button><button type="button" class="aparopt" data-v="off">Desligado</button></div></div>
-      <div class="sect"><div class="secth">Tema</div>
-        <div class="aparopts" data-k="tema">${Object.entries(APAR.tema).map(([k, v]) => `<button type="button" class="aparopt" data-v="${k}">${k === "claro" ? "☀️" : k === "escuro" ? "🌙" : "📱"} ${v}</button>`).join("")}</div></div>
+    <div class="mbody ap2">
+      <p class="ap2h">Vale só para este aparelho. Toque na estante que mais combina com você.</p>
+      <div class="ap2sec"><span class="ap2tag">MANGÁS POR LINHA</span>
+        <div class="ap2tiles ${pc ? "pc" : ""}" data-k="cols">${APAR[modo].map(n => `<button type="button" class="ap2tile" data-v="${n}"><div class="ap2scr"><div class="ap2g" style="--n:${n}"></div></div><span class="ap2num">${n}<small>${n === padrao ? "padrão" : "por linha"}</small></span></button>`).join("")}</div></div>
+      <div class="ap2sec ap2tx"><span class="ap2tag">TAMANHO DO TEXTO</span>
+        <div class="ap2tiles t3" data-k="texto">${Object.entries(APAR.texto).map(([k, v]) => `<button type="button" class="ap2tile" data-v="${k}"><div class="ap2card"><span class="ap2cc"></span><span class="ap2ct"><b style="font-size:${(12 * v[1]).toFixed(1)}px"></b><i style="font-size:${(10.5 * v[1]).toFixed(1)}px">Cap. 214</i></span></div><span class="ap2num">${v[0]}</span></button>`).join("")}</div></div>
     </div>
     <div class="mfoot"><button type="button" class="btn ghost" id="aparReset">Voltar ao padrão</button><span class="grow"></span><button type="button" class="btn primary" data-x>Pronto</button></div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     const marca = () => {
-      const atual = { cols: String(apar[chaveCols] || padrao), texto: apar.texto || "normal", tema: apar.tema || "sistema", abertura: apar.abertura || "on", aberturaSom: apar.aberturaSom || "on" };
-      root.querySelectorAll(".aparopts").forEach(g => g.querySelectorAll(".aparopt").forEach(b => b.classList.toggle("on", b.dataset.v === atual[g.dataset.k])));
+      const atual = { cols: String(apar[chaveCols] || padrao), texto: apar.texto || "normal" };
+      root.querySelectorAll(".ap2tiles").forEach(g => g.querySelectorAll(".ap2tile").forEach(b => b.classList.toggle("on", b.dataset.v === atual[g.dataset.k])));
     };
-    root.querySelectorAll(".aparopts").forEach(g => g.querySelectorAll(".aparopt").forEach(b => b.onclick = () => {
+    root.querySelectorAll(".ap2tiles").forEach(g => g.querySelectorAll(".ap2tile").forEach(b => b.onclick = () => {
       const k = g.dataset.k, v = b.dataset.v;
       if (k === "cols") apar[chaveCols] = Number(v); else apar[k] = v;
       salvarAparencia(); marca();
     }));
-    root.querySelector("#aparReset").onclick = () => { apar = {}; salvarAparencia(); marca(); };
+    root.querySelector("#aparReset").onclick = () => { delete apar[chaveCols]; delete apar.texto; salvarAparencia(); marca(); };
     marca();
+    // preenche as miniaturas (repete as capas se forem poucas)
+    capasDaPrevia().then(caps => {
+      if (!root.isConnected) return;
+      const capa = (x) => x && x.c ? `<img src="${esc(x.c)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<i>${esc(iniciaisDe(x && x.t))}</i>`;
+      const lista = caps.length ? caps : [{ t: "Minha" }, { t: "Estante" }, { t: "De Mangás" }];
+      root.querySelectorAll(".ap2tiles[data-k=cols] .ap2g").forEach(g => {
+        const n = Number(g.style.getPropertyValue("--n")), linhas = pc ? ({ 4: 2, 6: 3, 8: 4, 12: 5 })[n] : ({ 2: 2, 3: 3, 4: 4, 5: 5 })[n];
+        let h = ""; for (let i = 0; i < n * linhas; i++) h += `<span class="ap2c">${capa(lista[i % lista.length])}</span>`; g.innerHTML = h;
+      });
+      const um = lista[0];
+      root.querySelectorAll(".ap2card").forEach(c => { c.querySelector(".ap2cc").innerHTML = capa(um); c.querySelector("b").textContent = caps.length ? um.t : "Seu mangá"; });
+    });
   });
 }
 $("#aparBtn").addEventListener("click", openAparencia);

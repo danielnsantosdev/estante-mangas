@@ -1945,3 +1945,30 @@ div.vtrow{cursor:default}
   .nov .nv-vav{width:64px;height:64px;margin-top:-32px}.nov .nv-vnm{font-size:18px}
   .nov .nv-vic img{width:48px;height:48px}.nov .nv-vbox{display:inline-block;vertical-align:top;width:calc(50% - 6px);margin-right:8px}
 }
+
+/* v1.176: Aparência (botão de quadradinhos) escolhida pela miniatura */
+.mbody.ap2{display:block;padding:16px 18px 18px}
+.ap2h{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+.ap2sec{margin:0 0 18px}.ap2sec:last-child{margin-bottom:4px}
+.ap2tag{display:inline-block;font-family:Bangers,Impact,sans-serif;font-size:14.5px;letter-spacing:1.3px;line-height:1;background:var(--red);color:#fff;border:var(--line);padding:3px 7px 1px;transform:rotate(-2deg);margin:0 0 10px}
+.ap2tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.ap2tiles.t3{grid-template-columns:repeat(3,1fr)}
+.ap2tile{border:var(--line);border-radius:12px;background:var(--card);padding:6px 6px 8px;cursor:pointer;text-align:center;font:inherit;color:var(--ink);min-width:0;box-shadow:none}
+.ap2tile.on{border-color:var(--red);outline:3px solid var(--red);outline-offset:-1px}
+.ap2tile.on .ap2num{color:var(--red)}
+.ap2scr{border:1.5px solid var(--ink);border-radius:7px;background:var(--paper);padding:4px;overflow:hidden;aspect-ratio:9/13}
+.ap2tiles.pc .ap2scr{aspect-ratio:16/10}
+.ap2g{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:3px}
+.ap2c,.ap2cc{display:block;aspect-ratio:2/3;border:1px solid var(--ink);border-radius:2px;overflow:hidden;background:var(--soft)}
+.ap2c img,.ap2cc img{display:block;width:100%;height:100%;object-fit:cover}
+.ap2c i,.ap2cc i{display:grid;place-items:center;width:100%;height:100%;font:400 9px Bangers,Impact,sans-serif;font-style:normal;letter-spacing:.5px}
+.ap2num{display:block;font:400 22px Bangers,Impact,sans-serif;letter-spacing:1px;margin-top:6px;line-height:1}
+.ap2num small{display:block;font:700 10px Inter,sans-serif;color:var(--muted);letter-spacing:0;margin-top:2px}
+.ap2card{display:flex;gap:8px;align-items:center;text-align:left;padding:2px;min-height:58px}
+.ap2cc{width:34px;flex:none;border-width:1.5px;border-radius:4px}
+.ap2ct{min-width:0}
+.ap2ct b{display:block;font-weight:800;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ap2ct i{display:block;font-style:normal;color:var(--muted);font-weight:700}
+.ap2tx .ap2num{font-size:17px}
+@media (max-width:520px){ .ap2tx .ap2cc{display:none} .ap2tx .ap2card{justify-content:center;text-align:center} .ap2tx .ap2num{font-size:14px} .ap2tiles{gap:7px} }
+.gvrow.gvdesl{opacity:.45;cursor:default}
