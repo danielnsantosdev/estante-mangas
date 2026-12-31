@@ -1972,3 +1972,8 @@ div.vtrow{cursor:default}
 .ap2tx .ap2num{font-size:17px}
 @media (max-width:520px){ .ap2tx .ap2cc{display:none} .ap2tx .ap2card{justify-content:center;text-align:center} .ap2tx .ap2num{font-size:14px} .ap2tiles{gap:7px} }
 .gvrow.gvdesl{opacity:.45;cursor:default}
+
+/* v1.177: Aparência cresce no PC (mesmo layout, tudo 1,7x maior que as janelas pequenas) */
+@media (min-width:1100px){
+  #modal:not(.wide):has(> .mbody.ap2){zoom:2.2;max-height:calc((100vh - 40px) / 2.2 / var(--z,1))}
+}
