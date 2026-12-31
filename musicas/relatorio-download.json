@@ -1,0 +1,405 @@
+[
+ {
+  "id": "electricdream",
+  "pagina": "/content/electric-dream",
+  "titulo": "User login",
+  "autor": "Of Far Different Nature",
+  "licencas": "&nbsp; CC-BY 4.0",
+  "arquivos": [
+   "Of Far Different Nature - Electric Dream (CC-BY).wav",
+   "Of Far Different Nature - Electric Dream (CC-BY)_0.mp3"
+  ],
+  "escolhido": "Of Far Different Nature - Electric Dream (CC-BY)_0.mp3",
+  "duracao": 234,
+  "tamanho": 3283861,
+  "ok": true
+ },
+ {
+  "id": "reddoors",
+  "pagina": "/content/red-doors-v20",
+  "titulo": "User login",
+  "autor": "Matthew Pablo",
+  "licencas": "&nbsp; CC-BY 3.0",
+  "arquivos": [
+   "Red Doors 2.0 (GameClosure Edition)_0.mp3"
+  ],
+  "escolhido": "Red Doors 2.0 (GameClosure Edition)_0.mp3",
+  "duracao": 135,
+  "tamanho": 1885754,
+  "ok": true
+ },
+ {
+  "id": "spacedimensions",
+  "pagina": "/node/18905",
+  "titulo": "User login",
+  "autor": "Matthew Pablo",
+  "licencas": "&nbsp; CC-BY 3.0",
+  "arquivos": [
+   "n-Dimensions (Main Theme)_0.mp3"
+  ],
+  "escolhido": "n-Dimensions (Main Theme)_0.mp3",
+  "duracao": 127,
+  "tamanho": 1772785,
+  "ok": true
+ },
+ {
+  "id": "energeticelectro",
+  "pagina": "/content/energetic-electro-tune",
+  "titulo": "User login",
+  "autor": "TinyWorlds",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "mixdown.ogg"
+  ],
+  "escolhido": "mixdown.ogg",
+  "duracao": 123,
+  "tamanho": 1723289,
+  "ok": true
+ },
+ {
+  "id": "noizy",
+  "pagina": "/node/107860",
+  "titulo": "User login",
+  "autor": "Of Far Different Nature",
+  "licencas": "&nbsp; CC-BY 4.0",
+  "arquivos": [
+   "Of Far Different Nature - Noizy (CC-BY).wav",
+   "Of Far Different Nature - Noizy (CC-BY).mp3"
+  ],
+  "escolhido": "Of Far Different Nature - Noizy (CC-BY).mp3",
+  "duracao": 69,
+  "tamanho": 968506,
+  "ok": true
+ },
+ {
+  "id": "spaceboss",
+  "pagina": "/content/space-boss-battle-theme",
+  "titulo": "User login",
+  "autor": "Matthew Pablo",
+  "licencas": "&nbsp; CC-BY 3.0",
+  "arquivos": [
+   "Orbital Colossus_0.mp3"
+  ],
+  "escolhido": "Orbital Colossus_0.mp3",
+  "duracao": 151,
+  "tamanho": 2120936,
+  "ok": true
+ },
+ {
+  "id": "finalhour",
+  "pagina": "/content/final-hour",
+  "titulo": "User login",
+  "autor": "isaiah658",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "Final-Hour-isaiah658.ogg",
+   "Final-Hour-isaiah658_0.mp3",
+   "Final-Hour-isaiah658.wav"
+  ],
+  "escolhido": "Final-Hour-isaiah658_0.mp3",
+  "duracao": 137,
+  "tamanho": 1918214,
+  "ok": true
+ },
+ {
+  "id": "anotherstepback",
+  "pagina": "/content/another-step-back",
+  "titulo": "User login",
+  "autor": "Of Far Different Nature",
+  "licencas": "&nbsp; CC-BY 4.0",
+  "arquivos": [
+   "Of Far Different Nature - Another Step Back (CC-BY).wav",
+   "Of Far Different Nature - Another Step Back (CC-BY).mp3"
+  ],
+  "escolhido": "Of Far Different Nature - Another Step Back (CC-BY).mp3",
+  "duracao": 183,
+  "tamanho": 2569624,
+  "ok": true
+ },
+ {
+  "id": "electricexodus",
+  "pagina": "/content/electric-exodus",
+  "titulo": "User login",
+  "autor": "FoxSynergy",
+  "licencas": "&nbsp; CC-BY 3.0",
+  "arquivos": [
+   "Electric Exodus v1_0.mp3",
+   "Electric Exodus v1_0_0.wav",
+   "Electric Exodus v0_2.mp3",
+   "Electric Exodus v1_0 (Low Bandwidth).ogg"
+  ],
+  "escolhido": "Electric Exodus v1_0.mp3",
+  "duracao": 183,
+  "tamanho": 2560862,
+  "ok": true
+ },
+ {
+  "id": "lowbreeze",
+  "pagina": "/content/low-breeze",
+  "titulo": "User login",
+  "autor": "Tsorthan Grove",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "low_breeze.flac",
+   "low_breeze_loop.flac"
+  ],
+  "escolhido": "low_breeze.flac",
+  "duracao": 93,
+  "tamanho": 1303096,
+  "ok": true
+ },
+ {
+  "id": "shadesforest",
+  "pagina": "/content/shades-of-a-forest",
+  "titulo": "User login",
+  "autor": "Tsorthan Grove",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "shades_of_a_forest.flac",
+   "shades_of_a_forest_loop.flac"
+  ],
+  "escolhido": "shades_of_a_forest.flac",
+  "duracao": 237,
+  "tamanho": 3313049,
+  "ok": true
+ },
+ {
+  "id": "moongate",
+  "pagina": "/content/moongate",
+  "titulo": "User login",
+  "autor": "Tsorthan Grove",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "moongate.flac",
+   "moongate_loop.flac"
+  ],
+  "escolhido": "moongate.flac",
+  "duracao": 174,
+  "tamanho": 2433061,
+  "ok": true
+ },
+ {
+  "id": "sleepyhead",
+  "pagina": "/node/174433",
+  "titulo": "User login",
+  "autor": "Tsorthan Grove",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "sleepy_head_0.flac"
+  ],
+  "escolhido": "sleepy_head_0.flac",
+  "duracao": 235,
+  "tamanho": 3294521,
+  "ok": true
+ },
+ {
+  "id": "chilllofi",
+  "pagina": "/content/chill-lofi-inspired",
+  "titulo": "User login",
+  "autor": "omfgdude",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "ChillLofiR_0.mp3",
+   "ChillLofi.ogg"
+  ],
+  "escolhido": "ChillLofiR_0.mp3",
+  "duracao": 123,
+  "tamanho": 1725117,
+  "ok": true
+ },
+ {
+  "id": "lofiagain",
+  "pagina": "/content/lofi-again",
+  "titulo": "User login",
+  "autor": "omfgdude",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "lofiagain.ogg"
+  ],
+  "escolhido": "lofiagain.ogg",
+  "duracao": 88,
+  "tamanho": 1230306,
+  "ok": true
+ },
+ {
+  "id": "midnightsands",
+  "pagina": "/node/168112",
+  "titulo": "User login",
+  "autor": "Tsorthan Grove",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "midnight_sands.flac",
+   "midnight_sands_no_sfx.flac"
+  ],
+  "escolhido": "midnight_sands.flac",
+  "duracao": 200,
+  "tamanho": 2801049,
+  "ok": true
+ },
+ {
+  "id": "eyesocean",
+  "pagina": "/content/eyes-of-the-ocean",
+  "titulo": "User login",
+  "autor": "Tsorthan Grove",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "eyes_of_the_ocean.flac",
+   "eyes_of_the_ocean_loop.flac",
+   "dark_eyes_of_the_ocean_0.flac",
+   "dark_eyes_of_the_ocean_alternate_0.flac"
+  ],
+  "escolhido": "eyes_of_the_ocean.flac",
+  "duracao": 98,
+  "tamanho": 1375873,
+  "ok": true
+ },
+ {
+  "id": "dryadsdream",
+  "pagina": "/content/dryads-dream",
+  "titulo": "User login",
+  "autor": "Tsorthan Grove",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "dryads_dream.flac",
+   "dryads_dream_loop.flac"
+  ],
+  "escolhido": "dryads_dream.flac",
+  "duracao": 133,
+  "tamanho": 1862626,
+  "ok": true
+ },
+ {
+  "id": "vampirespiano",
+  "pagina": "/content/vampires-piano",
+  "titulo": "User login",
+  "autor": "TAD",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "vampires_piano_1.wav",
+   "vampires_piano_6.mp3"
+  ],
+  "escolhido": "vampires_piano_6.mp3",
+  "duracao": 89,
+  "tamanho": 1253261,
+  "ok": true
+ },
+ {
+  "id": "sadness",
+  "pagina": "/content/sadness",
+  "titulo": "User login",
+  "autor": "Kistol",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "Sadness_0.ogg"
+  ],
+  "escolhido": "Sadness_0.ogg",
+  "duracao": 25,
+  "tamanho": 351129,
+  "ok": true
+ },
+ {
+  "id": "emotionalpiano",
+  "pagina": "/content/emotional-piano-0",
+  "titulo": "User login",
+  "autor": "Centurion_of_war",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "emotional_piano_2.ogg",
+   "emotional_piano_solo_0.ogg"
+  ],
+  "escolhido": "emotional_piano_2.ogg",
+  "duracao": 77,
+  "tamanho": 1075974,
+  "ok": true
+ },
+ {
+  "id": "iwanttogohome",
+  "pagina": "/comment/104249",
+  "titulo": "User login",
+  "autor": "Eldritch Grim",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "i_want_to_go_home.wav"
+  ],
+  "escolhido": "i_want_to_go_home.wav",
+  "duracao": 194,
+  "tamanho": 2716977,
+  "ok": true
+ },
+ {
+  "id": "pianosoft8",
+  "pagina": "/content/pianosoft8",
+  "titulo": "User login",
+  "autor": "Tozan",
+  "licencas": "&nbsp; CC0",
+  "arquivos": [
+   "softpiano8.ogg"
+  ],
+  "escolhido": "softpiano8.ogg",
+  "duracao": 123,
+  "tamanho": 1719266,
+  "ok": true
+ },
+ {
+  "id": "melancholybgm",
+  "pagina": "/content/melancholy-piano-bgm",
+  "titulo": "User login",
+  "autor": "syncopika",
+  "licencas": "&nbsp; CC-BY 3.0",
+  "arquivos": [
+   "112416melancholypianobgm_0.ogg",
+   "112416melancholypianobgm2_0.ogg",
+   "112416melancholypianobgm.wav",
+   "112416melancholypianobgm2.wav",
+   "112416melancholypianobgm_05-2026edit_0.ogg",
+   "112416melancholypianobgm_05-2026edit2_0.ogg"
+  ],
+  "escolhido": "112416melancholypianobgm_0.ogg",
+  "duracao": 52,
+  "tamanho": 729277,
+  "ok": true
+ },
+ {
+  "id": "sadsong1",
+  "pagina": "/content/sad-song-i",
+  "titulo": "User login",
+  "autor": "The Harvett Vault",
+  "licencas": "&nbsp; CC-BY 4.0 CC-BY 3.0 OGA-BY 3.0",
+  "arquivos": [
+   "SadSong1.ogg"
+  ],
+  "escolhido": "SadSong1.ogg",
+  "duracao": 77,
+  "tamanho": 1076340,
+  "ok": true
+ },
+ {
+  "id": "melancholicmusic",
+  "pagina": "/node/150543",
+  "titulo": "User login",
+  "autor": "migfus20",
+  "licencas": "&nbsp; CC-BY 4.0",
+  "arquivos": [
+   "658125_migfus20_melancholic-music.mp3"
+  ],
+  "escolhido": "658125_migfus20_melancholic-music.mp3",
+  "duracao": 204,
+  "tamanho": 2853346,
+  "ok": true
+ },
+ {
+  "id": "happytown",
+  "pagina": "/content/depressed-of-happytown",
+  "titulo": "User login",
+  "autor": "Alexandr Zhelanov",
+  "licencas": "&nbsp; CC-BY 3.0",
+  "arquivos": [
+   "Depressed of Happytown.ogg",
+   "Depressed of Happytown.mp3"
+  ],
+  "escolhido": "Depressed of Happytown.mp3",
+  "duracao": 172,
+  "tamanho": 2409734,
+  "ok": true
+ }
+]
