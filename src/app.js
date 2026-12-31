@@ -20,7 +20,7 @@ import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_
 import { registerPlugin } from "@capacitor/core";
 import { traduzirCapitulo, mostrarTraducao } from "./traducao.js";
 import { baixarVersao, abrirVersao, confirmarSeNova } from "./atualizador.js";
-import { CLIMAS, MUSICAS, musicaDe, guardada, apagarGuardada, baixarMusica, guardarPropria, tocarGuardada, pararMusica, volumeMusica, ouvirPrevia, pararPrevia } from "./musica.js";
+import { CLIMAS, MUSICAS, PLAYLISTS, playlistDe, musicaDe, guardada, apagarGuardada, baixarMusica, guardarPropria, tocarGuardada, pararMusica, volumeMusica, ouvirPrevia, pararPrevia } from "./musica.js";
 import { NOVIDADES } from "./novidades.js";
 import { CONQ, conqDe, MAX_AVANCO, diaKey, mesKey, diasDoDiario, avaliar, maisLidoSemana, semanaPassada, diasRecentes, diasNosUltimos7 } from "./conquistas.js";
 
@@ -2508,86 +2508,140 @@ function salvarMusica() {
   if (!currentUser) return;
   setDoc(doc(db, "users", currentUser.uid, "config", "musica"), { lista: musCfg.lista.slice(0, 5).map(x => ({ k: String(x.k), n: String(x.n).slice(0, 80), c: String(x.c || "").slice(0, 30) })), vol: Math.round(musCfg.vol) }).catch(() => {});
 }
-// ☰ › Música de fundo: a playlist (até 5), o volume e o catálogo
-const musErro = {};   // k -> motivo, quando o download falhou
+// ☰ › Música de fundo: até 5 itens (música sozinha ou playlist pronta), o volume e como funciona no leitor
+const NOTA_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 4v10.6A3.5 3.5 0 1 0 12 18V8h6V4z"/></svg>`;
+const PROX_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5l9 7-9 7z"/><rect x="16" y="5" width="3" height="14" rx="1"/></svg>`;
+const PLAY_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>`;
+const STOP_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>`;
+// a 1ª música da playlist que este aparelho ainda precisa (na hora de escolher, só ela baixa)
+const primeiraDe = (pl) => pl && pl.m[0];
+function animMusicaHTML() {
+  return `<div class="m2anim">
+    <div class="m2bar"><span class="m2volta">‹ Estante</span><span class="m2tit"><b>Seu mangá</b><small data-sub>site do mangá</small></span><span class="m2cap">Cap. 214</span><span class="m2bol" data-bol>${MUDO_SVG}</span><span class="m2prox off" data-prox>${PROX_SVG}</span><span class="m2tap" data-tap></span></div>
+    <div class="m2leg"><b data-t></b><small data-x></small><span class="m2dots"><i></i><i></i><i></i><i></i></span></div></div>`;
+}
+// animação em loop da seção "No leitor": mostra o toque em cada botão e explica ao lado
+function rodarAnimMusica(root) {
+  const el = root.querySelector(".m2anim"); if (!el) return () => {};
+  const bol = el.querySelector("[data-bol]"), px = el.querySelector("[data-prox]"), tap = el.querySelector("[data-tap]"), sub = el.querySelector("[data-sub]"), tt = el.querySelector("[data-t]"), tx = el.querySelector("[data-x]"), dots = [...el.querySelectorAll(".m2dots i")];
+  const passos = [
+    { alvo: bol, t: "Toque para ligar a música", x: "O capítulo sempre abre sem música. Um toque e começa a 1.", f: () => { bol.classList.add("on"); bol.innerHTML = NOTA_SVG + "1"; px.classList.remove("off"); sub.textContent = "♪ 1 · Eletrônica · Electric Dream"; } },
+    { alvo: px, t: "Pule para a próxima da playlist", x: "Esse botão só aparece quando está tocando uma playlist.", f: () => { sub.textContent = "♪ 1 · Eletrônica · Red Doors 2.0"; } },
+    { alvo: bol, t: "Cada toque troca de música", x: "1, 2, 3… na ordem da sua lista.", f: () => { bol.innerHTML = NOTA_SVG + "2"; px.classList.add("off"); sub.textContent = "♪ 2 · JRPG Epic Rock"; } },
+    { alvo: bol, t: "Depois da última, fica sem música", x: "Toque de novo para voltar à 1.", f: () => { bol.classList.remove("on"); bol.innerHTML = MUDO_SVG; sub.textContent = "Sem música"; } }];
+  const ini = () => { bol.classList.remove("on"); bol.innerHTML = MUDO_SVG; px.classList.add("off"); sub.textContent = "site do mangá"; };
+  let i = 0, vivo = true; const ts = new Set();
+  const espera = (fn, ms) => { const t = setTimeout(() => { ts.delete(t); if (vivo && el.isConnected) fn(); }, ms); ts.add(t); };
+  const passo = () => {
+    const p = passos[i]; tt.textContent = p.t; tx.textContent = p.x; dots.forEach((d, k) => d.classList.toggle("on", k === i));
+    espera(() => { const r = p.alvo.getBoundingClientRect(), b = tap.parentElement.getBoundingClientRect(), z = b.width / (tap.parentElement.offsetWidth || b.width) || 1;
+      tap.style.left = ((r.left - b.left + r.width / 2) / z) + "px"; tap.style.top = ((r.top - b.top + r.height / 2) / z) + "px";
+      tap.classList.remove("go"); void tap.offsetWidth; tap.classList.add("go"); espera(p.f, 250); }, 900);
+    i++; if (i === passos.length) { i = 0; espera(() => { ini(); passo(); }, 3400); } else espera(passo, 2600);
+  };
+  ini(); espera(passo, 500);
+  return () => { vivo = false; ts.forEach(clearTimeout); };
+}
 function openMusica() {
   openModal(`
     <div class="mhead"><h2>Música de fundo</h2><button type="button" class="icon-btn" data-x aria-label="Fechar">✕</button></div>
-    <div class="mbody mus"><div class="musc"></div></div>`, (root) => {
+    <div class="mbody m2"><div class="musc"></div>
+      <div class="gvsec"><div class="gvtag"><span>VOLUME</span></div><div class="m2vol"><input type="range" min="0" max="100" step="1" value="${Math.round(musCfg.vol)}" id="musVr" aria-label="Volume"><b id="musVv">${Math.round(musCfg.vol)}%</b></div></div>
+      <div class="gvsec"><div class="gvtag"><span>NO LEITOR</span></div>${animMusicaHTML()}</div>
+    </div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     const corpo = root.querySelector(".musc");
-    let tocando = "";
+    let tocando = "", aberta = {};
+    const vr = root.querySelector("#musVr"); let vt = null;
+    vr.oninput = () => { musCfg.vol = +vr.value; root.querySelector("#musVv").textContent = vr.value + "%"; volumeMusica(musCfg.vol); clearTimeout(vt); vt = setTimeout(salvarMusica, 600); };
     const pinta = async () => {
       const lista = musCfg.lista || [];
-      const est = await Promise.all(lista.map(async x => (await guardada(x.k)) ? "ok" : musicaDe(x.k) ? (musErro[x.k] ? "erro" : "baixando") : "longe"));
+      // estado de cada item: ok (baixada), baixando, erro, longe (música do aparelho que está em outro aparelho)
+      const est = await Promise.all(lista.map(async x => { const pl = playlistDe(x.k); const k = pl ? primeiraDe(pl) : x.k;
+        return (await guardada(k)) ? "ok" : musicaDe(k) ? (musErro[k] ? "erro" : "baixando") : "longe"; }));
+      const salvas = {}; for (const x of lista) { const pl = playlistDe(x.k); if (pl) salvas[pl.id] = await Promise.all(pl.m.map(async id => !!(await guardada(id)))); }
       if (!corpo.isConnected) return;
-      const sub = (x, e) => e === "ok" ? `<small class="ok">${esc(x.c || "Do aparelho")} · ${musicaDe(x.k) ? "Guardada no aparelho" : "Só neste aparelho"}</small>`
+      const chv = `<span class="gvch" aria-hidden="true"></span>`, fantasma = `<span class="gvch m2fant" aria-hidden="true"></span>`;
+      const sub = (x, e) => e === "ok" ? `<small class="ok">${esc(x.c || "Do aparelho")} · ${musicaDe(x.k) ? "Baixada no aparelho" : "Só neste aparelho"}</small>`
         : e === "baixando" ? `<small>${esc(x.c)} · Baixando…</small>`
         : e === "erro" ? `<small class="ruim">Não baixou (${esc(musErro[x.k])}). Toque para tentar de novo.</small>`
         : `<small class="ruim">Está em outro aparelho</small>`;
-      corpo.innerHTML = `<div class="musec">Sua playlist (até 5)</div>
+      corpo.innerHTML = `<div class="gvsec"><div class="gvtag m2lg"><span>SUAS MÚSICAS</span><div class="m2leg2"><em><i style="background:var(--red)"></i>Música</em><em><i style="background:var(--c-fim)"></i>Playlist</em></div></div>
         ${[0, 1, 2, 3, 4].map(i => { const x = lista[i];
-          if (!x) return `<div class="muslot vazio"><span class="musn">${i + 1}</span><span class="mustx"><small>Vazio</small></span><button type="button" class="musadd" data-add>+ Adicionar</button></div>`;
-          const e = est[i];
-          return `<div class="muslot${e === "erro" ? " tenta" : ""}" data-i="${i}"><span class="musn">${i + 1}</span><span class="mustx"><b>${esc(x.n)}</b>${sub(x, e)}</span>${e === "ok" ? `<button type="button" class="music" data-ouvir="${i}" title="Ouvir">${tocando === x.k ? "■" : "▶"}</button>` : ""}<button type="button" class="music" data-rm="${i}" title="Tirar da playlist">✕</button></div>`; }).join("")}
-        <div class="musvol"><div class="l"><span>Volume</span><span id="musVv">${Math.round(musCfg.vol)}%</span></div><input type="range" min="0" max="100" step="1" value="${Math.round(musCfg.vol)}" id="musVr" aria-label="Volume"></div>
-        <p class="musdica">No leitor, toque na bolinha ao lado do capítulo para trocar de música. Depois da última, ela fica sem música; toque de novo para voltar à 1.</p>`;
+          if (!x) return `<div class="gvrow m2vz"><span class="m2n v">${i + 1}</span><span class="tx">Vazio</span><button type="button" class="m2add" data-add>+ Adicionar</button>${fantasma}</div>`;
+          const e = est[i], pl = playlistDe(x.k), toca = tocando === x.k;
+          const botoes = `${e === "ok" ? `<button type="button" class="m2ib" data-ouvir="${i}" title="${toca ? "Parar" : "Ouvir"}">${toca ? STOP_SVG : PLAY_SVG}</button>` : ""}<button type="button" class="m2ib" data-rm="${i}" title="Tirar da lista">✕</button>`;
+          if (pl) {
+            const sv = salvas[pl.id] || [];
+            return `<div class="gvrow m2pl${aberta[pl.id] ? " aberto" : ""}" data-pl="${pl.id}" data-i="${i}"><span class="m2n pr">${i + 1}</span><span class="tx">${esc(pl.n)}<small>${e === "erro" ? `<span class="ruim">Não baixou.</span> <button type="button" class="m2re" data-re="${i}">Tentar de novo</button>` : `${pl.m.length} músicas · toque para ver a lista`}</small></span>${botoes}${chv}</div>
+              <div class="m2sub${aberta[pl.id] ? " on" : ""}">${pl.m.map((id, k) => { const m = musicaDe(id); return `<div><span><b>${k + 1}.</b>${esc(m ? m.n : id)}</span><em class="${sv[k] ? "ok" : ""}">${sv[k] ? "Baixada" : "Baixa quando tocar"}</em></div>`; }).join("")}</div>`;
+          }
+          return `<div class="gvrow${e === "erro" ? " m2tenta" : ""}" data-i="${i}"><span class="m2n">${i + 1}</span><span class="tx">${esc(x.n)}${sub(x, e)}</span>${botoes}${fantasma}</div>`;
+        }).join("")}</div>`;
       corpo.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { pararPrevia(); tocando = ""; abrirFilho(openCatMusica); });
-      corpo.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+      corpo.querySelectorAll("[data-rm]").forEach(b => b.onclick = (ev) => {
+        ev.stopPropagation();
         const x = lista[+b.dataset.rm]; if (!x) return;
         pararPrevia(); tocando = "";
         musCfg.lista = lista.filter((_, i) => i !== +b.dataset.rm); salvarMusica();
-        if (!musicaDe(x.k)) apagarGuardada(x.k);   // música própria: some do aparelho também
+        if (!musicaDe(x.k) && !playlistDe(x.k)) apagarGuardada(x.k);   // música própria: some do aparelho também
         pinta();
       });
-      corpo.querySelectorAll("[data-ouvir]").forEach(b => b.onclick = async () => {
+      corpo.querySelectorAll("[data-ouvir]").forEach(b => b.onclick = async (ev) => {
+        ev.stopPropagation();
         const x = lista[+b.dataset.ouvir]; if (!x) return;
         if (tocando === x.k) { pararPrevia(); tocando = ""; return pinta(); }
+        const pl = playlistDe(x.k), k = pl ? primeiraDe(pl) : x.k;
         tocando = x.k; pinta();
-        if (!(await ouvirPrevia(x.k, musCfg.vol, () => { tocando = ""; if (corpo.isConnected) pinta(); }))) { tocando = ""; toast("Não consegui tocar essa música."); pinta(); }
+        if (!(await ouvirPrevia(k, musCfg.vol, () => { tocando = ""; if (corpo.isConnected) pinta(); }))) { tocando = ""; toast("Não consegui tocar essa música."); pinta(); }
       });
-      corpo.querySelectorAll(".muslot.tenta").forEach(el => el.onclick = (ev) => { if (ev.target.closest("[data-rm]")) return; const x = lista[+el.dataset.i]; if (x) { delete musErro[x.k]; baixarFaltando(); pinta(); } });
-      const vr = corpo.querySelector("#musVr"); let vt = null;
-      vr.oninput = () => { musCfg.vol = +vr.value; corpo.querySelector("#musVv").textContent = vr.value + "%"; volumeMusica(musCfg.vol); clearTimeout(vt); vt = setTimeout(salvarMusica, 600); };
+      corpo.querySelectorAll("[data-pl]").forEach(el => el.onclick = (ev) => { if (ev.target.closest("button")) return; aberta[el.dataset.pl] = !aberta[el.dataset.pl]; el.classList.toggle("aberto"); const sb = el.nextElementSibling; if (sb) sb.classList.toggle("on"); });
+      corpo.querySelectorAll("[data-re]").forEach(bt => bt.onclick = (ev) => { ev.stopPropagation(); const pl = playlistDe((lista[+bt.dataset.re] || {}).k); if (pl) { delete musErro[primeiraDe(pl)]; baixarFaltando(); pinta(); } });
+      corpo.querySelectorAll(".m2tenta").forEach(el => el.onclick = (ev) => { if (ev.target.closest("[data-rm]")) return; const x = lista[+el.dataset.i]; if (x) { delete musErro[x.k]; baixarFaltando(); pinta(); } });
       if (est.includes("baixando")) baixarFaltando();
     };
-    // baixa as músicas do catálogo que estão na playlist mas ainda não estão neste aparelho
+    // baixa o que falta neste aparelho: a música sozinha inteira; da playlist, só a 1ª (as outras baixam ao tocar)
     const baixarFaltando = () => (musCfg.lista || []).forEach(x => {
-      if (!musicaDe(x.k) || musErro[x.k]) return;
-      baixarMusica(x.k).then(() => { if (corpo.isConnected) pinta(); }, (e) => { musErro[x.k] = String((e && e.message) || "sem internet"); if (corpo.isConnected) pinta(); });
+      const pl = playlistDe(x.k), k = pl ? primeiraDe(pl) : x.k;
+      if (!musicaDe(k) || musErro[k]) return;
+      baixarMusica(k).then(() => { if (corpo.isConnected) pinta(); }, (e) => { musErro[k] = String((e && e.message) || "sem internet"); if (corpo.isConnected) pinta(); });
     });
     pinta();
-    return () => pararPrevia();
+    const parar = rodarAnimMusica(root);
+    return () => { pararPrevia(); parar(); };
   });
 }
 function openCatMusica() {
   openModal(`
     <div class="mhead"><h2>Escolher música</h2><button type="button" class="icon-btn" data-x aria-label="Fechar">✕</button></div>
-    <div class="mbody mus"><div class="musc"></div><input type="file" accept="audio/*" id="musArq" hidden></div>`, (root) => {
+    <div class="mbody m2"><div class="musc"></div><input type="file" accept="audio/*" id="musArq" hidden></div>`, (root) => {
     root.querySelectorAll("[data-x]").forEach(b => b.onclick = closeModal);
     const corpo = root.querySelector(".musc"); let tocando = "";
     const cheia = () => (musCfg.lista || []).length >= 5;
     const pinta = () => {
       const tem = new Set((musCfg.lista || []).map(x => x.k));
-      corpo.innerHTML = `${cheia() ? `<p class="musdica">Sua playlist já tem 5 músicas. Tire uma para escolher outra.</p>` : ""}
-        ${CLIMAS.map(c => `<div class="musec">${esc(c)}</div>${MUSICAS.filter(m => m.c === c).map(m => `<div class="muscat"><button type="button" class="music" data-ouvir="${m.id}" title="Ouvir">${tocando === m.id ? "■" : "▶"}</button><span class="mustx"><b>${esc(m.n)}</b><small>${esc(m.a)}</small></span><button type="button" class="musesc" data-esc="${m.id}" ${tem.has(m.id) || cheia() ? "disabled" : ""}>${tem.has(m.id) ? "Na playlist" : "Escolher"}</button></div>`).join("")}`).join("")}
-        <button type="button" class="muspropria" id="musProp" ${cheia() ? "disabled" : ""}>Escolher uma música do aparelho</button>
-        <p class="musdica">A música do aparelho fica só neste aparelho. As do catálogo aparecem em todos os seus aparelhos.</p>`;
+      const linha = (k, ouvir, t, sm) => `<div class="gvrow"><button type="button" class="m2ib" data-ouvir="${esc(ouvir)}" data-k="${esc(k)}" title="${tocando === k ? "Parar" : "Ouvir"}">${tocando === k ? STOP_SVG : PLAY_SVG}</button><span class="tx">${esc(t)}<small>${esc(sm)}</small></span>${tem.has(k) ? `<span class="m2feita">✓ Escolhida</span>` : `<button type="button" class="m2esc" data-esc="${esc(k)}" ${cheia() ? "disabled" : ""}>Escolher</button>`}</div>`;
+      corpo.innerHTML = `${cheia() ? `<p class="m2dica">Sua lista já tem 5. Tire uma para escolher outra.</p>` : ""}
+        <div class="gvsec"><div class="gvtag"><span>PLAYLISTS PRONTAS</span></div>${PLAYLISTS.map(p => linha("pl:" + p.id, p.m[0], p.n, `${p.m.length} músicas · ${p.d}`)).join("")}</div>
+        ${CLIMAS.map(c => `<div class="gvsec"><div class="gvtag"><span>${esc(c.toUpperCase())}</span></div>${MUSICAS.filter(m => m.c === c && !m.pl).map(m => linha(m.id, m.id, m.n, m.a)).join("")}</div>`).join("")}
+        <div class="gvsec"><div class="gvtag"><span>DO SEU APARELHO</span></div><button type="button" class="gvrow" id="musProp" ${cheia() ? "disabled" : ""}><span class="tx">Escolher uma música do aparelho<small>Fica só neste aparelho</small></span><span class="gvch" aria-hidden="true"></span></button></div>`;
       corpo.querySelectorAll("[data-ouvir]").forEach(b => b.onclick = async () => {
-        const id = b.dataset.ouvir;
-        if (tocando === id) { pararPrevia(); tocando = ""; return pinta(); }
-        tocando = id; pinta();
+        const k = b.dataset.k, id = b.dataset.ouvir;
+        if (tocando === k) { pararPrevia(); tocando = ""; return pinta(); }
+        tocando = k; pinta();
         if (!(await ouvirPrevia(id, musCfg.vol, () => { tocando = ""; if (corpo.isConnected) pinta(); }))) { tocando = ""; if (corpo.isConnected) { toast("Essa música ainda não está disponível."); pinta(); } }
       });
       corpo.querySelectorAll("[data-esc]").forEach(b => b.onclick = () => {
-        const m = musicaDe(b.dataset.esc); if (!m || cheia()) return;
+        if (cheia()) return;
+        const k = b.dataset.esc, pl = playlistDe(k), m = pl ? null : musicaDe(k); if (!pl && !m) return;
         pararPrevia();
-        musCfg.lista = [...(musCfg.lista || []), { k: m.id, n: m.n, c: m.c }]; salvarMusica();
-        baixarMusica(m.id).catch((e) => { musErro[m.id] = String((e && e.message) || "sem internet"); });
+        musCfg.lista = [...(musCfg.lista || []), pl ? { k, n: pl.n, c: "Playlist" } : { k: m.id, n: m.n, c: m.c }]; salvarMusica();
+        const kb = pl ? primeiraDe(pl) : m.id;
+        baixarMusica(kb).catch((e) => { musErro[kb] = String((e && e.message) || "sem internet"); });
         voltarModal();
       });
       const arq = root.querySelector("#musArq");
-      corpo.querySelector("#musProp").onclick = () => { pararPrevia(); arq.value = ""; arq.click(); };
+      corpo.querySelector("#musProp").onclick = () => { if (cheia()) return; pararPrevia(); arq.value = ""; arq.click(); };
       arq.onchange = async () => {
         const f = arq.files && arq.files[0]; if (!f || cheia()) return;
         if (f.size > 60 * 1024 * 1024) { toast("Essa música é grande demais (máximo 60 MB)."); return; }
@@ -2602,24 +2656,45 @@ function openCatMusica() {
     return () => pararPrevia();
   });
 }
-// a bolinha da música no leitor: 1 → 2 → … → sem música → 1. Só passa pelas músicas que este aparelho pode tocar.
+// o botão da música no leitor: 1 → 2 → … → sem música → 1. Só passa pelo que este aparelho pode tocar.
+// Playlist: toca na ordem da lista, uma atrás da outra; o ⏭ pula para a próxima; depois da última volta à 1ª.
+// Cada música da playlist baixa quando vai tocar, e a seguinte já vai baixando enquanto a atual toca.
 async function montarMusicaLeitor(bar, st) {
   const lista = (musCfg.lista || []).slice(0, 5); if (!lista.length) return;
-  const pode = await Promise.all(lista.map(async x => !!musicaDe(x.k) || !!(await guardada(x.k))));
+  const pode = await Promise.all(lista.map(async x => { const pl = playlistDe(x.k); if (pl) return true; return !!musicaDe(x.k) || !!(await guardada(x.k)); }));
   if (leitorAberto !== st || !bar.isConnected) return;
   const ordem = lista.map((_, i) => i + 1).filter(n => pode[n - 1]);
   if (!ordem.length) return;
-  let atual = 0;   // REGRA: todo capítulo abre com a música desligada; o primeiro toque vai para o 1
+  let atual = 0, faixa = 0;   // REGRA: todo capítulo abre com a música desligada; o primeiro toque vai para o 1
   const b = document.createElement("button"); b.type = "button"; b.className = "lmus";
-  const cap = bar.querySelector(".lcap"); if (cap) cap.after(b); else bar.appendChild(b);
+  const px = document.createElement("button"); px.type = "button"; px.className = "lprox"; px.hidden = true; px.title = "Próxima música da playlist"; px.innerHTML = PROX_SVG;
+  const cap = bar.querySelector(".lcap"); if (cap) { cap.after(b); b.after(px); } else { bar.appendChild(b); bar.appendChild(px); }
   const sm = bar.querySelector(".ltit small"), orig = sm ? sm.textContent : "";
   const nome = (t) => { if (!sm) return; sm.textContent = t; clearTimeout(sm._mt); sm._mt = setTimeout(() => { if (sm.isConnected) sm.textContent = orig; }, 2000); };
-  const pinta = () => { b.classList.toggle("toca", !!atual); b.innerHTML = atual ? String(atual) : MUDO_SVG; b.title = atual ? "Música " + atual + " · toque para trocar" : "Sem música · toque para ligar"; };
+  const plAtual = () => atual ? playlistDe(lista[atual - 1].k) : null;
+  const pinta = () => { b.classList.toggle("toca", !!atual); b.classList.toggle("pl", !!plAtual()); b.innerHTML = atual ? NOTA_SVG + String(atual) : MUDO_SVG; b.title = atual ? "Música " + atual + " · toque para trocar" : "Sem música · toque para ligar"; px.hidden = !plAtual(); };
   let vez = 0;
+  const tocaFaixa = async (pl, mostrar, tentativas = 0) => {
+    const eu = vez, id = pl.m[faixa % pl.m.length], m = musicaDe(id);
+    if (mostrar) nome(`♪ ${atual} · ${pl.n} · ${m ? m.n : ""}`);
+    if (!(await guardada(id))) {
+      try { await baixarMusica(id); } catch (e) {
+        if (eu !== vez) return;
+        // sem internet: pula para a próxima que já está no aparelho
+        if (tentativas < pl.m.length - 1) { faixa = (faixa + 1) % pl.m.length; return tocaFaixa(pl, false, tentativas + 1); }
+        nome("Sem internet para baixar a playlist"); return;
+      }
+    }
+    if (eu !== vez || leitorAberto !== st) return;
+    const ok = await tocarGuardada(id, musCfg.vol, false, () => { if (eu !== vez || leitorAberto !== st) return; faixa = (faixa + 1) % pl.m.length; vez++; tocaFaixa(pl, true); });
+    if (!ok) nome(`Não consegui tocar ${m ? m.n : "a música"}`);
+    const prox = pl.m[(faixa + 1) % pl.m.length]; guardada(prox).then(g => { if (!g) baixarMusica(prox).catch(() => {}); });
+  };
   const toca = async (mostrar) => {
     const eu = ++vez;
     if (!atual) { pararMusica(); if (mostrar) nome("Sem música"); return; }
-    const x = lista[atual - 1];
+    const x = lista[atual - 1], pl = playlistDe(x.k);
+    if (pl) { faixa = 0; return tocaFaixa(pl, mostrar); }
     if (mostrar) nome(`♪ ${atual} · ${x.n}`);
     if (!(await guardada(x.k))) {
       try { nome(`Baixando ${x.n}…`); await baixarMusica(x.k); } catch (e) { if (eu === vez) nome(`Não deu para baixar ${x.n}`); return; }
@@ -2629,6 +2704,7 @@ async function montarMusicaLeitor(bar, st) {
     if (!(await tocarGuardada(x.k, musCfg.vol))) nome(`Não consegui tocar ${x.n}`);
   };
   b.onclick = () => { const p = ordem.indexOf(atual); atual = !atual ? ordem[0] : (p >= ordem.length - 1 ? 0 : ordem[p + 1]); pinta(); toca(true); };
+  px.onclick = () => { const pl = plAtual(); if (!pl) return; faixa = (faixa + 1) % pl.m.length; vez++; tocaFaixa(pl, true); };
   pinta();
 }
 // ---------- Novidades ----------
