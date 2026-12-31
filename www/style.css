@@ -1975,5 +1975,5 @@ div.vtrow{cursor:default}
 
 /* v1.177: Aparência cresce no PC (mesmo layout, tudo 1,7x maior que as janelas pequenas) */
 @media (min-width:1100px){
-  #modal:not(.wide):has(> .mbody.ap2){zoom:2.2;max-height:calc((100vh - 40px) / 2.2 / var(--z,1))}
+  #modal:not(.wide):not(.gaveta):has(> .mbody.ap2){zoom:2.2;max-height:calc((100vh - 40px) / 2.2 / var(--z,1))}
 }
