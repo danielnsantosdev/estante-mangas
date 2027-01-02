@@ -1,0 +1,132 @@
+{
+  "quando": "2027-01-02T02:12:19.925Z",
+  "inicio": {
+    "status": 403,
+    "final": "https://www.nexusmangas.com/",
+    "tipo": "text/html; charset=UTF-8",
+    "tam": 5291,
+    "titulo": "Just a moment...",
+    "bloqueio": true
+  },
+  "inicioHtml": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"content-security-policy\" content=\"default-src &#39;none&#39;; script-src &#39;nonce-m4yr5mmXUmZKlM9HeVqEmr&#39; &#39;unsafe-eval&#39; https://challenges.cloudflare.com; script-src-attr &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src &#39;self&#39; https://challenges.cloudflare.com; connect-src &#39;self&#39; https://challenges.cloudflare.com; frame-src &#39;self&#39; https://challenges.cloudflare.com blob:; child-src &#39;self&#39; https://challenges.cloudflare.com blob:; worker-src blob:; form-action http: https:; base-uri &#39;self&#39;\"><meta http-equiv=\"refresh\" content=\"360\"></head><body><div class=\"main-wrapper\" role=\"main\"><div class=\"main-content\"><noscript><div class=\"h2\"><span id=\"challenge-error-text\">Enable JavaScript and cookies to continue</span></div></noscript></div></div><script nonce=\"m4yr5mmXUmZKlM9HeVqEmr\">(function(){window._cf_chl_opt = {cFPWv: 'g',cH: 'CvSTZ7WNHTAS54yC06XL961qcnIRTNfC6R_7sQXCdDEoWc9Xlwl0z8cqL4YF3vtYI0kPqRjysjPQjv_ALdjnkHelGaauzE7RQ-yLo7QgZ69zQKr4v_lG7MqUml8wliQsWA',cITimeS: '1798855941',cN: 'm4yr5mmXUmZKlM9HeVqEmr',cRay: 'a7363d019b416589',cTplC:0,cTplO:0,cTplV:5,cType: 'managed',cUPMDTk:\"/?__cf_chl_tk=CooCaEfw8AQcDX7AvLioPXFUy4z7L-YY5VIkYk6WHQBprgjHVOGJd8rOQSz99dCi9ueF5iGAUB9yX42fGUHEB3XRfde8-QOlypJq5PnT-UQhXh2Z7A3H5Kt5QRqpo2142keLVLT0PWTc6qi0VcAhgi_G7cv_EVwdGw\",cvId: '3',cZone: 'www.nexusmangas.com',fa:\"/?__cf_chl_f_tk=CooCaEfw8AQcDX7AvLioPXFUy4z7L-YY5VIkYk6WHQBprgjHVOGJd8rOQSz99dCi9ueF5iGAUB9yX42fGUHEB3XRfde8-QOlypJq5PnT-UQhXh2Z7A3H5Kt5QRqpo2142keLVLT0PWTc6qi0VcAhgi_G7cv_EVwdGw\",md: 'CjxKUYKs2-Zg6aqWX3-VnrUuL2g7N6gxoDXg6MuD3JCgaX-rzyw3-sg2i0odJYxxYNKen32-g6JvCP-CMyQ_WepE3_ESVpc2eUKNHjFCtGTPrhtAEr2RDXBgEVYyfyxAgu9fMtqVg71UyUuN9AKRZzuaj2awZfPX1K9OsmI22mFbRG3e_kGXY6Bf6PHt8p7E2Z8tkMW8EEjjpoGlGvmb9rh_dJGSGlbex7O6CuxrhjSpuUP6WrB3sz7WoVmrja0yh_9vgJiwcqgyhCA5LHH6_GH0RVHjK_WDWNE7-vHtLnfUNBkQGz4lBoyqQeteZLjBu0KrOd0mBVFnrUHkY3-zQEXrU0wSiU2txMlPVae5RUPDSahvLSBLSoTO00VfLPo_NYEZgXpeIj2vnztwbdT65pJwZE5EKjYUt-c0Ix5h3R45f1OvmLImLscwQx7koEDXoGgL_WfaZVaIRrK60QTzwCbvL22JInCNCklAr8cB4eK3cMpZ3oIpfRHYUDUigZr3KB4-O8KCKttf-2oHWTaxWxCerhQkmhx1-rSfwtM7pgeTBNqDh-yL',mdrd: 'ClV8gfx7oKEKekH-VipOF4L1Ba9ymi1PuqHgzp5_YPAcT93qe3MZ3Bj1xINB6j2_2QSO7wR8IgZ3kOeFepvOXFEuT3Hf-ruOo1MhssdZh5nHwNvkf-WMkZYF3Zmb60Whh4pZfSsW2DlKPdmVIelucolL-y8hJKX8ilgvDacyN7rUeh7Wf7ZX5UEZvYuLEo5ePpM3my3_O5MPuxtoI92ShvxjJL6pxRrT9JyKoLz5E8YNuOEKtTK-7lKCheAzKvCfKnfXXRiho6-7fLPT9y_6wxH8qVTN99STVzkZ6LDbzT55yEuZ1F-jCCFcyS-SEbGysZCpt4J7Ytstm-ub47JzlzBhZzkXLuOUsZnc1JHL-qgKFM1mkb1oZbna2ex0SfijsqYEPYtVNkui1VipkqEHzDwRk-bkcA6NIP0Fei1Q15XyAkmWdx76bwgyZt1a4uaj0mt4MRnYdWGgQnllM1u_Qdqc6K8q7lSdjv4pgMinoF-zAsDEc6kZ1b5GlkFumuOXfXDmAF8NKs8cB2XWzvtTmDr50v1TlnVScB9kVkbgVbDXYlsrDUoysc3rfX5UWDZM1ajJLwe_dSAnClReboMnWv763gjv-MIVCCLL6rqlOkbolqiZi0UN',};var a = document.createElement('script');a.nonce = 'm4yr5mmXUmZKlM9HeVqEmr';a.src = '/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1?ray=a7363d019b416589';window._cf_chl_opt.cOgUHash = location.hash === '' && location.href.indexOf('#') !== -1 ? '#' : location.hash;window._cf_chl_opt.cOgUQuery = location.search === '' && location.href.slice(0, location.href.length - window._cf_chl_opt.cOgUHash.length).indexOf('?') !== -1 ? '?' : location.search;if (window.history && window.history.replaceState) {var ogU = location.pathname + window._cf_chl_opt.cOgUQuery + window._cf_chl_opt.cOgUHash;history.replaceState(null, null,\"/?__cf_chl_rt_tk=CooCaEfw8AQcDX7AvLioPXFUy4z7L-YY5VIkYk6WHQBprgjHVOGJd8rOQSz99dCi9ueF5iGAUB9yX42fGUHEB3XRfde8-QOlypJq5PnT-UQhXh2Z7A3H5Kt5QRqpo2142keLVLT0PWTc6qi0VcAhgi_G7cv_EVwdGw\"+ window._cf_chl_opt.cOgUHash);a.onload = function() {history.replaceState(null, null, ogU);}}document.getElementsByTagName('head')[0].appendChild(a);}());</script></body></html>",
+  "antigoNexusToons": {
+    "status": 403,
+    "final": "https://nexustoons.com/",
+    "tipo": "text/html; charset=UTF-8",
+    "tam": 4917,
+    "titulo": "Attention Required! | Cloudflare",
+    "bloqueio": true
+  },
+  "obra": {
+    "status": 403,
+    "final": "https://www.nexusmangas.com/obra/um-mago-retornado-tem-que-ser-especial",
+    "tipo": "text/html; charset=UTF-8",
+    "tam": 5483,
+    "titulo": "Just a moment...",
+    "bloqueio": true
+  },
+  "obraHtml": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"content-security-policy\" content=\"default-src &#39;none&#39;; script-src &#39;nonce-rCVMSHuSs8GXYnvPs8rB2E&#39; &#39;unsafe-eval&#39; https://challenges.cloudflare.com; script-src-attr &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src &#39;self&#39; https://challenges.cloudflare.com; connect-src &#39;self&#39; https://challenges.cloudflare.com; frame-src &#39;self&#39; https://challenges.cloudflare.com blob:; child-src &#39;self&#39; https://challenges.cloudflare.com blob:; worker-src blob:; form-action http: https:; base-uri &#39;self&#39;\"><meta http-equiv=\"refresh\" content=\"360\"></head><body><div class=\"main-wrapper\" role=\"main\"><div class=\"main-content\"><noscript><div class=\"h2\"><span id=\"challenge-error-text\">Enable JavaScript and cookies to continue</span></div></noscript></div></div><script nonce=\"rCVMSHuSs8GXYnvPs8rB2E\">(function(){window._cf_chl_opt = {cFPWv: 'g',cH: 'CoK9Kpyt8UROM5rkI24XMQ1YQIt7nHgRYcLQQYX33eRVKZPIHeCDjGw_NxGvRF0rSrWZv9TNevX27879GM1cISh3gPlv-_VPxZjMK-qC3nJfHdr2KFfrVMuq6Orpe_9Oow',cITimeS: '1798855943',cN: 'rCVMSHuSs8GXYnvPs8rB2E',cRay: 'a7363d117a35e06b',cTplC:0,cTplO:0,cTplV:5,cType: 'managed',cUPMDTk:\"/obra/um-mago-retornado-tem-que-ser-especial?__cf_chl_tk=Cst2CDdBuFvnCSIIsnk6Sf-Y9vPI5b7CGeOLe5VUGBu9sXgOW3SpGUU7o4n63Kdh1MPJIO3voiJalYKsiG-q74tvUQfS0khrEPmGVKoNueg5hPPKfrxrcM9hcw3Xd91OwTrNdKwvHv0RV9jvXhYQlbfxumNI4Qx7iw\",cvId: '3',cZone: 'www.nexusmangas.com',fa:\"/obra/um-mago-retornado-tem-que-ser-especial?__cf_chl_f_tk=Cst2CDdBuFvnCSIIsnk6Sf-Y9vPI5b7CGeOLe5VUGBu9sXgOW3SpGUU7o4n63Kdh1MPJIO3voiJalYKsiG-q74tvUQfS0khrEPmGVKoNueg5hPPKfrxrcM9hcw3Xd91OwTrNdKwvHv0RV9jvXhYQlbfxumNI4Qx7iw\",md: 'Ci5jAx24YkscgHR0mZ8u2aqbjMR6gLIzh_EH1X2lzRP6XopnvZFlVyh_bJGQU4vSfOdnTMWpXRhG41z8GcDKh7MXJXFh7qfN5eHEnOEY7byt8Kpp7v6OPBNyJEWj5XbFL3asgUaR8t_cSADlnVA0RdynJSSnXYdFZhg5dlqFZwNxEmMnw6eT7vPLP-05S3_dD_P8_UE68gVd5rGvf8H_s7J4vkRg0PQ3s5F1SyP2UC4lz1XfDS1mXb-KDWoKTfpI-9Ph_djnDhvCNfoBsrDnNmZhhHXQXok9boO3VIQ3ztTp2OzO8VFfPjc4OfGbAARDiiHVsdS6s97GhcmKczGBPerH4yyOP9aa34JUoLdXKD7_E3WKHE3e6i3L0Rrif2pYgcjlFVsbIbrAgFHQYLuXes-xrdfJ_q3gF9btROu9hyvOEqzpLt45ttf-MXQhNZg6OZcorJS7v8AYoNfl5BWdBEyZT-js4vatDaPw8aeM4kP7N7aCvg1xwqknA0B9OvsA6Um4Cu_76XwVY8zaj1gG7u4LRb_pQX3GXBCW8RKAEYt8YBLbegk8kcCPpiiSfq-LKn-Xyss4gKRjPB0NwAi_vUWm9_sogmpD9-LJRTmAuG5XjxiuZ3wU',mdrd: 'CqEXP6AzHY-xAFR1ssY9vXRRJlr5uBmnwyf1n6gqEVp7RCQUk0fb4eilwv-Wa4d424f6PXNagxxuCIQOFNZfaihVM-LhZsnQxKpHSjbqlzTlbSA76eSaAmp2YR4vqD5Up_M-S4GTz-VWpDMPhh7_TKuUx11c9WF8LlBsv9e_VbMcYguNRtM7g19CMYV5BvQKm-zDQOMbUJiM7B75d7QIBqIyLAdnyNLMAa83Wp3vNhNaSsvVc1fm_uZhRTmVtJuSFq7m-8-Wp5OeT5I_eDfr_jOBeS_RDLFEhQzY5eLS45osWYsdWckUb1TgD2dx1ZOSDdcYqmR_F1imz4mN0d05LzkO8W3x8J1jPg1s6FFNj36pNfHnbEb7dPK2-7TWIKfIkPe03nxOSEEsV1GzU1aK6dyC3StSM0ZiZSMixIBXIo0AsXvj1z1BlDMiRqaCx6sph60x4U_loO4LzLMOAd5rEJ6IthXrVViVXMLlT-ZKcCH7amf6l1_fLVB3RVzIfeyr38ZeIVENDmwffPn4syuYENbCnHeW9k-HYWaNwioeItoNalvr9j34W0C269py70jgbhHYgO_MY_jvXQHGf0i5nQNetbUeOxMaYECiYXvIVks47o2UhOg',};var a = document.createElement('script');a.nonce = 'rCVMSHuSs8GXYnvPs8rB2E';a.src = '/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1?ray=a7363d117a35e06b';window._cf_chl_opt.cOgUHash = location.hash === '' && location.href.indexOf('#') !== -1 ? '#' : location.hash;window._cf_chl_opt.cOgUQuery = location.search === '' && location.href.slice(0, location.href.length - window._cf_chl_opt.cOgUHash.length).indexOf('?') !== -1 ? '?' : location.search;if (window.history && window.history.replaceState) {var ogU = location.pathname + window._cf_chl_opt.cOgUQuery + window._cf_chl_opt.cOgUHash;history.replaceState(null, null,\"/obra/um-mago-retornado-tem-que-ser-especial?__cf_chl_rt_tk=Cst2CDdBuFvnCSIIsnk6Sf-Y9vPI5b7CGeOLe5VUGBu9sXgOW3SpGUU7o4n63Kdh1MPJIO3voiJalYKsiG-q74tvUQfS0khrEPmGVKoNueg5hPPKfrxrcM9hcw3Xd91OwTrNdKwvHv0RV9jvXhYQlbfxumNI4Qx7iw\"+ window._cf_chl_opt.cOgUHash);a.onload = function() {history.replaceState(null, null, ogU);}}document.getElementsByTagName('head')[0].appendChild(a);}());</script></body></html>",
+  "cap1": {
+    "status": 403,
+    "final": "https://www.nexusmangas.com/capitulo/um-mago-retornado-tem-que-ser-especial/1",
+    "tipo": "text/html; charset=UTF-8",
+    "tam": 5501,
+    "titulo": "Just a moment...",
+    "bloqueio": true
+  },
+  "cap1Html": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"content-security-policy\" content=\"default-src &#39;none&#39;; script-src &#39;nonce-c5lEzFYCSTIpt8KhBsQPfb&#39; &#39;unsafe-eval&#39; https://challenges.cloudflare.com; script-src-attr &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src &#39;self&#39; https://challenges.cloudflare.com; connect-src &#39;self&#39; https://challenges.cloudflare.com; frame-src &#39;self&#39; https://challenges.cloudflare.com blob:; child-src &#39;self&#39; https://challenges.cloudflare.com blob:; worker-src blob:; form-action http: https:; base-uri &#39;self&#39;\"><meta http-equiv=\"refresh\" content=\"360\"></head><body><div class=\"main-wrapper\" role=\"main\"><div class=\"main-content\"><noscript><div class=\"h2\"><span id=\"challenge-error-text\">Enable JavaScript and cookies to continue</span></div></noscript></div></div><script nonce=\"c5lEzFYCSTIpt8KhBsQPfb\">(function(){window._cf_chl_opt = {cFPWv: 'g',cH: 'Cqc_mXkXkrBYc0lTG6K4gOiNG9GYhwykeTuzyYJ94SK4Q8wnoooHD32d98AQ7nbY1Wr8l2ctqCVT4f4KjmXfwiCr8daClEYKaPLXzKliBtJJOgZI-OEdk4H7Sv2jerCr2A',cITimeS: '1798855945',cN: 'c5lEzFYCSTIpt8KhBsQPfb',cRay: 'a7363d192d720800',cTplC:0,cTplO:0,cTplV:5,cType: 'managed',cUPMDTk:\"/capitulo/um-mago-retornado-tem-que-ser-especial/1?__cf_chl_tk=Cr5AFkhYK9MC2qIA8nz8usqaPWGIr-3J2YFN839uLZIn8P0S75DXRpL69cSlQveiOwFgreaSZnnqqoGH7i6-ccUUtHCYpz-2w_Evv6fzAs6MMMnf-req-_F0c9Grs2189NEmwhBa9NXb4-MyAKNs-rHaapI4LYRtQQ\",cvId: '3',cZone: 'www.nexusmangas.com',fa:\"/capitulo/um-mago-retornado-tem-que-ser-especial/1?__cf_chl_f_tk=Cr5AFkhYK9MC2qIA8nz8usqaPWGIr-3J2YFN839uLZIn8P0S75DXRpL69cSlQveiOwFgreaSZnnqqoGH7i6-ccUUtHCYpz-2w_Evv6fzAs6MMMnf-req-_F0c9Grs2189NEmwhBa9NXb4-MyAKNs-rHaapI4LYRtQQ\",md: 'Cjf5nDxwKIEtrOPtymfYeq9N5mmJRjeDrVc6s2iNihU8IQ_BrIZAh80DomEoooo-hzKdih3r7mXOPv5Gc8H0MCR8-V80TfI4rsqM7IETx8W_yHyAWNKuKL0khCnq44OPlVW2_Zdb3hEVTAsqMAo4M0V2UeYrUmneHBKEEgGAYuay3QXuBrpqHDcbC5K2OIzc9M-a8vB_EAFdKjGeXlmKSQ6ml3FkMK2NA8OUvf8XT-XvjjwA3uko6ujUIvGmopqt3yYPVrBrj2AzIRZy495EfOOIgdCptyiOpqSuta7UT0XPgHJzw_T4FVZ3wChIDuaif0YqSKQIIcF7oTLrCdF_W5AxtDIAJ7kjeKWuo-2rW0Ota0RhURyH8ZkXOaaeFIdteBowwbdUCmi5Kt_oXxaHIFM3Az7oe7s-yjy25czS6J-_bnC9_9Fp2dhH9DIUIz__ksta2q5f6N9m1wwsGmiafILuv0DPFbxgTT7zjEj9TitQbKTQ9Z-CFNPiZSM63KtcOjHBQQZmRBo5rKLCIJdXXi5brBGgCkcp027LCiCsSp-1NeYzUEuiBbVSg0BLnbetO-ecq0zhwFBiGxCkeBcPgcQ3jT0JAe63VYXttqTGsbGE6Xr2xfSs',mdrd: 'CvLGER4R_DWktCyTSHTWOjGlfpMrS7W1PXgMYx7KjicRa-NmIuDUJhnDFSgDJIFsGH8AZQoefWmhiUVSmtNhBXDKj4sXpgE55PnYgbFN8zLiJAvWbYfztv90xettIyP6y9Lu-NBqRE_tjtW699UgLKL6BtEK7NajfVbcZAsChHRl-1H8Y4BSRxWO0ycBaapcWcxxaFlRnLJtHG9DcXSCbpWxA5ndd6ODSpj-pFqeNzqBsBHAd94uPpbL6oGbqLvw68-LNdIbiNql8aTmzQRnL43rThmio-2KE_4WTpuTsyt8mTIhUoZvsd5OaaOr9UNiWE7sGbZyIlIjEl5swr8c8qD_Chd_ol6ris7SxE84m1rCogzlcY0n9cIAHLDGTcMByWCHQR-0D0EZsB-aCFlZsCJ_3IjQzQDTruZgZdklQeHLgPY7V1aszarpXYQsmeB_GIG37h2__k0kYNdxFflH9wEYOFsHQSiuUfnj9sSZyLH15Y3FEdJksJypEWwXzvjrAeDmrJe2bZ2nvnK6ol5FYfiPZFCccHXTmqsrqnH2XZupdtBw9Q42-CQGo9ecqp1VFjkq5gSpOv3Rpmki9GcpB-diuVhV5HsTvqs0NWE_okVFUjYZcm4',};var a = document.createElement('script');a.nonce = 'c5lEzFYCSTIpt8KhBsQPfb';a.src = '/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1?ray=a7363d192d720800';window._cf_chl_opt.cOgUHash = location.hash === '' && location.href.indexOf('#') !== -1 ? '#' : location.hash;window._cf_chl_opt.cOgUQuery = location.search === '' && location.href.slice(0, location.href.length - window._cf_chl_opt.cOgUHash.length).indexOf('?') !== -1 ? '?' : location.search;if (window.history && window.history.replaceState) {var ogU = location.pathname + window._cf_chl_opt.cOgUQuery + window._cf_chl_opt.cOgUHash;history.replaceState(null, null,\"/capitulo/um-mago-retornado-tem-que-ser-especial/1?__cf_chl_rt_tk=Cr5AFkhYK9MC2qIA8nz8usqaPWGIr-3J2YFN839uLZIn8P0S75DXRpL69cSlQveiOwFgreaSZnnqqoGH7i6-ccUUtHCYpz-2w_Evv6fzAs6MMMnf-req-_F0c9Grs2189NEmwhBa9NXb4-MyAKNs-rHaapI4LYRtQQ\"+ window._cf_chl_opt.cOgUHash);a.onload = function() {history.replaceState(null, null, ogU);}}document.getElementsByTagName('head')[0].appendChild(a);}());</script></body></html>",
+  "linksCap": [],
+  "apis": [],
+  "scripts": [],
+  "nextData": false,
+  "datas": [],
+  "apisNosScripts": [],
+  "buscas": {
+    "/busca?q=eleceed": {
+      "status": 403,
+      "final": "https://www.nexusmangas.com/busca?q=eleceed",
+      "tipo": "text/html; charset=UTF-8",
+      "tam": 5369,
+      "titulo": "Just a moment...",
+      "bloqueio": true,
+      "temEleceed": true,
+      "inicio": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal"
+    },
+    "/search?q=eleceed": {
+      "status": 403,
+      "final": "https://www.nexusmangas.com/search?q=eleceed",
+      "tipo": "text/html; charset=UTF-8",
+      "tam": 5377,
+      "titulo": "Just a moment...",
+      "bloqueio": true,
+      "temEleceed": true,
+      "inicio": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal"
+    },
+    "/?s=eleceed": {
+      "status": 403,
+      "final": "https://www.nexusmangas.com/?s=eleceed",
+      "tipo": "text/html; charset=UTF-8",
+      "tam": 5355,
+      "titulo": "Just a moment...",
+      "bloqueio": true,
+      "temEleceed": true,
+      "inicio": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal"
+    },
+    "/pesquisa?q=eleceed": {
+      "status": 403,
+      "final": "https://www.nexusmangas.com/pesquisa?q=eleceed",
+      "tipo": "text/html; charset=UTF-8",
+      "tam": 5392,
+      "titulo": "Just a moment...",
+      "bloqueio": true,
+      "temEleceed": true,
+      "inicio": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal"
+    },
+    "/obras?search=eleceed": {
+      "status": 403,
+      "final": "https://www.nexusmangas.com/obras?search=eleceed",
+      "tipo": "text/html; charset=UTF-8",
+      "tam": 5397,
+      "titulo": "Just a moment...",
+      "bloqueio": true,
+      "temEleceed": true,
+      "inicio": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal"
+    },
+    "/api/search?q=eleceed": {
+      "status": 403,
+      "final": "https://www.nexusmangas.com/api/search?q=eleceed",
+      "tipo": "text/html; charset=UTF-8",
+      "tam": 5398,
+      "titulo": "Just a moment...",
+      "bloqueio": true,
+      "temEleceed": true,
+      "inicio": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal"
+    },
+    "/api/obras?search=eleceed": {
+      "status": 403,
+      "final": "https://www.nexusmangas.com/api/obras?search=eleceed",
+      "tipo": "text/html; charset=UTF-8",
+      "tam": 5408,
+      "titulo": "Just a moment...",
+      "bloqueio": true,
+      "temEleceed": true,
+      "inicio": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal"
+    },
+    "/api/manga/search?q=eleceed": {
+      "status": 403,
+      "final": "https://www.nexusmangas.com/api/manga/search?q=eleceed",
+      "tipo": "text/html; charset=UTF-8",
+      "tam": 5418,
+      "titulo": "Just a moment...",
+      "bloqueio": true,
+      "temEleceed": true,
+      "inicio": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"noindex,nofollow\"><meta name=\"viewport\" content=\"width=device-width,initial-scal"
+    }
+  },
+  "buscaDoApp": {
+    "Eleceed": "falhou: http 403",
+    "Um Mago Retornado Tem Que Ser Especial": "falhou: http 403",
+    "Solo Leveling": "falhou: http 403",
+    "Omniscient Reader": "falhou: http 403"
+  }
+}
