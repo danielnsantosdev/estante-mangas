@@ -3,6 +3,9 @@
 export const SITES_LEITURA = [
   { id: "ml", nome: "Mangá Livre", url: "https://mangalivre.to", sigla: "ML", cor: "#e63946", rec: true, obs: "", nv: "v", av: ["Funciona 100% no app.", "Enquanto você lê, o card acompanha o capítulo sozinho, no PC e no celular. E quando sair capítulo novo, o sino te avisa."] },
   { id: "nx", nome: "Nexus Toons", url: "https://nexustoons.com", sigla: "NX", cor: "#141414", obs: "", nv: "a", av: ["Funciona pela metade.", "O card acompanha o capítulo sozinho enquanto você lê, no PC e no celular. Mas o aviso de capítulo novo ainda não está chegando."] },
+  // pelonome: se a busca não achar (ou o site barrar), o app monta o link da obra pelo nome: /obra/<nome-com-hífens>
+  // molde "nexus": capítulo = /capitulo/<obra>/<número> (fora da pasta /obra/<obra>)
+  { id: "nm", nome: "Nexus Mangás", url: "https://www.nexusmangas.com", sigla: "NM", cor: "#0b7a75", obs: "", molde: "nexus", pelonome: true, nv: "a", av: ["Funciona em parte.", "O card acompanha o capítulo sozinho enquanto você lê pelo app. Mas o aviso de capítulo novo não chega neste site. Se o app não achar a obra, ele monta o link pelo nome dela; se abrir a página errada, cole o link certo."] },
   { id: "md", nome: "Manga Dash", url: "https://mangadash.net", sigla: "MD", cor: "#5b3fd0", obs: "", busca: (q) => `/search?q=${enc(q)}`, nv: "a", av: ["Funciona pela metade.", "No celular, o card acompanha o capítulo sozinho enquanto você lê. No PC, o site abre no navegador e o capítulo precisa ser marcado na mão. O aviso de capítulo novo chega nos dois."] },
   { id: "mb", nome: "Mangás Brasuka", url: "https://mangasbrasuka.org", sigla: "MB", cor: "#1f8a4c", obs: "", nv: "c", av: ["Ainda em teste.", "O app ainda não confirmou se acompanha o capítulo sozinho e se avisa capítulo novo neste site."] },
   // api: o site tem busca própria (a mesma que o site usa) → o app procura por ela.
@@ -15,6 +18,8 @@ export const SITES_LEITURA = [
   { id: "ly", nome: "LycanToons", url: "https://lycantoons.com", sigla: "LY", cor: "#3d2a63", obs: "", api: "lycan", capDireto: true, nv: "v", av: ["Funciona 100% no app.", "Enquanto você lê, o card acompanha o capítulo sozinho, no PC e no celular. E quando sair capítulo novo, o sino te avisa."] },
 ];
 
+// Link da obra montado pelo nome (sites "pelonome"): "Um Mago Retornado!" → /obra/um-mago-retornado
+export const linkPeloNome = (st, nome) => { const sl = String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); return sl ? st.url + "/obra/" + sl : ""; };
 // Site cadastrado a partir de um link
 export const siteManual = (url) => { const st = siteDe(url); return !!(st && st.manual); };
 export function siteDe(url) { try { const h = new URL(url).hostname.replace(/^www\./, ""); return SITES_LEITURA.find(x => new URL(x.url).hostname.replace(/^www\./, "") === h) || null; } catch (e) { return null; } }
@@ -24,6 +29,7 @@ export function moldeDireto(obraUrl) {
   try { const u = new URL(obraUrl); const p = u.pathname.replace(/\/$/, "");
     if (!RX_OBRA.test(p)) return null;
     if (st.molde === "freak") { const nome = p.split("/").pop(); return nome ? { t: u.origin + "/Read1_" + nome + "_{n}", s: "." } : null; }
+    if (st.molde === "nexus") { const nome = p.split("/").pop(); return nome ? { t: u.origin + "/capitulo/" + nome + "/{n}", s: "." } : null; }
     return { t: u.origin + p + "/{n}", s: "." }; } catch (e) { return null; }
 }
 
@@ -192,7 +198,7 @@ export function moldeValido(molde, obraUrl) {
   try { const t = new URL(molde.t.replace("{n}", "1")), o = new URL(obraUrl);
     if (t.hostname !== o.hostname) return false;
     // MangaFreak: o capítulo fica fora da pasta da obra, mas é exatamente o molde que o próprio app monta
-    const st = siteDe(obraUrl); if (st && st.molde === "freak") { const d = moldeDireto(obraUrl); return !!d && d.t === molde.t; }
+    const st = siteDe(obraUrl); if (st && (st.molde === "freak" || st.molde === "nexus")) { const d = moldeDireto(obraUrl); return !!d && d.t === molde.t; }
     return t.pathname.startsWith(o.pathname.replace(/\/$/, "") + "/"); } catch (e) { return false; }
 }
 

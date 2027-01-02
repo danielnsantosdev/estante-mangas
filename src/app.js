@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { firebaseConfig, adminEmail, downloadUrl } from "./firebase-config.js";
 import { MARCOS, cenaMarco } from "./marcos.js";
-import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido, ehPaginaDeObra, moldeDireto, ultimoCapApi, capNum, capPartes, capDeTexto, siteManual, siteDe } from "./sites.js";
+import { SITES_LEITURA, buscarObra, moldeCapitulo, linkCapitulo, moldeValido, ehPaginaDeObra, moldeDireto, ultimoCapApi, capNum, capPartes, capDeTexto, siteManual, siteDe, linkPeloNome } from "./sites.js";
 import { somLigado, definirSom, prepararMarco, tocarMarco, pararMarco, CREDITOS_MUSICA } from "./som.js";
 import { registerPlugin } from "@capacitor/core";
 import { traduzirCapitulo, mostrarTraducao } from "./traducao.js";
@@ -1470,7 +1470,10 @@ function abrirFolhaSites(titulo, aplicar, manual) {
   const buscarTodos = () => {
     if (buscando || !nome || !canFetchSites()) return; buscando = true;
     SITES_LEITURA.filter(st => !st.manual).forEach(st => {
-      buscarObra(st, nomes, fetchSite, httpSite).catch(() => []).then(r => { achados[st.id] = r || []; if (document.body.contains(vela) && corpo.dataset.tela === "lista") lista(); });
+      buscarObra(st, nomes, fetchSite, httpSite).catch(() => []).then(r => { r = r || [];
+        // site "pelonome": sem resultado na busca → link montado pelo nome da obra
+        if (st.pelonome && !r.length) { const l = linkPeloNome(st, nome); if (l) r = [{ href: l, titulo: nome, pronto: true }]; }
+        achados[st.id] = r; if (document.body.contains(vela) && corpo.dataset.tela === "lista") lista(); });
     });
   };
   const fav = (st) => `<span class="sfav" style="background:${st.cor}">${esc(st.sigla)}</span>`;
@@ -1486,7 +1489,7 @@ function abrirFolhaSites(titulo, aplicar, manual) {
       : !pode ? "Escolha o site para abrir e procurar a obra."
       : pend.length ? `Procurando “${esc(nome)}” e os outros nomes da obra nos sites…`
       : `Achei em ${ok.length} de ${total} sites. Toque no site para escolher.`;
-    const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${esc(r.titulo)}</span></span>${st.ingles ? `<span class="sling"><b>Site em inglês</b><small>${TRADUCAO_PRONTA ? "Traduzido por IA" : "Tradução por IA em breve"}</small></span>` : ""}${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}${siteInfo(st)}</button>${siteAviso(st)}`; };
+    const linhaOk = (st) => { const r = achados[st.id][0]; return `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small><span class="sachou">✓ ${r.pronto ? "Link pronto pelo nome" : esc(r.titulo)}</span></span>${st.ingles ? `<span class="sling"><b>Site em inglês</b><small>${TRADUCAO_PRONTA ? "Traduzido por IA" : "Tradução por IA em breve"}</small></span>` : ""}${r.capa ? `<span class="sthumb"><img src="${esc(r.capa)}" alt="" referrerpolicy="no-referrer" loading="lazy"></span>` : ""}${siteInfo(st)}</button>${siteAviso(st)}`; };
     const linhaPend = (st) => `<button type="button" class="ssite" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}${st.rec ? `<span class="srec">Recomendado</span>` : ""}</b><small>${esc(new URL(st.url).hostname)}</small></span>${pode ? `<span class="sest"><span class="sgira mini"></span>procurando</span>` : ""}${siteInfo(st)}</button>${siteAviso(st)}`;
     const linhaNao = (st) => achados[st.id].falhou
       ? `<button type="button" class="ssite soff" data-s="${st.id}">${fav(st)}<span class="stx"><b>${esc(st.nome)}</b><small>sem resposta · tentar novamente</small>${achados[st.id].erro ? `<small class="serro">${esc(achados[st.id].erro)}</small>` : ""}</span><span class="sest">↻</span>${siteInfo(st)}</button>${siteAviso(st)}`
@@ -2503,6 +2506,7 @@ let favs = new Set();
 // ---------- Música de fundo ----------
 // lista: até 5 músicas [{k, n, c}] (k = id do catálogo ou de uma música própria deste aparelho); vol 0–100
 let musCfg = { lista: [], vol: 30 };
+const musErro = {};   // k -> motivo, quando o download falhou
 const MUDO_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>`;
 function salvarMusica() {
   if (!currentUser) return;
